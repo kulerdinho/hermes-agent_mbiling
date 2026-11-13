@@ -159,7 +159,7 @@ test('buildNativeAuthorizeUrl encodes params and honours a path prefix', () => {
 })
 
 test('buildNativeAuthorizeUrl omits provider when not given and preserves prefix', () => {
-  const url = buildNativeAuthorizeUrl('https://gw.example.com/hermes', {
+  const url = buildNativeAuthorizeUrl('https://gw.example.com/mbiling', {
     challenge: 'C',
     redirectUri: 'http://127.0.0.1:1/cb',
     state: 'S'
@@ -167,13 +167,13 @@ test('buildNativeAuthorizeUrl omits provider when not given and preserves prefix
 
   const parsed = new URL(url)
 
-  assert.equal(parsed.pathname, '/hermes/auth/native/authorize')
+  assert.equal(parsed.pathname, '/mbiling/auth/native/authorize')
   assert.equal(parsed.searchParams.get('provider'), null)
 })
 
 test('nativeTokenUrl / nativeRefreshUrl build the right endpoints', () => {
   assert.equal(nativeTokenUrl('https://gw.example.com'), 'https://gw.example.com/auth/native/token')
-  assert.equal(nativeRefreshUrl('https://gw.example.com/hermes'), 'https://gw.example.com/hermes/auth/native/refresh')
+  assert.equal(nativeRefreshUrl('https://gw.example.com/mbiling'), 'https://gw.example.com/mbiling/auth/native/refresh')
 })
 
 // --- loopback callback parsing ---
@@ -274,4 +274,21 @@ test('tokenNeedsRefresh respects the skew window', () => {
   assert.equal(tokenNeedsRefresh({ expiresAt: now - 10 }, now), true)
   // Unknown expiry ⇒ refresh (validate before use).
   assert.equal(tokenNeedsRefresh({ expiresAt: 0 }, now), true)
+})
+
+test('Mbiling: "Continue with Google" adds the idp_hint the server forwards to the accounts service', () => {
+  const url = new URL(
+    buildNativeAuthorizeUrl('https://gw.example.com', {
+      challenge: 'c',
+      redirectUri: 'http://127.0.0.1:5000/callback',
+      state: 's',
+      idpHint: 'google'
+    })
+  )
+
+  assert.equal(url.searchParams.get('idp_hint'), 'google')
+  assert.equal(
+    new URL(buildNativeAuthorizeUrl('https://gw.example.com', { challenge: 'c', redirectUri: 'http://127.0.0.1:5000/callback', state: 's' })).searchParams.has('idp_hint'),
+    false
+  )
 })

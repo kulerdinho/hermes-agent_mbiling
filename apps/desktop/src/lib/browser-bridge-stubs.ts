@@ -8,7 +8,7 @@ function readyBootProgress(): DesktopBootProgress {
   return {
     error: null,
     fakeMode: false,
-    message: 'Hermes browser-hosted desktop is ready',
+    message: 'Mbiling browser-hosted desktop is ready',
     phase: 'runtime.ready',
     progress: 100,
     running: false,
@@ -43,6 +43,40 @@ export const BROWSER_BRIDGE_STUBS = {
     throw browserUnsupported('Gateway reconfiguration')
   },
   cancelBootstrap: async () => ({ cancelled: false, ok: true }),
+  // The browser build has no first-launch screen and cannot run the Mains (desktop only).
+  getDefaultConnection: async () => ({ adresse: '', clientLeger: false, connexionAvancee: false, fournisseurs: [] }),
+  mains: {
+    status: async () => {
+      throw browserUnsupported('The Mains')
+    },
+    enrol: async () => {
+      throw browserUnsupported('The Mains')
+    },
+    consent: async () => {
+      throw browserUnsupported('The Mains')
+    },
+    setBrowser: async () => {
+      throw browserUnsupported('The Mains')
+    },
+    addBlockedSite: async () => {
+      throw browserUnsupported('The Mains')
+    },
+    removeBlockedSite: async () => {
+      throw browserUnsupported('The Mains')
+    },
+    setToken: async () => {
+      throw browserUnsupported('The Mains')
+    },
+    setActive: async () => {
+      throw browserUnsupported('The Mains')
+    },
+    restart: async () => {
+      throw browserUnsupported('The Mains')
+    },
+    open: async () => {
+      throw browserUnsupported('The Mains')
+    }
+  },
   // Rendering an untrusted link must not contact its destination. PrettyLink
   // uses the URL slug when no title is available; Electron keeps its resolver.
   fetchLinkTitle: async () => '',
@@ -103,13 +137,13 @@ export const BROWSER_BRIDGE_STUBS = {
   },
   uninstall: {
     openAppsSettings: async () => undefined,
-    run: async () => ({ error: 'Run `hermes uninstall` on the server host', ok: false }),
+    run: async () => ({ error: 'Run `mbiling uninstall` on the server host', ok: false }),
     summary: async () => ({
       agent_installed: true,
       // Package removal belongs to the server host, never this browser tab.
       code_removal_allowed: false,
       gui_installed: true,
-      hermes_home: '',
+      mbiling_home: '',
       // No OS package owns a browser tab either: About shows no uninstall section.
       native_removal_instructions: null,
       packaged_app_paths: [],
@@ -126,9 +160,9 @@ export const BROWSER_BRIDGE_STUBS = {
     startAnyway: async () => ({ ok: false })
   },
   updates: {
-    apply: async () => ({ command: 'hermes update', manual: true, message: 'Run `hermes update` on the server host', ok: false }),
-    check: async () => ({ message: 'Use `hermes update` on the server host', reason: 'browser-hosted', supported: false }),
+    apply: async () => ({ command: 'mbiling update', manual: true, message: 'Run `mbiling update` on the server host', ok: false }),
+    check: async () => ({ message: 'Use `mbiling update` on the server host', reason: 'browser-hosted', supported: false }),
     onProgress: noopUnsubscribe
   },
   watchPreviewFile: async (url: string) => ({ id: `browser:${url}`, path: url })
-} satisfies Partial<Window['hermesDesktop']>
+} satisfies Partial<Window['mbilingDesktop']>
