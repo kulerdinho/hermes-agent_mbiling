@@ -51,6 +51,36 @@ exacts:
     - ["'HermesBundled'", "'MbilingBundled'"]
     - ["com.nousresearch.", "com.mbiling."]
     - ["`NousResearch.", "`Mbiling."]
+  # Bannière du chat (TUI et onglet Chat du web) : la devise et la signature de l'éditeur d'origine.
+  "ui-tui/src/i18n/en/chatBits.ts":
+    - ['tagFull: ''Nous Research · Messenger of the Digital Gods'',', 'tagFull: ''Mbiling'',']
+    - ['tagMid: ''Messenger of the Digital Gods'',', 'tagMid: ''Mbiling'',']
+  "ui-tui/src/components/branding.tsx":
+    - ['const TAG_TINY = ''Nous Research''', 'const TAG_TINY = ''Mbiling''']
+    - ['> · Nous Research</Text>', '> · Mbiling</Text>']
+  # Page de connexion du tableau de bord web : la marque au-dessus du formulaire.
+  "mbiling_cli/dashboard_auth/login_page.py":
+    - ['<div class="brand">Nous<span class="dot"></span>Research</div>', '<div class="brand">Mbiling</div>']
+  # Identité de l'agent (son « âme » par défaut, ses copies dans les tests et la documentation) :
+  # il se présente comme Mbiling, sans l'éditeur d'origine.
+  "SOUL.md": &identite
+    - ["Mbiling Agent, built by Nous Research.", "Mbiling Agent."]
+  "docker/SOUL.md": *identite
+  "agent/prompt_builder.py": *identite
+  "mbiling_cli/default_soul.py": *identite
+  "tests/fixtures/prompt_surface/prompts/cli-code.claude.txt": *identite
+  "tests/fixtures/prompt_surface/prompts/cli.claude.txt": *identite
+  "tests/fixtures/prompt_surface/prompts/cli.gemini.txt": *identite
+  "tests/fixtures/prompt_surface/prompts/cli.gpt.txt": *identite
+  "tests/fixtures/prompt_surface/prompts/cli.mbiling.txt": *identite
+  "tests/fixtures/prompt_surface/prompts/cron.claude.txt": *identite
+  "tests/fixtures/prompt_surface/prompts/desktop.claude.txt": *identite
+  "tests/fixtures/prompt_surface/prompts/discord.claude.txt": *identite
+  "tests/fixtures/prompt_surface/prompts/telegram.claude.txt": *identite
+  "website/docs/developer-guide/prompt-assembly.md": *identite
+  "website/docs/user-guide/features/personality.md": *identite
+  "website/i18n/zh-Hans/docusaurus-plugin-content-docs/current/developer-guide/prompt-assembly.md": *identite
+  "website/i18n/zh-Hans/docusaurus-plugin-content-docs/current/user-guide/features/personality.md": *identite
 
 # Jamais modifiés, quel que soit le périmètre.
 exclusions:

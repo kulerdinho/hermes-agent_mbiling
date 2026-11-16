@@ -23,15 +23,31 @@ services:
   cellule:
     image: ${MBILING_IMAGE_MOTEUR:?voir .env.exemple}
     restart: unless-stopped
-    command: ["serve", "--host", "0.0.0.0", "--port", "9119"]
+    # Le programme principal ne fait rien : l'interface web (qui sert aussi le Desktop) tourne
+    # comme service supervisé (MBILING_DASHBOARD=1). Avec « dashboard » comme commande, l'image
+    # n'enregistrerait pas les services des agents et le chat web ne démarrerait pas.
+    command: ["sleep", "infinity"]
     environment:
+      MBILING_DASHBOARD: "1"
       MBILING_DASHBOARD_SESSION_TOKEN: ${MBILING_JETON_CELLULE:?généré par installer.sh}
+      # Connexion par identifiant et mot de passe (fournisseur « basic » du moteur).
+      MBILING_DASHBOARD_BASIC_AUTH_USERNAME: ${MBILING_CONNEXION_IDENTIFIANT:?voir .env.exemple}
+      MBILING_DASHBOARD_BASIC_AUTH_PASSWORD_HASH: ${MBILING_CONNEXION_EMPREINTE:?calculée par installer.sh}
+      MBILING_DASHBOARD_BASIC_AUTH_SECRET: ${MBILING_CONNEXION_SECRET:?généré par installer.sh}
       MBILING_RELAIS_URL: http://relais:8000
       MBILING_RELAIS_JETON: ${MBILING_RELAIS_JETON_INTERNE:?généré par installer.sh}
       MBILING_RELAIS_URL_PUBLIQUE: wss://${MBILING_DOMAINE}/mains
       MBILING_ORGANISATION: ${MBILING_ORGANISATION:?voir .env.exemple}
+      # Les commandes des agents s'exécutent toujours sur le PC du client, jamais dans la cellule,
+      # même si l'écran des réglages d'un profil remet son terminal sur « local ».
+      MBILING_TERMINAL_IMPOSE: ${MBILING_TERMINAL_CELLULE:-mbiling_mains}
+      # Les fichiers que l'agent écrit sont donc sur le PC : c'est la politique des Mains du PC
+      # (dossiers autorisés) qui les limite, pas le dossier /opt/data de l'image.
+      MBILING_WRITE_SAFE_ROOT: ""
     volumes:
       - ${MBILING_DONNEES}/cellules/${MBILING_ORGANISATION}/data:/opt/data
+      # Le module des Mains suit le dépôt (git pull), sans reconstruire l'image du moteur.
+      - ../plugins/mbiling_mains:/opt/mbiling/plugins/mbiling_mains:ro
     mem_limit: ${MBILING_CELLULE_MEMOIRE:?voir .env.exemple}
     cpus: ${MBILING_CELLULE_CPU:?voir .env.exemple}
     depends_on:

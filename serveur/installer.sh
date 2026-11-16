@@ -26,11 +26,31 @@ for nom in MBILING_JETON_CELLULE MBILING_RELAIS_JETON_INTERNE MBILING_JETON_APPA
 		echo "Jeton généré : $nom"
 	fi
 done
+# Connexion des utilisateurs : mot de passe (court, à taper) et clé de signature des sessions.
+if ! grep -qE "^MBILING_CONNEXION_MOT_DE_PASSE=.+" "$env_fichier"; then
+	sed -i "/^MBILING_CONNEXION_MOT_DE_PASSE=/d" "$env_fichier"
+	echo "MBILING_CONNEXION_MOT_DE_PASSE=$(openssl rand -base64 24 | tr -d '\n/+=' | cut -c1-20)" >>"$env_fichier"
+	echo "Mot de passe de connexion généré (à lire dans .env)."
+fi
+if ! grep -qE "^MBILING_CONNEXION_SECRET=.+" "$env_fichier"; then
+	sed -i "/^MBILING_CONNEXION_SECRET=/d" "$env_fichier"
+	echo "MBILING_CONNEXION_SECRET=$(openssl rand -base64 32 | tr -d '\n')" >>"$env_fichier"
+fi
 chmod 600 "$env_fichier"
 
 set -a
 . "$env_fichier"
 set +a
+
+# Empreinte du mot de passe, calculée par le moteur lui-même (scrypt), recalculée à chaque
+# installation pour suivre un changement de mot de passe. Entre apostrophes : elle contient des $.
+empreinte_mdp="$(printf '%s' "$MBILING_CONNEXION_MOT_DE_PASSE" | sudo docker run --rm -i -w /opt/mbiling \
+	--entrypoint /opt/mbiling/.venv/bin/python "$MBILING_IMAGE_MOTEUR" -c \
+	"import sys; from plugins.dashboard_auth.basic import hash_password; print(hash_password(sys.stdin.read()))")"
+sed -i "/^MBILING_CONNEXION_EMPREINTE=/d" "$env_fichier"
+echo "MBILING_CONNEXION_EMPREINTE='$empreinte_mdp'" >>"$env_fichier"
+# Exportée : pour docker compose, l'environnement du shell passe avant le fichier .env.
+export MBILING_CONNEXION_EMPREINTE="$empreinte_mdp"
 
 compose() { sudo docker compose --project-directory "$dossier" "${profils[@]}" "$@"; }
 
@@ -39,10 +59,32 @@ cellule_donnees="$MBILING_DONNEES/cellules/$MBILING_ORGANISATION/data"
 sudo install -d -m 750 "$MBILING_DONNEES" "$MBILING_DONNEES/cellules" "$MBILING_DONNEES/relais" "$cellule_donnees"
 sudo install -d -m 700 "$MBILING_SAUVEGARDES"
 
+# Le modèle d'IA de la cellule : un fournisseur direct (MBILING_MODELE au format fournisseur:modèle),
+# ou une passerelle compatible OpenAI (MBILING_IA_URL, ex. OmniRoute) avec, en option, un modèle de
+# secours (limite 429, panne) et un modèle pour la vision.
+section_ia() {
+	if [ -z "${MBILING_IA_URL:-}" ]; then
+		printf 'model: "%s"\n' "$MBILING_MODELE"
+		return
+	fi
+	printf 'model:\n  provider: custom\n  base_url: "%s"\n  default: "%s"\n' "$MBILING_IA_URL" "$MBILING_MODELE"
+	if [ -n "${MBILING_MODELE_SECOURS:-}" ]; then
+		printf 'fallback_providers:\n  - provider: custom\n    base_url: "%s"\n    model: "%s"\n' \
+			"$MBILING_IA_URL" "$MBILING_MODELE_SECOURS"
+	fi
+	if [ -n "${MBILING_MODELE_VISION:-}" ]; then
+		printf 'auxiliary:\n  vision:\n    provider: custom\n    base_url: "%s"\n    model: "%s"\n' \
+			"$MBILING_IA_URL" "$MBILING_MODELE_VISION"
+	fi
+}
+
 # Configuration de départ de la cellule, seulement à sa création.
 if ! sudo test -f "$cellule_donnees/config.yaml"; then
-	sed "s|@MODELE@|$MBILING_MODELE|" "$dossier/cellule/modele-config.yaml" |
+	ia="$(mktemp)"
+	section_ia >"$ia"
+	sed -e "/^@IA@\$/{r $ia" -e 'd}' "$dossier/cellule/modele-config.yaml" |
 		sudo tee "$cellule_donnees/config.yaml" >/dev/null
+	rm -f "$ia"
 	echo "Configuration de la cellule créée depuis le modèle."
 fi
 
