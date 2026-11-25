@@ -1,0 +1,82 @@
+import type { ConfigContext, ExpoConfig } from 'expo/config';
+
+/**
+ * Configuration de build de Mbiling Mobile.
+ *
+ * L'adresse du Cloud est gravée dans l'application ici, au build, comme pour le Desktop :
+ * l'utilisateur ne la voit ni ne la saisit jamais. On la change sans toucher au code :
+ *   MBILING_SERVEUR=https://api.mbiling.com npx expo start
+ * Sans variable, c'est le domaine provisoire de la phase 0/1.
+ */
+
+/**
+ * Vérifie l'adresse du Cloud fournie au build. Elle doit être en https (une adresse
+ * locale en http est tolérée pour le développement) et sans chemin ni paramètres.
+ * Un build avec une mauvaise adresse échoue tout de suite.
+ */
+export function verifierAdresseServeur(brute: string): string {
+  let url: URL;
+  try {
+    url = new URL(brute.trim());
+  } catch {
+    throw new Error(`Adresse du serveur invalide : « ${brute} »`);
+  }
+  const locale = url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname.endsWith('.localhost');
+  if (url.protocol !== 'https:' && !(locale && url.protocol === 'http:')) {
+    throw new Error(`L'adresse du serveur doit être en https : « ${brute} »`);
+  }
+  if ((url.pathname !== '/' && url.pathname !== '') || url.search || url.hash) {
+    throw new Error(`L'adresse du serveur ne doit contenir ni chemin ni paramètres : « ${brute} »`);
+  }
+  return url.origin;
+}
+
+const SERVEUR_PROVISOIRE = 'https://mbiling.chloe-consulting.bid';
+const serveur = verifierAdresseServeur(process.env.MBILING_SERVEUR ?? SERVEUR_PROVISOIRE);
+
+const FOND = '#0E0F13';
+const IDENTIFIANT = process.env.MBILING_IDENTIFIANT_APPLI ?? 'com.mbiling.app';
+
+export default ({ config }: ConfigContext): ExpoConfig => ({
+  ...config,
+  name: 'Mbiling',
+  slug: 'mbiling',
+  scheme: 'mbiling',
+  version: '0.1.0',
+  orientation: 'portrait',
+  icon: './assets/icone.png',
+  userInterfaceStyle: 'automatic',
+  backgroundColor: FOND,
+  ios: {
+    bundleIdentifier: IDENTIFIANT,
+    supportsTablet: false,
+  },
+  android: {
+    package: IDENTIFIANT,
+    adaptiveIcon: {
+      foregroundImage: './assets/icone-android-avant-plan.png',
+      backgroundColor: FOND,
+    },
+    predictiveBackGestureEnabled: false,
+  },
+  web: {
+    favicon: './assets/favicon.png',
+  },
+  plugins: [
+    'expo-router',
+    [
+      'expo-splash-screen',
+      {
+        image: './assets/demarrage.png',
+        imageWidth: 220,
+        backgroundColor: FOND,
+      },
+    ],
+  ],
+  experiments: {
+    typedRoutes: true,
+  },
+  extra: {
+    serveur,
+  },
+});
