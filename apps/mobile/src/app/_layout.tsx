@@ -5,25 +5,58 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { FournisseurSession, useSession } from '@/auth/SessionContexte';
+import { EcranVerrou } from '@/composants/EcranVerrou';
+import { FournisseurVerrou, useVerrou } from '@/securite/VerrouContexte';
 import { usePalette } from '@/theme/theme';
 import { polices } from '@/theme/typographie';
 
 SplashScreen.preventAutoHideAsync();
 
 export default function Racine() {
-  const c = usePalette();
-  const [chargees, erreur] = useFonts(polices);
-
-  useEffect(() => {
-    if (chargees || erreur) SplashScreen.hideAsync();
-  }, [chargees, erreur]);
-
-  if (!chargees && !erreur) return null;
-
   return (
     <SafeAreaProvider>
-      <StatusBar style={c.estSombre ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.fond } }} />
+      <FournisseurSession>
+        <FournisseurVerrou>
+          <Navigation />
+        </FournisseurVerrou>
+      </FournisseurSession>
     </SafeAreaProvider>
+  );
+}
+
+/**
+ * Sans session : seulement l'écran de connexion. Avec une session : les onglets et les réglages.
+ * L'écran de démarrage reste affiché tant que les polices, la session et le verrou ne sont pas prêts.
+ */
+function Navigation() {
+  const c = usePalette();
+  const session = useSession();
+  const verrou = useVerrou();
+  const [policesChargees, erreurPolices] = useFonts(polices);
+
+  const pret = (policesChargees || !!erreurPolices) && session.statut !== 'demarrage' && verrou.actif !== null;
+
+  useEffect(() => {
+    if (pret) SplashScreen.hideAsync();
+  }, [pret]);
+
+  if (!pret) return null;
+
+  const connecte = session.statut === 'connecte';
+  return (
+    <>
+      <StatusBar style={c.estSombre ? 'light' : 'dark'} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.fond } }}>
+        <Stack.Protected guard={connecte}>
+          <Stack.Screen name="(onglets)" />
+          <Stack.Screen name="reglages" options={{ presentation: 'modal' }} />
+        </Stack.Protected>
+        <Stack.Protected guard={!connecte}>
+          <Stack.Screen name="connexion" />
+        </Stack.Protected>
+      </Stack>
+      {connecte && verrou.verrouille ? <EcranVerrou /> : null}
+    </>
   );
 }

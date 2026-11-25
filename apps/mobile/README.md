@@ -33,6 +33,39 @@ npx expo start
 Puis scanner le QR code avec l'application **Expo Go** (Android). Le téléphone et le PC doivent
 être sur le même réseau ; sinon `npx expo start --tunnel`.
 
+**Limite d'Expo Go :** la connexion ne peut pas aboutir dans Expo Go, qui ne reçoit pas les
+adresses `mbiling://`. Pour se connecter, il faut l'APK (profil `essai` ou `developpement`,
+voir plus bas).
+
+## Connexion (lot M1)
+
+L'application se connecte **comme le Desktop** : par la cellule, jamais directement au serveur de
+comptes. L'utilisateur touche « Se connecter », la page de connexion Mbiling s'ouvre dans le
+navigateur du téléphone, puis il revient dans l'application. Aucune adresse ni aucun jeton à saisir.
+
+1. `{serveur}/auth/native/authorize` avec un code PKCE (S256) et le retour `mbiling://connexion` ;
+2. la cellule renvoie `mbiling://connexion?code=…&state=…` ; l'application vérifie l'état ;
+3. `POST {serveur}/auth/native/token` avec le code et le vérificateur → jetons ;
+4. les jetons sont rangés dans le coffre du téléphone (Keychain / Keystore), renouvelés par
+   `POST /auth/native/refresh`, jamais affichés.
+
+L'application vérifie la session à chaque retour au premier plan et chaque minute : si le serveur
+la refuse (téléphone révoqué, session expirée), elle revient à la connexion et vide le coffre.
+Sans réseau, elle garde la session.
+
+**Côté cellule**, l'adresse de retour doit être autorisée dans `config.yaml` (déjà dans
+`serveur/cellule/modele-config.yaml` pour les nouvelles cellules ; à ajouter à la main dans une
+cellule existante) :
+
+```yaml
+dashboard:
+  oauth:
+    retours_applis: ["mbiling://connexion"]
+```
+
+**Verrou par empreinte ou Face ID :** facultatif, dans Réglages (bouton en haut à droite
+d'« Aujourd'hui »). Activer ou désactiver l'option demande l'empreinte.
+
 ## Changer l'adresse du Cloud
 
 Par défaut : le domaine provisoire `https://mbiling.chloe-consulting.bid`. Pour un autre serveur,

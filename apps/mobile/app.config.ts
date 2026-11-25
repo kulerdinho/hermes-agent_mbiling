@@ -72,6 +72,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         backgroundColor: FOND,
       },
     ],
+    'expo-secure-store',
+    'expo-web-browser',
+    [
+      'expo-local-authentication',
+      { faceIDPermission: 'Mbiling utilise Face ID pour verrouiller l’application.' },
+    ],
   ],
   experiments: {
     typedRoutes: true,
