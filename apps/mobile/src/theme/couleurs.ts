@@ -19,6 +19,8 @@ export type Palette = {
   alerte: string;
   danger: string;
   info: string;
+  bulleUtilisateur: string;
+  bulleUtilisateurBordure: string;
 };
 
 export const sombre: Palette = {
@@ -38,6 +40,8 @@ export const sombre: Palette = {
   alerte: '#F2A93B',
   danger: '#FF7A6B',
   info: '#7C8CFF',
+  bulleUtilisateur: '#2A2418',
+  bulleUtilisateurBordure: '#4A3A1C',
 };
 
 export const clair: Palette = {
@@ -57,4 +61,6 @@ export const clair: Palette = {
   alerte: '#B8740F',
   danger: '#C2410C',
   info: '#4B57C9',
+  bulleUtilisateur: '#F6E7C8',
+  bulleUtilisateurBordure: '#E8CF9C',
 };

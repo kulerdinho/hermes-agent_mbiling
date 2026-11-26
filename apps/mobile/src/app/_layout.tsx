@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { FournisseurSession, useSession } from '@/auth/SessionContexte';
+import { FournisseurCanal } from '@/cloud/CanalContexte';
 import { EcranVerrou } from '@/composants/EcranVerrou';
 import { FournisseurVerrou, useVerrou } from '@/securite/VerrouContexte';
 import { usePalette } from '@/theme/theme';
@@ -17,9 +18,11 @@ export default function Racine() {
   return (
     <SafeAreaProvider>
       <FournisseurSession>
-        <FournisseurVerrou>
-          <Navigation />
-        </FournisseurVerrou>
+        <FournisseurCanal>
+          <FournisseurVerrou>
+            <Navigation />
+          </FournisseurVerrou>
+        </FournisseurCanal>
       </FournisseurSession>
     </SafeAreaProvider>
   );
@@ -51,6 +54,7 @@ function Navigation() {
         <Stack.Protected guard={connecte}>
           <Stack.Screen name="(onglets)" />
           <Stack.Screen name="reglages" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="discussion/[profil]/[session]" />
         </Stack.Protected>
         <Stack.Protected guard={!connecte}>
           <Stack.Screen name="connexion" />
