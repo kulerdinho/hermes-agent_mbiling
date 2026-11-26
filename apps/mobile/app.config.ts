@@ -36,6 +36,8 @@ const serveur = verifierAdresseServeur(process.env.MBILING_SERVEUR ?? SERVEUR_PR
 
 const FOND = '#0E0F13';
 const IDENTIFIANT = process.env.MBILING_IDENTIFIANT_APPLI ?? 'com.mbiling.app';
+/** Projet Expo (EAS Build) « mbiling », créé sur expo.dev le 26 novembre 2026. */
+const PROJET_EXPO = process.env.MBILING_PROJET_EXPO ?? 'a9ab86fd-0e38-4c5f-8251-b1efa3e5a72e';
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
@@ -84,5 +86,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   extra: {
     serveur,
+    eas: { projectId: PROJET_EXPO },
   },
 });
