@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { FournisseurApprobations } from '@/approbations/ApprobationsContexte';
 import { FournisseurSession, useSession } from '@/auth/SessionContexte';
 import { FournisseurCanal } from '@/cloud/CanalContexte';
 import { EcranVerrou } from '@/composants/EcranVerrou';
@@ -19,9 +20,11 @@ export default function Racine() {
     <SafeAreaProvider>
       <FournisseurSession>
         <FournisseurCanal>
-          <FournisseurVerrou>
-            <Navigation />
-          </FournisseurVerrou>
+          <FournisseurApprobations>
+            <FournisseurVerrou>
+              <Navigation />
+            </FournisseurVerrou>
+          </FournisseurApprobations>
         </FournisseurCanal>
       </FournisseurSession>
     </SafeAreaProvider>

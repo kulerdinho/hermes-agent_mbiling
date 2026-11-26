@@ -1,6 +1,7 @@
 import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useApprobations } from '@/approbations/ApprobationsContexte';
 import { BoutonCentral } from '@/composants/BoutonCentral';
 import { IconeApprobations, IconeAujourdhui, IconeEquipe, IconeTaches } from '@/composants/Icones';
 import { t } from '@/i18n';
@@ -15,6 +16,7 @@ import { famille } from '@/theme/typographie';
 export default function Onglets() {
   const c = usePalette();
   const marges = useSafeAreaInsets();
+  const enAttente = useApprobations().cartes.length;
 
   return (
     <Tabs
@@ -62,6 +64,8 @@ export default function Onglets() {
         name="approbations"
         options={{
           title: t('onglet.approbations'),
+          tabBarBadge: enAttente > 0 ? enAttente : undefined,
+          tabBarBadgeStyle: { backgroundColor: c.alerte, color: c.surAccent, fontFamily: famille.texteGras, fontSize: 11 },
           tabBarIcon: ({ color }) => <IconeApprobations couleur={color} />,
         }}
       />

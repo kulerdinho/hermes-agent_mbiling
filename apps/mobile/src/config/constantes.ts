@@ -17,3 +17,13 @@ export const DELAI_VERROU_MS = 30_000;
 
 /** Délai maximal d'un appel au Cloud avant de le considérer comme perdu. */
 export const DELAI_RESEAU_MS = 15_000;
+
+/**
+ * Choix d'approbation qui demandent l'empreinte ou Face ID : les accords durables. Une action
+ * déconseillée par l'IA de contrôle la demande aussi, quel que soit le choix. Réglage par défaut,
+ * en attendant qu'il vienne de la Console.
+ */
+export const EMPREINTE_POUR_CHOIX: readonly string[] = ['session', 'always'];
+
+/** Vérification des approbations en attente tant que l'application est ouverte (filet de sécurité). */
+export const INTERVALLE_APPROBATIONS_MS = 20_000;

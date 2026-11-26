@@ -24,7 +24,8 @@ export type Evenement = {
   seq?: number;
 };
 
-export type DemandeServeur = { methode: string; params: Record<string, unknown> };
+/** Question posée par la cellule (identifiant `srq-…`, méthode `approval`…). */
+export type DemandeServeur = { id: string; methode: string; params: Record<string, unknown> };
 
 export class ErreurRpc extends Error {
   constructor(
@@ -304,7 +305,7 @@ export class CanalCloud {
       reponse = { jsonrpc: '2.0', id, error: { code: -32601, message: 'Non pris en charge par Mbiling Mobile.' } };
     } else {
       try {
-        reponse = { jsonrpc: '2.0', id, result: await this.gestionnaireDemandes({ methode, params }) };
+        reponse = { jsonrpc: '2.0', id, result: await this.gestionnaireDemandes({ id, methode, params }) };
       } catch (e) {
         reponse = { jsonrpc: '2.0', id, error: { code: -32603, message: e instanceof Error ? e.message : 'Erreur' } };
       }

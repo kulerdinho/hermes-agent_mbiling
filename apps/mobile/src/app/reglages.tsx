@@ -1,8 +1,10 @@
+import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useGestionSession, useSession } from '@/auth/SessionContexte';
+import { useCanal, useEtatCanal } from '@/cloud/CanalContexte';
 import { BoutonPrincipal } from '@/composants/BoutonPrincipal';
 import { t } from '@/i18n';
 import { useVerrou } from '@/securite/VerrouContexte';
@@ -17,6 +19,14 @@ export default function EcranReglages() {
   const session = useSession();
   const verrou = useVerrou();
   const profil = session.statut === 'connecte' ? session.profil : null;
+  const canal = useCanal();
+  const etatCanal = useEtatCanal();
+  const pret = etatCanal === 'ouvert' ? canal.lirePret() : null;
+  const cellule = !pret
+    ? t('reglages.celluleHorsLigne')
+    : pret.canonique
+      ? t('reglages.dialecteCanonique')
+      : t('reglages.dialecteAncien');
 
   const confirmerDeconnexion = () =>
     Alert.alert(t('reglages.deconnexionTitre'), t('reglages.deconnexionTexte'), [
@@ -61,6 +71,16 @@ export default function EcranReglages() {
           }}
           trackColor={{ true: c.accent, false: c.bordure }}
         />
+      </View>
+
+      <Text style={[styles.section, { color: c.texteDiscret }]}>{t('reglages.aPropos')}</Text>
+      <View style={[styles.carte, { backgroundColor: c.surface, borderColor: c.bordure }]}>
+        <Text style={[styles.aide, { color: c.texteDiscret }]}>
+          {t('reglages.version')} {Constants.expoConfig?.version ?? '?'}
+        </Text>
+        <Text style={[styles.aide, { color: c.texteDiscret }]}>
+          {t('reglages.cellule')} : {cellule}
+        </Text>
       </View>
 
       <View style={styles.deconnexion}>

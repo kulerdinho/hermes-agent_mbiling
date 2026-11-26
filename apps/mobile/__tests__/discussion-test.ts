@@ -247,6 +247,7 @@ describe('discussion avec un agent', () => {
     await attendre();
 
     const reponse = canal.demande!({
+      id: 'srq-1',
       methode: 'approval',
       params: { session_id: 'run-1', request_id: 'q1', command: 'rm -rf a-supprimer', choices: ['once', 'session', 'always', 'deny'] },
     });
@@ -255,6 +256,19 @@ describe('discussion avec un agent', () => {
     await d.repondre('q1', 'once');
     await expect(reponse).resolves.toEqual({ choice: 'once' });
     expect(resume(d.lireEtat().transcription.bulles).at(-1)).toBe('approbation:rm -rf a-supprimer:once');
+  });
+
+  it('une approbation réglée ailleurs (request.cancel) est marquée « réglée » dans la discussion', async () => {
+    const canal = new FauxCanal();
+    const d = new Discussion(canal, 'assistant', null, id);
+    d.demarrer();
+    await attendre();
+    d.envoyer('Supprime le dossier');
+    await attendre();
+
+    void canal.demande!({ id: 'srq-7', methode: 'approval', params: { session_id: 'run-1', request_id: 'q7', command: 'rm -rf x' } });
+    canal.pousser('request.cancel', { id: 'srq-7', method: 'approval', reason: 'resolved' });
+    expect(resume(d.lireEtat().transcription.bulles).at(-1)).toBe('approbation:rm -rf x:reglee');
   });
 
   it('dialecte canonique : identifiants d’envoi, génération et approbation par appel', async () => {

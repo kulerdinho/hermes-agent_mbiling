@@ -58,6 +58,8 @@ export class Discussion {
   private envoiEnCours = false;
   private creationEnCours: Promise<SessionOuverte> | null = null;
   private demandesAnciennes = new Map<string, (choix: string) => void>();
+  /** Identifiant de la demande du serveur (`srq-…`) → question, pour `request.cancel`. */
+  private demandesParId = new Map<string, string>();
   private abonnes = new Set<() => void>();
   private desabonnements: (() => void)[] = [];
   private compteur = 0;
@@ -149,6 +151,16 @@ export class Discussion {
   private recevoir(e: Evenement): void {
     const session = this.session;
     if (!session || (e.sessionId !== session.id && e.sessionId !== session.idStocke)) return;
+    if (e.type === 'request.cancel') {
+      // Quelqu'un a répondu ailleurs (Desktop, onglet Approbations…) : la carte est réglée.
+      const idQuestion = this.demandesParId.get(String(e.payload.id ?? ''));
+      if (idQuestion) {
+        this.demandesParId.delete(String(e.payload.id));
+        this.demandesAnciennes.delete(idQuestion);
+        this.transcrire((t) => marquerApprobation(t, idQuestion, (r) => r || 'reglee'));
+      }
+      return;
+    }
     if (e.type === 'session.info' && typeof e.payload.execution_generation === 'number') {
       this.session = { ...session, generation: e.payload.execution_generation };
     }
@@ -162,6 +174,7 @@ export class Discussion {
       return Promise.reject(new Error('Demande non prise en charge ici.'));
     }
     const idQuestion = String(d.params.request_id ?? `demande-${++this.compteur}`);
+    this.demandesParId.set(d.id, idQuestion);
     this.transcrire((t) =>
       ajouterApprobation(t, {
         idQuestion,

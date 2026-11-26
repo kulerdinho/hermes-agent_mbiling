@@ -44,6 +44,12 @@ export const fr = {
   'reglages.verrouAide': 'Mbiling demandera votre empreinte à l’ouverture.',
   'reglages.verrouIndisponible': 'Aucune empreinte ni Face ID n’est configuré sur ce téléphone.',
   'reglages.deconnexion': 'Se déconnecter',
+  'reglages.aPropos': 'À propos',
+  'reglages.version': 'Version',
+  'reglages.cellule': 'Cellule',
+  'reglages.dialecteCanonique': 'connectée (dialecte canonique)',
+  'reglages.dialecteAncien': 'connectée (dialecte ancien)',
+  'reglages.celluleHorsLigne': 'non connectée',
   'reglages.deconnexionTitre': 'Se déconnecter ?',
   'reglages.deconnexionTexte': 'Vous devrez vous reconnecter pour piloter vos agents depuis ce téléphone.',
 
@@ -109,6 +115,30 @@ export const fr = {
   'outil.autre': 'Outil',
 
   'date.hier': 'hier',
+
+  'approbations.sousTitreUne': 'action attend votre accord',
+  'approbations.sousTitrePlusieurs': 'actions attendent votre accord',
+  'approbations.aucune': 'Aucune action en attente',
+  'approbations.toutAJour': 'Tout est à jour',
+  'approbations.toutAJourTexte': 'Vos agents peuvent continuer. Chaque décision est inscrite au journal d’audit.',
+  'approbations.approuver': 'Approuver',
+  'approbations.refuser': 'Refuser',
+  'approbations.approuverEmpreinte': 'Approuver · empreinte',
+  'approbations.portee': 'Portée de l’accord',
+  'approbations.glisserRefuser': '← glisser pour refuser',
+  'approbations.glisserApprouver': 'glisser pour approuver →',
+  'approbations.aideGeste': 'Glissez à droite pour approuver, à gauche pour refuser.',
+  'approbations.critique': 'Critique',
+  'approbations.empreinteRequise': 'Action critique : empreinte ou Face ID requis',
+  'approbations.empreinteRefusee': 'Empreinte non reconnue : rien n’a été approuvé.',
+  'approbations.actionDemandee': 'Action demandée par l’agent',
+  'approbations.agentInconnu': 'Agent',
+  'approbations.aLInstant': 'à l’instant',
+  'approbations.ilYA': 'il y a',
+  'approbations.approuvee': 'Approuvé',
+  'approbations.refusee': 'Refusé · l’agent est prévenu et s’adapte',
+  'approbations.echec': 'La réponse n’a pas pu être envoyée. Réessayez.',
+  'approbations.horsLigne': 'Hors ligne : les demandes en attente s’afficheront au retour du réseau.',
 } as const;
 
 export type CleTexte = keyof typeof fr;
