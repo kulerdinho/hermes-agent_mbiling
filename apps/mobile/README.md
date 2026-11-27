@@ -92,3 +92,36 @@ npm run verifier
 ```
 
 Lance la vérification des types (`tsc`), le lint et les tests.
+
+## Notifications (lot M4)
+
+Quand un agent demande un accord, termine une tâche longue ou échoue, la cellule prévient le
+téléphone. Depuis la notification d'une approbation, on peut **Approuver une fois** ou **Refuser**
+sans ouvrir l'application (Android : tâche d'arrière-plan `mbiling-reponse-notification`, définie
+dans `src/notifications/tache.ts` et chargée par `index.ts`). Un accord durable, ou une action
+déconseillée par l'IA de contrôle, se donne seulement dans l'application, avec l'empreinte.
+
+**Côté cellule :** plugin `plugins/mbiling_notifications` (monté par `serveur/compose.yaml`,
+activé dans `plugins.enabled`). Réglages facultatifs dans le `config.yaml` de la cellule :
+
+```yaml
+plugins:
+  entries:
+    mbiling-notifications:
+      settings:
+        fin_apres_s: 60          # une tâche n'est signalée « terminée » qu'au-delà de cette durée
+        textes:
+          approbation_titre: "{agent} demande votre accord"
+```
+
+**Prérequis Firebase (une fois, pour Android) :**
+
+1. Console Firebase : créer un projet, y ajouter une application Android d'identifiant
+   `com.mbiling.app`, télécharger `google-services.json` et le poser dans `apps/mobile/`
+   (identifiants publics, il peut être versionné). Sans lui, l'application se construit mais ne
+   reçoit pas de notifications.
+2. Console Firebase → Paramètres → Comptes de service → « Générer une nouvelle clé privée ».
+   Ce fichier est **secret** : ne jamais le mettre dans le dépôt.
+3. expo.dev → projet `mbiling` → Credentials → Android → `com.mbiling.app` → FCM V1 service
+   account key → téléverser ce fichier.
+4. Reconstruire l'APK.

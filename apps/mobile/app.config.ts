@@ -1,3 +1,6 @@
+/// <reference types="node" />
+import { existsSync } from 'node:fs';
+
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 /**
@@ -38,6 +41,11 @@ const FOND = '#0E0F13';
 const IDENTIFIANT = process.env.MBILING_IDENTIFIANT_APPLI ?? 'com.mbiling.app';
 /** Projet Expo (EAS Build) « mbiling », créé sur expo.dev le 26 novembre 2026. */
 const PROJET_EXPO = process.env.MBILING_PROJET_EXPO ?? 'a9ab86fd-0e38-4c5f-8251-b1efa3e5a72e';
+/**
+ * Fichier Firebase du projet Android (identifiants publics, téléchargé depuis la console Firebase).
+ * Sans lui, l'application se construit mais ne reçoit pas de notifications.
+ */
+const FIREBASE = './google-services.json';
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
@@ -60,6 +68,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       backgroundColor: FOND,
     },
     predictiveBackGestureEnabled: false,
+    ...(existsSync(FIREBASE) ? { googleServicesFile: FIREBASE } : {}),
   },
   web: {
     favicon: './assets/favicon.png',
@@ -79,6 +88,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       'expo-local-authentication',
       { faceIDPermission: 'Mbiling utilise Face ID pour verrouiller l’application.' },
+    ],
+    [
+      'expo-notifications',
+      { icon: './assets/icone-notification.png', color: '#F2A93B', defaultChannel: 'activite' },
     ],
   ],
   experiments: {

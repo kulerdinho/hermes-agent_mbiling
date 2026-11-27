@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { FournisseurApprobations } from '@/approbations/ApprobationsContexte';
 import { FournisseurSession, useSession } from '@/auth/SessionContexte';
 import { FournisseurCanal } from '@/cloud/CanalContexte';
+import { FournisseurNotifications } from '@/notifications/NotificationsContexte';
 import { EcranVerrou } from '@/composants/EcranVerrou';
 import { FournisseurVerrou, useVerrou } from '@/securite/VerrouContexte';
 import { usePalette } from '@/theme/theme';
@@ -21,9 +22,11 @@ export default function Racine() {
       <FournisseurSession>
         <FournisseurCanal>
           <FournisseurApprobations>
-            <FournisseurVerrou>
-              <Navigation />
-            </FournisseurVerrou>
+            <FournisseurNotifications>
+              <FournisseurVerrou>
+                <Navigation />
+              </FournisseurVerrou>
+            </FournisseurNotifications>
           </FournisseurApprobations>
         </FournisseurCanal>
       </FournisseurSession>

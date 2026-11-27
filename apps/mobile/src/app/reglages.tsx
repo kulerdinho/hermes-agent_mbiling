@@ -6,7 +6,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useGestionSession, useSession } from '@/auth/SessionContexte';
 import { useCanal, useEtatCanal } from '@/cloud/CanalContexte';
 import { BoutonPrincipal } from '@/composants/BoutonPrincipal';
+import { SectionNotifications } from '@/composants/SectionNotifications';
 import { t } from '@/i18n';
+import { desinscrireTelephone } from '@/notifications/inscription';
 import { useVerrou } from '@/securite/VerrouContexte';
 import { usePalette } from '@/theme/theme';
 import { famille } from '@/theme/typographie';
@@ -31,7 +33,16 @@ export default function EcranReglages() {
   const confirmerDeconnexion = () =>
     Alert.alert(t('reglages.deconnexionTitre'), t('reglages.deconnexionTexte'), [
       { text: t('commun.annuler'), style: 'cancel' },
-      { text: t('reglages.deconnexion'), style: 'destructive', onPress: () => gestion.seDeconnecter() },
+      {
+        text: t('reglages.deconnexion'),
+        style: 'destructive',
+        // D'abord retirer ce téléphone des notifications, tant que la session est valide.
+        onPress: () => {
+          void desinscrireTelephone((chemin, init) => gestion.appel(chemin, init))
+            .catch(() => undefined)
+            .finally(() => gestion.seDeconnecter());
+        },
+      },
     ]);
 
   return (
@@ -72,6 +83,9 @@ export default function EcranReglages() {
           trackColor={{ true: c.accent, false: c.bordure }}
         />
       </View>
+
+      <Text style={[styles.section, { color: c.texteDiscret }]}>{t('reglages.notifications')}</Text>
+      <SectionNotifications />
 
       <Text style={[styles.section, { color: c.texteDiscret }]}>{t('reglages.aPropos')}</Text>
       <View style={[styles.carte, { backgroundColor: c.surface, borderColor: c.bordure }]}>
