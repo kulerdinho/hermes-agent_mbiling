@@ -31,18 +31,20 @@ const BUILTIN_LITERAL: Record<string, string> = {
 // concept across the UI). Checked before the translated nav keys below.
 const MBILING_TITRES: Record<string, string> = {
   "/chat": "Discussion",
+  "/terminal": "Terminal",
+  "/kanban": "Tâches",
   "/sessions": "Conversations",
   "/files": "Fichiers",
   "/cron": "Tâches planifiées",
   "/models": "Modèles",
   "/skills": "Compétences",
-  "/profiles": "Profils d'agents",
+  "/profiles": "Agents",
   "/profiles/new": "Nouveau profil",
-  "/mcp": "Serveurs MCP",
+  "/mcp": "Connecteurs MCP",
   "/plugins": "Extensions",
   "/channels": "Messageries",
   "/webhooks": "Webhooks",
-  "/pairing": "Appareils appairés",
+  "/pairing": "Appareils",
   "/analytics": "Consommation",
   "/logs": "Journaux",
   "/config": "Réglages",
@@ -58,7 +60,7 @@ export function resolvePageTitle(
 ): string {
   const normalized = pathname.replace(/\/$/, "") || "/";
   if (normalized === "/") {
-    return MBILING_TITRES["/sessions"];
+    return "Tableau de bord";
   }
   const titre = MBILING_TITRES[normalized];
   if (titre) {

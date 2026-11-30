@@ -31,16 +31,16 @@ describe("resolvePageTitle", () => {
 
   it("prefers plugin tab labels", () => {
     expect(
-      resolvePageTitle("/kanban", t, [{ path: "/kanban", label: "Kanban" }]),
-    ).toBe("Kanban");
+      resolvePageTitle("/mon-module", t, [{ path: "/mon-module", label: "Mon module" }]),
+    ).toBe("Mon module");
   });
 
   it("falls back to capitalized path segment for unknown routes", () => {
     expect(resolvePageTitle("/whatever", t, [])).toBe("Whatever");
   });
 
-  it("treats root as sessions and trailing slashes as equivalent", () => {
-    expect(resolvePageTitle("/", t, [])).toBe("Conversations");
-    expect(resolvePageTitle("/mcp/", t, [])).toBe("Serveurs MCP");
+  it("titles the root as the dashboard and treats trailing slashes as equivalent", () => {
+    expect(resolvePageTitle("/", t, [])).toBe("Tableau de bord");
+    expect(resolvePageTitle("/mcp/", t, [])).toBe("Connecteurs MCP");
   });
 });

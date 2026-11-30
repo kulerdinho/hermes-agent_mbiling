@@ -48,6 +48,24 @@
 /* ------------------------------------------------------------------ */
 
 :root {
+  /* Mbiling surfaces, derived from the active theme palette so light and dark
+     themes both get a consistent depth ladder. */
+  --mb-panel: color-mix(in srgb, var(--midground-base) 3.5%, var(--background-base));
+  --mb-card: color-mix(in srgb, var(--midground-base) 6%, var(--background-base));
+  --mb-raised: color-mix(in srgb, var(--midground-base) 9.5%, var(--background-base));
+  --mb-line: color-mix(in srgb, var(--midground-base) 10%, transparent);
+  --mb-muted: color-mix(in srgb, var(--midground-base) 58%, transparent);
+  --mb-accent: #e3ad6a;
+  --mb-accent-fg: #1f160b;
+  /* Gold for icons and text: pulled toward the text colour, so it darkens on light
+     themes and stays bright on dark ones (readable on both). */
+  --mb-accent-text: color-mix(in srgb, #e3ad6a 72%, var(--midground-base));
+  --mb-accent-soft: color-mix(in srgb, #e3ad6a 16%, transparent);
+  --mb-ok: #4ade80;
+  --mb-warn: #f5a524;
+  --mb-danger: #f87171;
+  --mb-info: #60a5fa;
+
   /* LENS_0 — from design-language/src/ui/components/overlays/index.tsx.
      These are the defaults for the `default` (Mbiling Teal) dashboard theme;
      ThemeProvider rewrites them as inline styles when a user switches themes. */
@@ -156,32 +174,36 @@ code { font-size: 0.875rem; }
      stay visible — in LENS_0, `--foreground` itself has alpha 0. */
   --color-foreground: var(--midground);
 
-  /* Mbiling: cards are the page surface + a thin border (structure, not fill). */
-  --color-card: var(--background-base);
+  /* Mbiling surfaces (see the --mb-* tokens below): canvas < panel < card < raised. */
+  --color-card: var(--mb-card);
   --color-card-foreground: var(--midground);
   --color-primary: var(--midground);
   --color-primary-foreground: var(--background-base);
-  --color-secondary: color-mix(in srgb, var(--midground-base) 5%, var(--background-base));
+  --color-secondary: var(--mb-raised);
   --color-secondary-foreground: var(--midground);
-  --color-muted: color-mix(in srgb, var(--midground-base) 4%, var(--background-base));
+  --color-muted: var(--mb-card);
   /* Routes the shadcn `muted-foreground` slot through the DS semantic
      text-secondary token (defaults to midground 80%) so legacy call
      sites that use `text-muted-foreground` get a readable color
      instead of the old 55%-transparent default. */
-  --color-muted-foreground: var(--color-text-secondary);
-  --color-accent: color-mix(in srgb, var(--midground-base) 6%, var(--background-base));
+  --color-muted-foreground: var(--mb-muted);
+  --color-accent: var(--mb-raised);
   --color-accent-foreground: var(--midground);
   --color-destructive: #fb2c36;
   --color-destructive-foreground: #ffffff;
   --color-success: #4ade80;
   --color-warning: #ffbd38;
-  --color-border: color-mix(in srgb, var(--midground-base) 11%, transparent);
+  --color-border: var(--mb-line);
   --color-input: color-mix(in srgb, var(--midground-base) 16%, transparent);
   /* Focus ring and brand accent: the theme's warm glow (Mbiling gold). */
-  --color-ring: color-mix(in srgb, #b08428 70%, transparent);
-  --color-brand: #b08428;
-  --color-sidebar: color-mix(in srgb, var(--midground-base) 2.5%, var(--background-base));
-  --color-popover: var(--background-base);
+  --color-ring: color-mix(in srgb, var(--mb-accent) 70%, transparent);
+  --color-brand: var(--mb-accent);
+  --color-sidebar: var(--background-base);
+  --color-panel: var(--mb-panel);
+  --color-raised: var(--mb-raised);
+  --color-accent-strong: var(--mb-accent-text);
+  --color-accent-ink: var(--mb-accent-fg);
+  --color-popover: var(--mb-raised);
   --color-popover-foreground: var(--midground);
 
   --radius-sm: calc(var(--theme-radius) - 4px);
@@ -374,7 +396,7 @@ button[role="switch"] {
   background-color: color-mix(in srgb, var(--midground-base) 18%, var(--background-base)) !important;
 }
 button[role="switch"][aria-checked="true"] {
-  background-color: #16a34a !important;
+  background-color: var(--mb-accent) !important;
 }
 button[role="switch"] > * {
   /* Tailwind v4 moves the knob with the `translate` property: drop it, the
@@ -402,4 +424,95 @@ kbd {
   border-radius: 4px;
   padding: 0.05em 0.35em;
   font-size: 0.85em;
+}
+
+/* Primary Nous buttons (filled with the text colour) become the warm accent pill. */
+[class*="grid-cols-[auto_1fr_auto]"].bg-midground {
+  background-color: var(--mb-accent) !important;
+  color: var(--mb-accent-fg) !important;
+  border-color: transparent !important;
+}
+[class*="grid-cols-[auto_1fr_auto]"].bg-midground:hover {
+  filter: brightness(1.06);
+}
+
+/* Cards: soft rounded surfaces, one hairline. */
+.bg-card {
+  border-radius: 12px;
+}
+
+/* Shared Mbiling building blocks (shell, dashboard, chat). */
+.mb-panel {
+  background: var(--mb-panel);
+  border: 1px solid var(--mb-line);
+  border-radius: 16px;
+}
+.mb-card {
+  background: var(--mb-card);
+  border: 1px solid var(--mb-line);
+  border-radius: 12px;
+}
+.mb-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 28px;
+  padding: 0 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--mb-line);
+  background: var(--mb-card);
+  font-size: 12.5px;
+  color: var(--midground-base);
+  white-space: nowrap;
+}
+.mb-chip:hover {
+  background: var(--mb-raised);
+}
+.mb-btn-accent {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 32px;
+  padding: 0 0.9rem;
+  border-radius: 10px;
+  background: var(--mb-accent);
+  color: var(--mb-accent-fg);
+  font-size: 13px;
+  font-weight: 600;
+}
+.mb-btn-accent:hover {
+  filter: brightness(1.06);
+}
+.mb-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 32px;
+  padding: 0 0.8rem;
+  border-radius: 10px;
+  border: 1px solid var(--mb-line);
+  background: var(--mb-card);
+  color: var(--midground-base);
+  font-size: 13px;
+  font-weight: 500;
+}
+.mb-btn-ghost:hover {
+  background: var(--mb-raised);
+}
+.mb-tab {
+  height: 26px;
+  padding: 0 0.7rem;
+  border-radius: 8px;
+  font-size: 12.5px;
+  color: var(--mb-muted);
+}
+.mb-tab[aria-selected="true"] {
+  background: var(--mb-raised);
+  color: var(--midground-base);
+}
+.mb-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
 }
