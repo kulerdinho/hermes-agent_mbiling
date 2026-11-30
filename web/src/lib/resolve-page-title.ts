@@ -47,7 +47,7 @@ const MBILING_TITRES: Record<string, string> = {
   "/pairing": "Appareils",
   "/analytics": "Consommation",
   "/logs": "Journaux",
-  "/config": "Réglages",
+  "/config": "Paramètres",
   "/env": "Clés et secrets",
   "/system": "Système",
   "/docs": "Documentation",

@@ -1,16 +1,13 @@
 /**
- * Mbiling home: what the system is doing, at a glance, and a prompt box that starts a
- * conversation. Three columns (notifications + recent conversations | welcome, figures,
- * prompt | agent tasks + scheduled jobs), collapsing to one on small screens.
+ * Mbiling home: what the system is doing, at a glance. Three columns (notifications +
+ * recent conversations | key figures + shortcuts | agent tasks + scheduled jobs),
+ * collapsing to one on small screens.
  */
-import { ArrowUp, Bot, Clock, MessageCircle, Sparkles, SquareKanban, Zap } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Bot, Clock, MessageCircle, Sparkles, SquareKanban, Zap } from "lucide-react";
+import { useMemo } from "react";
+import { Link } from "react-router";
 
 import { ListeNotifications } from "@/components/mbiling/Coquille";
-import { useProfileScope } from "@/contexts/useProfileScope";
-import { api } from "@/lib/api";
-import type { AuthMeResponse } from "@/lib/api";
 import { ilYa, useActivite, type TacheKanban } from "@/lib/mbiling-activite";
 import { cn } from "@/lib/utils";
 
@@ -70,18 +67,6 @@ function LigneTache({ tache, couleur }: { tache: TacheKanban; couleur: string })
 
 export default function DashboardPage() {
   const activite = useActivite();
-  const naviguer = useNavigate();
-  const { profile } = useProfileScope();
-  const [moi, setMoi] = useState<AuthMeResponse | null>(null);
-  const [demande, setDemande] = useState("");
-
-  useEffect(() => {
-    api.getAuthMe().then(setMoi).catch(() => setMoi(null));
-  }, []);
-
-  const prenom = (moi?.display_name || "").split(" ")[0];
-  const agentActif = activite.profils.find((p) => p.name === (profile || "default")) ?? activite.profils[0];
-  const modele = agentActif?.model?.split("/").pop();
 
   const parColonne = useMemo(() => {
     const m = new Map<string, TacheKanban[]>();
@@ -95,12 +80,6 @@ export default function DashboardPage() {
     .sort((a, b) => Date.parse(String((a as { next_run_at?: string }).next_run_at ?? "9999")) - Date.parse(String((b as { next_run_at?: string }).next_run_at ?? "9999")))
     .slice(0, 5);
   const agentsActifs = activite.profils.filter((p) => p.gateway_running).length;
-
-  const envoyer = () => {
-    const texte = demande.trim();
-    if (!texte) return;
-    naviguer(`/chat?prompt=${encodeURIComponent(texte)}`);
-  };
 
   return (
     <div className="grid min-h-0 gap-4 xl:grid-cols-[300px_minmax(0,1fr)_320px]">
@@ -142,57 +121,8 @@ export default function DashboardPage() {
         </Panneau>
       </div>
 
-      {/* Centre : accueil, chiffres, et la demande à l'agent. */}
+      {/* Centre : les chiffres clés et les raccourcis. */}
       <div className="flex min-h-0 flex-col gap-4">
-        <div className="mb-card relative overflow-hidden p-6">
-          <div
-            aria-hidden
-            className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full opacity-25 blur-3xl"
-            style={{ background: "var(--mb-accent)" }}
-          />
-          <p className="text-sm text-muted-foreground">{prenom ? `Bonjour ${prenom},` : "Bonjour,"}</p>
-          <h1 className="mt-1 text-[24px] font-semibold tracking-tight text-foreground">
-            Que doit faire votre agent aujourd'hui ?
-          </h1>
-          <div className="mt-5 rounded-2xl border border-border bg-background-base p-3 focus-within:border-[var(--mb-accent)]">
-            <textarea
-              value={demande}
-              onChange={(e) => setDemande(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  envoyer();
-                }
-              }}
-              rows={3}
-              placeholder="Décrivez la tâche : préparer une facture, résumer mes emails, analyser un fichier…"
-              className="w-full resize-none border-0 bg-transparent p-1 text-[14px] text-foreground shadow-none outline-none focus-visible:shadow-none"
-            />
-            <div className="mt-2 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Link to="/models" className="mb-chip" title="Changer de modèle">
-                  <Sparkles className="h-3.5 w-3.5" style={{ color: "var(--mb-accent-text)" }} />
-                  {modele || "Modèle"}
-                </Link>
-                {agentActif && (
-                  <span className="mb-chip">
-                    <Bot className="h-3.5 w-3.5" /> {agentActif.display_name || agentActif.name}
-                  </span>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={envoyer}
-                disabled={!demande.trim()}
-                aria-label="Envoyer à l'agent"
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--mb-accent)] text-[var(--mb-accent-fg)] transition-opacity disabled:opacity-40"
-              >
-                <ArrowUp className="h-4 w-4" strokeWidth={2.4} />
-              </button>
-            </div>
-          </div>
-        </div>
-
         <div className="grid grid-cols-2 gap-4 2xl:grid-cols-4">
           <Chiffre
             valeur={activite.statut?.active_sessions ?? 0}

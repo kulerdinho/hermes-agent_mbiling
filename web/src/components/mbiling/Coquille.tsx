@@ -20,6 +20,8 @@ import {
   MessageCircle,
   MessagesSquare,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plug,
   Puzzle,
   RotateCw,
@@ -89,10 +91,10 @@ export function groupesMenu(options: { kanban: boolean; succes: boolean; consomm
 export const MENU_BAS: EntreeMenu[] = [
   { chemin: "/env", libelle: "Clés et secrets", icone: KeyRound },
   { chemin: "/system", libelle: "Système", icone: Wrench },
-  { chemin: "/config", libelle: "Réglages", icone: Settings },
+  { chemin: "/config", libelle: "Paramètres", icone: Settings },
 ];
 
-function LienRail({ entree }: { entree: EntreeMenu }) {
+function LienRail({ entree, deplie }: { entree: EntreeMenu; deplie: boolean }) {
   const Icone = entree.icone;
   return (
     <NavLink
@@ -101,7 +103,8 @@ function LienRail({ entree }: { entree: EntreeMenu }) {
       aria-label={entree.libelle}
       className={({ isActive }) =>
         cn(
-          "group/rail relative flex h-10 w-10 items-center justify-center rounded-xl transition-colors",
+          "group/rail relative flex h-10 shrink-0 items-center rounded-xl transition-colors",
+          deplie ? "w-full gap-3 px-3" : "w-10 justify-center",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           isActive
             ? "bg-raised text-accent-strong"
@@ -109,44 +112,87 @@ function LienRail({ entree }: { entree: EntreeMenu }) {
         )
       }
     >
-      <Icone className="h-[18px] w-[18px]" strokeWidth={1.8} />
-      <span
-        role="tooltip"
-        className={cn(
-          "pointer-events-none absolute left-full top-1/2 z-50 ml-3 -translate-y-1/2 whitespace-nowrap",
-          "rounded-lg bg-raised px-2.5 py-1.5 text-xs font-medium text-foreground shadow-lg",
-          "border border-border opacity-0 transition-opacity duration-150 group-hover/rail:opacity-100",
-          "group-focus-visible/rail:opacity-100",
-        )}
-      >
-        {entree.libelle}
-      </span>
+      <Icone className="h-[18px] w-[18px] shrink-0" strokeWidth={1.8} />
+      {deplie ? (
+        <span className="truncate text-[13.5px] font-medium">{entree.libelle}</span>
+      ) : (
+        <span
+          role="tooltip"
+          className={cn(
+            "pointer-events-none absolute left-full top-1/2 z-50 ml-3 -translate-y-1/2 whitespace-nowrap",
+            "rounded-lg bg-raised px-2.5 py-1.5 text-xs font-medium text-foreground shadow-lg",
+            "border border-border opacity-0 transition-opacity duration-150 group-hover/rail:opacity-100",
+            "group-focus-visible/rail:opacity-100",
+          )}
+        >
+          {entree.libelle}
+        </span>
+      )}
     </NavLink>
   );
 }
 
+const CLE_DEPLIE = "mbiling-menu-deplie";
+
+function lireDeplie(): boolean {
+  try {
+    return localStorage.getItem(CLE_DEPLIE) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** Desktop menu: icons only, or icons + names once unfolded with the button next to the logo
+ *  (the choice is remembered in this browser). */
 export function Rail({ groupes }: { groupes: EntreeMenu[][] }) {
+  const [deplie, setDeplie] = useState(lireDeplie);
+  const basculer = () =>
+    setDeplie((v) => {
+      try {
+        localStorage.setItem(CLE_DEPLIE, v ? "0" : "1");
+      } catch {
+        /* navigation privée : le choix n'est simplement pas mémorisé */
+      }
+      return !v;
+    });
+  const Bascule = deplie ? PanelLeftClose : PanelLeftOpen;
   return (
     <nav
       aria-label="Navigation"
-      className="hidden w-[60px] shrink-0 flex-col items-center gap-1 py-3 lg:flex"
+      className={cn(
+        "hidden shrink-0 flex-col gap-1 py-3 transition-[width] duration-200 lg:flex",
+        deplie ? "w-[224px] items-stretch px-3" : "w-[60px] items-center",
+      )}
     >
-      <NavLink to="/" aria-label="Mbiling — tableau de bord" className="mb-3 flex h-10 w-10 items-center justify-center">
-        <img src="/mbiling-logo.png" alt="" className="h-8 w-auto" />
-      </NavLink>
-      <div className="flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto scrollbar-none">
+      <div className={cn("mb-3 flex items-center", deplie ? "justify-between pl-1" : "flex-col gap-2")}>
+        <NavLink to="/" aria-label="Mbiling — tableau de bord" className="flex items-center gap-2">
+          <img src="/mbiling-logo.png" alt="" className="h-8 w-auto" />
+          {deplie && <span className="text-[16px] font-semibold tracking-tight text-foreground">Mbiling</span>}
+        </NavLink>
+        <button
+          type="button"
+          onClick={basculer}
+          aria-expanded={deplie}
+          aria-label={deplie ? "Replier le menu" : "Afficher les noms du menu"}
+          title={deplie ? "Replier le menu" : "Afficher les noms du menu"}
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-raised hover:text-foreground"
+        >
+          <Bascule className="h-4 w-4" strokeWidth={1.8} />
+        </button>
+      </div>
+      <div className={cn("flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto scrollbar-none", !deplie && "items-center")}>
         {groupes.map((groupe, i) => (
-          <div key={i} className="flex flex-col items-center gap-1">
-            {i > 0 && <span aria-hidden className="my-2 h-px w-6 bg-border" />}
+          <div key={i} className={cn("flex flex-col gap-1", !deplie && "items-center")}>
+            {i > 0 && <span aria-hidden className={cn("my-2 h-px bg-border", deplie ? "w-full" : "w-6")} />}
             {groupe.map((e) => (
-              <LienRail key={e.chemin} entree={e} />
+              <LienRail key={e.chemin} entree={e} deplie={deplie} />
             ))}
           </div>
         ))}
       </div>
-      <div className="mt-2 flex flex-col items-center gap-1">
+      <div className={cn("mt-2 flex flex-col gap-1", !deplie && "items-center")}>
         {MENU_BAS.map((e) => (
-          <LienRail key={e.chemin} entree={e} />
+          <LienRail key={e.chemin} entree={e} deplie={deplie} />
         ))}
       </div>
     </nav>
