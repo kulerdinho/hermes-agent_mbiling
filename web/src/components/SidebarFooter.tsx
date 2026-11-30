@@ -1,37 +1,28 @@
-import { Typography } from "@nous-research/ui/ui/components/typography/index";
 import type { StatusResponse } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { useI18n } from "@/i18n";
 
+/** Bottom line of the sidebar: product link, and the version when the server knows it
+ *  (a build without version metadata reports "unknown", which says nothing to a user). */
 export function SidebarFooter({ status }: SidebarFooterProps) {
-  const { t } = useI18n();
+  const version = status?.version && status.version !== "unknown" ? `v${status.version}` : null;
 
   return (
     <div
       className={cn(
         "flex shrink-0 items-center justify-between gap-2",
-        "px-5 py-2.5",
-        "border-t border-current/10",
+        "px-4 py-2.5",
+        "border-t border-border text-xs text-muted-foreground",
       )}
     >
-      <Typography
-        className="font-mono-ui text-xs tabular-nums tracking-[0.08em] text-text-tertiary lowercase"
-      >
-        {status?.version != null ? `v${status.version}` : "—"}
-      </Typography>
-
       <a
         href="https://mbiling.com"
         target="_blank"
         rel="noopener noreferrer"
-        className={cn(
-          "font-sans text-display text-xs tracking-[0.12em] text-midground",
-          "transition-opacity hover:opacity-90",
-          "focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-midground/40",
-        )}
+        className="rounded-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        {t.app.footer.org}
+        mbiling.com
       </a>
+      {version && <span className="font-mono-ui tabular-nums">{version}</span>}
     </div>
   );
 }

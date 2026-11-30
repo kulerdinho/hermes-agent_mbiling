@@ -1,4 +1,5 @@
 import {
+  Fragment,
   lazy,
   Suspense,
   useCallback,
@@ -59,7 +60,6 @@ import {
 import { Button } from "@nous-research/ui/ui/components/button";
 import { SelectionSwitcher } from "@nous-research/ui/ui/components/selection-switcher";
 import { Spinner } from "@nous-research/ui/ui/components/spinner";
-import { Typography } from "@nous-research/ui/ui/components/typography/index";
 import { ConfirmDialog } from "@nous-research/ui/ui/components/confirm-dialog";
 import { cn } from "@/lib/utils";
 import { SidebarFooter } from "@/components/SidebarFooter";
@@ -73,7 +73,6 @@ import { ProfileSwitcher } from "@/components/ProfileSwitcher";
 import { ProfileScopeBanner } from "@/components/ProfileScopeBanner";
 import { MemoryPressureBanner } from "@/components/MemoryPressureBanner";
 import { MultiplexStandaloneBanner } from "@/components/MultiplexStandaloneBanner";
-import { SharedMetricsConsentBanner } from "@/components/SharedMetricsConsentBanner";
 import { useSystemActions } from "@/contexts/useSystemActions";
 import type { SystemAction } from "@/contexts/system-actions-context";
 // Route pages are lazy-loaded so the initial dashboard shell does not pay for
@@ -139,8 +138,7 @@ function UnknownRouteFallback({ pluginsLoading }: { pluginsLoading: boolean }) {
 
 const CHAT_NAV_ITEM: NavItem = {
   path: "/chat",
-  labelKey: "chat",
-  label: "Chat",
+  label: "Discussion",
   icon: Terminal,
 };
 
@@ -185,44 +183,27 @@ function ChatRouteSink() {
   return null;
 }
 
+// Mbiling: the menu is grouped by what the user is doing (Paperclip-style
+// sections), in French, sentence case. `section` starts a titled group; items
+// without one belong to the untitled group at the top.
 const BUILTIN_NAV_REST: NavItem[] = [
-  {
-    path: "/sessions",
-    labelKey: "sessions",
-    label: "Sessions",
-    icon: MessageSquare,
-  },
-  { path: "/files", label: "Files", icon: FolderOpen },
-  {
-    path: "/analytics",
-    labelKey: "analytics",
-    label: "Analytics",
-    icon: BarChart3,
-  },
-  {
-    path: "/models",
-    labelKey: "models",
-    label: "Models",
-    icon: Cpu,
-  },
-  { path: "/logs", labelKey: "logs", label: "Logs", icon: FileText },
-  { path: "/cron", labelKey: "cron", label: "Cron", icon: Clock },
-  { path: "/skills", labelKey: "skills", label: "Skills", icon: Package },
-  { path: "/plugins", labelKey: "plugins", label: "Plugins", icon: Puzzle },
-  { path: "/mcp", label: "MCP", icon: Plug },
-  { path: "/channels", label: "Channels", icon: Radio },
-  { path: "/webhooks", label: "Webhooks", icon: Webhook },
-  { path: "/pairing", label: "Pairing", icon: ShieldCheck },
-  { path: "/profiles", labelKey: "profiles", label: "Profiles", icon: Users },
-  { path: "/config", labelKey: "config", label: "Config", icon: Settings },
-  { path: "/env", labelKey: "keys", label: "Keys", icon: KeyRound },
-  { path: "/system", label: "System", icon: Wrench },
-  {
-    path: "/docs",
-    labelKey: "documentation",
-    label: "Documentation",
-    icon: BookOpen,
-  },
+  { path: "/sessions", label: "Conversations", icon: MessageSquare },
+  { path: "/files", section: "Travail", label: "Fichiers", icon: FolderOpen },
+  { path: "/cron", section: "Travail", label: "Tâches planifiées", icon: Clock },
+  { path: "/models", section: "Agent", label: "Modèles", icon: Cpu },
+  { path: "/skills", section: "Agent", label: "Compétences", icon: Package },
+  { path: "/profiles", section: "Agent", label: "Profils d'agents", icon: Users },
+  { path: "/mcp", section: "Agent", label: "Serveurs MCP", icon: Plug },
+  { path: "/plugins", section: "Agent", label: "Extensions", icon: Puzzle },
+  { path: "/channels", section: "Connexions", label: "Messageries", icon: Radio },
+  { path: "/webhooks", section: "Connexions", label: "Webhooks", icon: Webhook },
+  { path: "/pairing", section: "Connexions", label: "Appareils appairés", icon: ShieldCheck },
+  { path: "/analytics", section: "Suivi", label: "Consommation", icon: BarChart3 },
+  { path: "/logs", section: "Suivi", label: "Journaux", icon: FileText },
+  { path: "/config", section: "Administration", label: "Réglages", icon: Settings },
+  { path: "/env", section: "Administration", label: "Clés et secrets", icon: KeyRound },
+  { path: "/system", section: "Administration", label: "Système", icon: Wrench },
+  { path: "/docs", section: "Aide", label: "Documentation", icon: BookOpen },
 ];
 
 const ICON_MAP: Record<string, ComponentType<{ className?: string }>> = {
@@ -530,15 +511,9 @@ export default function App() {
         className={cn(
           "lg:hidden fixed top-0 left-0 right-0 z-40 min-h-14",
           "flex items-center gap-2 px-4 py-2",
-          "border-b border-current/20",
+          "border-b border-border",
           "bg-background-base",
         )}
-        style={{
-          background:
-            "var(--component-header-background, var(--background-base))",
-          borderImage: "var(--component-header-border-image)",
-          clipPath: "var(--component-header-clip-path)",
-        }}
       >
         <Button
           ghost
@@ -552,9 +527,8 @@ export default function App() {
           <Menu />
         </Button>
 
-        <Typography className="font-bold text-[0.95rem] leading-[0.95] tracking-[0.05em] text-midground">
-          {t.app.brand}
-        </Typography>
+        <img src="/mbiling-logo.png" alt="" className="h-6 w-auto" />
+        <span className="text-[15px] font-semibold tracking-tight text-foreground">Mbiling</span>
       </header>
 
       {mobileOpen && (
@@ -578,7 +552,7 @@ export default function App() {
       <ProfileScopeBanner />
       <MemoryPressureBanner status={sidebarStatus} />
       <MultiplexStandaloneBanner status={sidebarStatus} />
-      <SharedMetricsConsentBanner />
+      {/* Mbiling: no prompt to share metrics with Nous Research; sharing stays off (opt-in). */}
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <div className="flex min-h-0 min-w-0 flex-1">
@@ -586,27 +560,20 @@ export default function App() {
             id="app-sidebar"
             aria-label={t.app.navigation}
             className={cn(
-              "fixed top-0 left-0 z-50 flex h-dvh max-h-dvh w-64 min-h-0 flex-col font-sans",
-              "border-r border-current/20",
-              "bg-background-base",
+              "fixed top-0 left-0 z-50 flex h-dvh max-h-dvh w-60 min-h-0 flex-col font-sans",
+              "border-r border-border",
+              "bg-sidebar",
               "transition-[transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]",
               mobileOpen ? "translate-x-0" : "-translate-x-full",
               "lg:sticky lg:top-0 lg:translate-x-0 lg:shrink-0 lg:overflow-hidden",
               "lg:transition-[width] lg:duration-300 lg:ease-[cubic-bezier(0.23,1,0.32,1)]",
               collapsed && "lg:w-14",
             )}
-            style={{
-              background:
-                "var(--component-sidebar-background, var(--background-base))",
-              clipPath: "var(--component-sidebar-clip-path)",
-              borderImage: "var(--component-sidebar-border-image)",
-            }}
           >
             <div
               className={cn(
                 "flex h-14 shrink-0 items-center gap-2",
-                "border-b border-current/20",
-                collapsed ? "lg:justify-center lg:px-0" : "px-4 justify-between",
+                collapsed ? "lg:justify-center lg:px-0" : "px-3 justify-between",
               )}
             >
               <div
@@ -617,11 +584,10 @@ export default function App() {
               >
                 <PluginSlot name="header-left" />
 
-                <Typography className="font-bold text-[1.125rem] leading-[0.95] tracking-[0.0525rem] text-midground uppercase">
+                <img src="/mbiling-logo.png" alt="" className="h-7 w-auto" />
+                <span className="text-[15px] font-semibold tracking-tight text-foreground">
                   Mbiling
-                  <br />
-                  Agent
-                </Typography>
+                </span>
               </div>
 
               <Button
@@ -654,40 +620,51 @@ export default function App() {
             <ProfileSwitcher collapsed={isDesktopCollapsed} />
 
             <nav
-              className="min-h-0 w-full flex-1 overflow-y-auto overflow-x-hidden border-t border-current/10 py-2"
+              className="min-h-0 w-full flex-1 overflow-y-auto overflow-x-hidden py-2"
               aria-label={t.app.navigation}
             >
-              <ul className="flex flex-col">
-                {sidebarNav.coreItems.map((item) => (
-                  <SidebarNavLink
-                    closeMobile={closeMobile}
-                    collapsed={isDesktopCollapsed}
-                    item={item}
-                    key={item.path}
-                    t={t}
-                    tooltipWarmRef={tooltipWarmRef}
-                  />
+              <ul className="flex flex-col gap-px">
+                {sidebarNav.coreItems.map((item, index, items) => (
+                  <Fragment key={item.path}>
+                    {item.section && item.section !== items[index - 1]?.section && (
+                      <li
+                        aria-hidden
+                        className={cn(
+                          "mb-section-label px-5 pt-4 pb-1 text-[11px] font-medium text-muted-foreground",
+                          isDesktopCollapsed && "lg:hidden",
+                        )}
+                      >
+                        {item.section}
+                      </li>
+                    )}
+                    <SidebarNavLink
+                      closeMobile={closeMobile}
+                      collapsed={isDesktopCollapsed}
+                      item={item}
+                      t={t}
+                      tooltipWarmRef={tooltipWarmRef}
+                    />
+                  </Fragment>
                 ))}
               </ul>
 
               {sidebarNav.pluginItems.length > 0 && (
                 <div
                   aria-labelledby="mbiling-sidebar-plugin-nav-heading"
-                  className="flex flex-col border-t border-current/10 pb-2"
+                  className="flex flex-col pb-2"
                   role="group"
                 >
                   <span
                     className={cn(
-                      "px-5 pt-2.5 pb-1",
-                      "font-sans text-display text-xs tracking-[0.12em] text-text-tertiary",
+                      "mb-section-label px-5 pt-4 pb-1 text-[11px] font-medium text-muted-foreground",
                       isDesktopCollapsed && "lg:hidden",
                     )}
                     id="mbiling-sidebar-plugin-nav-heading"
                   >
-                    {t.app.pluginNavSection}
+                    Modules
                   </span>
 
-                  <ul className="flex flex-col">
+                  <ul className="flex flex-col gap-px">
                     {sidebarNav.pluginItems.map((item) => (
                       <SidebarNavLink
                         closeMobile={closeMobile}
@@ -714,7 +691,7 @@ export default function App() {
               className={cn(
                 "flex shrink-0 items-center gap-2",
                 "px-3 py-2",
-                "border-t border-current/20",
+                "border-t border-border",
                 isDesktopCollapsed
                   ? "lg:flex-col lg:items-start lg:gap-3 lg:py-3"
                   : "justify-between",
@@ -886,23 +863,19 @@ function SidebarNavLink({
         onBlur={collapsed ? hideTooltip : undefined}
         className={({ isActive }) =>
           cn(
-            "group/nav relative flex items-center gap-3",
-            "px-5 py-2.5",
-            "font-sans text-display uppercase text-sm tracking-[0.12em]",
+            "group/nav relative mx-2 flex items-center gap-2.5 rounded-md",
+            "px-3 py-1.5 text-[13.5px] font-medium",
             "whitespace-nowrap transition-colors cursor-pointer",
-            "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-midground",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             isActive
-              ? "text-midground"
-              : "text-text-secondary hover:text-midground",
+              ? "bg-accent text-foreground"
+              : "text-muted-foreground hover:bg-accent/70 hover:text-foreground",
           )
         }
-        style={{
-          clipPath: "var(--component-tab-clip-path)",
-        }}
       >
         {({ isActive }) => (
           <>
-            <Icon className="h-3.5 w-3.5 shrink-0" />
+            <Icon className={cn("h-4 w-4 shrink-0", isActive ? "text-brand" : "")} />
 
             <span
               className={cn(
@@ -913,17 +886,6 @@ function SidebarNavLink({
               {navLabel}
             </span>
 
-            <span
-              aria-hidden
-              className="absolute inset-y-0.5 left-1.5 right-1.5 bg-midground opacity-0 pointer-events-none transition-opacity duration-200 group-hover/nav:opacity-5"
-            />
-
-            {isActive && (
-              <span
-                aria-hidden
-                className="absolute left-0 top-0 bottom-0 w-px bg-midground"
-              />
-            )}
           </>
         )}
       </NavLink>
@@ -1357,6 +1319,8 @@ interface NavItem {
   label: string;
   labelKey?: string;
   path: string;
+  /** Menu group (Mbiling sidebar sections); its title shows above the group's first visible item. */
+  section?: string;
 }
 
 interface SidebarIconWithTooltipProps {

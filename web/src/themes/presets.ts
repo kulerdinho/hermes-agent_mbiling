@@ -65,20 +65,47 @@ export function webPresetFromShared(
 // Themes
 // ---------------------------------------------------------------------------
 
+/** Mbiling look: neutral greys for structure, the brand gold only as an accent
+ *  (logo, active item, focus). Inter when installed, else the platform UI font. */
+const MBILING_TYPOGRAPHY: ThemeTypography = {
+  fontSans:
+    '"InterVariable", "Inter", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif',
+  fontMono: SYSTEM_MONO,
+  baseSize: "14px",
+  lineHeight: "1.5",
+  letterSpacing: "0",
+};
+
 export const defaultTheme: DashboardTheme = {
   name: "default",
-  label: "Mbiling Teal",
-  description: "Classic dark teal — the canonical Mbiling look",
+  label: "Mbiling clair",
+  description: "Clair et sobre : gris neutres, accent or Mbiling",
   palette: {
-    background: { hex: "#041c1c", alpha: 1 },
-    midground: { hex: "#ffe6cb", alpha: 1 },
+    background: { hex: "#ffffff", alpha: 1 },
+    midground: { hex: "#171717", alpha: 1 },
     foreground: { hex: "#ffffff", alpha: 0 },
-    warmGlow: "rgba(255, 189, 56, 0.35)",
-    noiseOpacity: 1,
+    warmGlow: "rgba(176, 132, 40, 0.35)",
+    noiseOpacity: 0,
   },
-  typography: DEFAULT_TYPOGRAPHY,
+  typography: MBILING_TYPOGRAPHY,
   layout: DEFAULT_LAYOUT,
-  terminalBackground: "#000000",
+  terminalBackground: "#111111",
+};
+
+export const mbilingDarkTheme: DashboardTheme = {
+  name: "mbiling-sombre",
+  label: "Mbiling sombre",
+  description: "La même interface, en sombre",
+  palette: {
+    background: { hex: "#141414", alpha: 1 },
+    midground: { hex: "#f5f5f5", alpha: 1 },
+    foreground: { hex: "#ffffff", alpha: 0 },
+    warmGlow: "rgba(212, 170, 72, 0.35)",
+    noiseOpacity: 0,
+  },
+  typography: MBILING_TYPOGRAPHY,
+  layout: DEFAULT_LAYOUT,
+  terminalBackground: "#0b0b0b",
 };
 
 export const midnightTheme: DashboardTheme = {
@@ -229,12 +256,12 @@ export const nousBlueTheme: DashboardTheme = {
  */
 export const defaultLargeTheme: DashboardTheme = {
   name: "default-large",
-  label: "Mbiling Teal (Large)",
-  description: "Mbiling Teal with bigger fonts and roomier spacing",
+  label: "Mbiling clair (grand)",
+  description: "Mbiling clair, texte plus grand et plus aéré",
   palette: defaultTheme.palette,
   typography: {
-    ...DEFAULT_TYPOGRAPHY,
-    baseSize: "18px",
+    ...MBILING_TYPOGRAPHY,
+    baseSize: "16px",
     lineHeight: "1.65",
   },
   layout: {
@@ -245,6 +272,7 @@ export const defaultLargeTheme: DashboardTheme = {
 
 export const BUILTIN_THEMES: Record<string, DashboardTheme> = {
   default: defaultTheme,
+  "mbiling-sombre": mbilingDarkTheme,
   "default-large": defaultLargeTheme,
   "nous-blue": nousBlueTheme,
   midnight: midnightTheme,

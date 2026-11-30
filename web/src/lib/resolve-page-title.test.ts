@@ -24,9 +24,9 @@ const t = {
 } as unknown as Translations;
 
 describe("resolvePageTitle", () => {
-  it("uses i18n nav keys for translated routes", () => {
-    expect(resolvePageTitle("/sessions", t, [])).toBe("Sessions");
-    expect(resolvePageTitle("/env", t, [])).toBe("Keys");
+  it("titles built-in pages with the Mbiling sidebar labels", () => {
+    expect(resolvePageTitle("/sessions", t, [])).toBe("Conversations");
+    expect(resolvePageTitle("/env", t, [])).toBe("Clés et secrets");
   });
 
   it("prefers plugin tab labels", () => {
@@ -40,7 +40,7 @@ describe("resolvePageTitle", () => {
   });
 
   it("treats root as sessions and trailing slashes as equivalent", () => {
-    expect(resolvePageTitle("/", t, [])).toBe("Sessions");
-    expect(resolvePageTitle("/mcp/", t, [])).toBe("MCP");
+    expect(resolvePageTitle("/", t, [])).toBe("Conversations");
+    expect(resolvePageTitle("/mcp/", t, [])).toBe("Serveurs MCP");
   });
 });

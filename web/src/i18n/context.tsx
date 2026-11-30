@@ -60,7 +60,12 @@ function getInitialLocale(): Locale {
   } catch {
     // SSR or privacy mode
   }
-  return "en";
+  // Mbiling: the browser's language when we ship it, else French (the product's
+  // first language). The language switcher still offers every locale.
+  const navigateur =
+    typeof navigator !== "undefined" ? (navigator.language || "").split("-")[0].toLowerCase() : "";
+  if (navigateur && isLocale(navigateur)) return navigateur;
+  return "fr";
 }
 
 interface I18nContextValue {
