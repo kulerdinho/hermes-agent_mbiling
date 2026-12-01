@@ -11,6 +11,7 @@ import { ArrowUp, Loader2, Plus, UsersRound, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Markdown } from "@/components/Markdown";
+import { RechercheListe, correspond } from "@/components/mbiling/RechercheListe";
 import { api } from "@/lib/api";
 import type { ProfileInfo } from "@/lib/api";
 import { GatewayClient } from "@/lib/gatewayClient";
@@ -210,6 +211,7 @@ export default function GroupesPage() {
   const [evenements, setEvenements] = useState<Evenement[]>([]);
   const [saisie, setSaisie] = useState("");
   const [creation, setCreation] = useState(false);
+  const [filtre, setFiltre] = useState("");
   const curseur = useRef(0);
   const finRef = useRef<HTMLDivElement>(null);
 
@@ -379,8 +381,11 @@ export default function GroupesPage() {
             <Plus className="h-4 w-4" />
           </button>
         </div>
+        <RechercheListe valeur={filtre} changer={setFiltre} placeholder="Rechercher un groupe…" />
         <ul className="min-h-0 flex-1 overflow-y-auto">
-          {salons.map((s) => (
+          {salons
+            .filter((s) => correspond(`${s.name} ${s.members.map((m) => m.display_name || nomAgent(m.profile, agents)).join(" ")}`, filtre))
+            .map((s) => (
             <li key={s.room_id}>
               <button
                 type="button"
@@ -397,6 +402,9 @@ export default function GroupesPage() {
               </button>
             </li>
           ))}
+          {filtre && salons.length > 0 && !salons.some((s) => correspond(`${s.name} ${s.members.map((m) => m.display_name || nomAgent(m.profile, agents)).join(" ")}`, filtre)) && (
+            <li className="px-2 py-3 text-sm text-muted-foreground">Aucun groupe ne correspond.</li>
+          )}
           {connecte && salons.length === 0 && (
             <li className="px-2 py-3 text-sm text-muted-foreground">Aucun groupe. Créez-en un avec le bouton « + ».</li>
           )}

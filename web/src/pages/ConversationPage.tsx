@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { Markdown } from "@/components/Markdown";
+import { RechercheListe, correspond } from "@/components/mbiling/RechercheListe";
 import { ModelPickerDialog } from "@/components/ModelPickerDialog";
 import { api } from "@/lib/api";
 import type { ProfileInfo, SessionInfo } from "@/lib/api";
@@ -159,6 +160,7 @@ export default function ConversationPage() {
   const [bulles, setBulles] = useState<Bulle[]>([]);
   const [occupe, setOccupe] = useState(false);
   const [saisie, setSaisie] = useState("");
+  const [filtre, setFiltre] = useState("");
   const [modele, setModele] = useState<string>("");
   const [choixModele, setChoixModele] = useState(false);
   const [approbation, setApprobation] = useState<DemandeApprobation | null>(null);
@@ -396,8 +398,9 @@ export default function ConversationPage() {
             <MessageCirclePlus className="h-4 w-4" />
           </button>
         </div>
+        <RechercheListe valeur={filtre} changer={setFiltre} placeholder="Rechercher une conversation…" />
         <ul className="min-h-0 flex-1 overflow-y-auto">
-          {conversations.map((c) => (
+          {conversations.filter((c) => correspond(`${c.title ?? ""} ${c.preview ?? ""}`, filtre)).map((c) => (
             <li key={c.id}>
               <button
                 type="button"
@@ -412,6 +415,9 @@ export default function ConversationPage() {
               </button>
             </li>
           ))}
+          {filtre && conversations.length > 0 && !conversations.some((c) => correspond(`${c.title ?? ""} ${c.preview ?? ""}`, filtre)) && (
+            <li className="px-2 py-3 text-sm text-muted-foreground">Aucune conversation ne correspond.</li>
+          )}
           {conversations.length === 0 && <li className="px-2 py-3 text-sm text-muted-foreground">Aucune conversation.</li>}
         </ul>
       </aside>
