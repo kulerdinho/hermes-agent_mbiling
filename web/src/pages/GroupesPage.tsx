@@ -41,7 +41,7 @@ interface Evenement {
 }
 
 const COULEURS = ["#e3ad6a", "#60a5fa", "#34d399", "#c084fc", "#f472b6", "#2dd4bf", "#fb923c"];
-const INTERVALLE_MS = 3000;
+const INTERVALLE_MS = 1500;
 
 const uuid = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -62,6 +62,27 @@ function texteEvenement(e: Evenement): string {
     if (typeof v === "string" && v.trim()) return v;
   }
   return "";
+}
+
+interface Activite {
+  member_id: string;
+  status: string;
+  thread_id?: string | null;
+}
+
+/**
+ * Members that have picked up a user message (the « 👀 » of Buzz): any room event tied to it
+ * (reply, settled turn, silent pass), plus the driver's live activity on its thread.
+ */
+function vusPar(message: Evenement, evenements: Evenement[], activite: Activite[]): string[] {
+  const ids = new Set<string>();
+  for (const e of evenements) {
+    const p = e.payload ?? {};
+    if (p.discussion_event_id === message.event_id && typeof p.member_id === "string") ids.add(p.member_id);
+  }
+  const fil = message.payload?.thread_id;
+  for (const a of activite) if (fil && a.thread_id === fil) ids.add(a.member_id);
+  return [...ids];
 }
 
 const estHumain = (e: Evenement) => ["user", "human", "viewer", "owner"].includes(e.actor?.kind);
@@ -183,7 +204,9 @@ export default function GroupesPage() {
   const [agents, setAgents] = useState<ProfileInfo[]>([]);
   const [choisi, setChoisi] = useState<string | null>(null);
   const [sujet, setSujet] = useState("");
-  const [enCours, setEnCours] = useState<string[]>([]);
+  const [activite, setActivite] = useState<Activite[]>([]);
+  const enCours = activite.filter((a) => a.status === "running").map((a) => a.member_id);
+  const lireMaintenant = useRef<() => void>(() => undefined);
   const [evenements, setEvenements] = useState<Evenement[]>([]);
   const [saisie, setSaisie] = useState("");
   const [creation, setCreation] = useState(false);
@@ -233,18 +256,18 @@ export default function GroupesPage() {
     let vivant = true;
     curseur.current = 0;
     setEvenements([]);
-    setEnCours([]);
+    setActivite([]);
     setSujet("");
     requete<{ context?: { purpose?: string } | null }>("groups.state", { room_id: choisi })
       .then((s) => vivant && setSujet(s.context?.purpose ?? ""))
       .catch(() => undefined);
     const lire = async () => {
       // Who is writing right now (the room driver's live activity).
-      requete<{ driver_status?: { member_activity?: { member_id: string; status: string }[] } }>("groups.state", { room_id: choisi })
+      requete<{ driver_status?: { member_activity?: Activite[] } }>("groups.state", { room_id: choisi })
         .then((s) => {
           if (!vivant) return;
-          const actifs = (s.driver_status?.member_activity ?? []).filter((a) => a.status === "running").map((a) => a.member_id);
-          setEnCours((avant) => (avant.join() === actifs.join() ? avant : actifs));
+          const a = s.driver_status?.member_activity ?? [];
+          setActivite((avant) => (JSON.stringify(avant) === JSON.stringify(a) ? avant : a));
         })
         .catch(() => undefined);
       try {
@@ -258,7 +281,14 @@ export default function GroupesPage() {
           if (!vivant) return;
           if (r.events?.length) {
             curseur.current = Math.max(curseur.current, ...r.events.map((e) => e.seq));
-            setEvenements((anciens) => [...anciens, ...r.events.filter((e) => !anciens.some((a) => a.seq === e.seq))]);
+            setEvenements((anciens) => {
+              const nouveaux = r.events.filter((e) => !anciens.some((a) => a.seq === e.seq));
+              // A real event replaces its local echo (same text, sent from here).
+              const restants = anciens.filter(
+                (a) => a.seq > 0 || !nouveaux.some((n) => estHumain(n) && texteEvenement(n) === texteEvenement(a)),
+              );
+              return [...restants, ...nouveaux];
+            });
           }
           encore = Boolean(r.has_more);
         }
@@ -266,6 +296,7 @@ export default function GroupesPage() {
         if (vivant) setErreur(`Le fil du groupe n'a pas pu être lu : ${e instanceof Error ? e.message : String(e)}`);
       }
     };
+    lireMaintenant.current = () => void lire();
     void lire();
     const minuteur = window.setInterval(() => void lire(), INTERVALLE_MS);
     return () => {
@@ -299,10 +330,22 @@ export default function GroupesPage() {
     const texte = saisie.trim();
     if (!texte || !choisi) return;
     setSaisie("");
+    const id = uuid();
+    // Local echo: the message shows at once, the room log replaces it when it comes back.
+    const echo: Evenement = {
+      seq: -Date.now(),
+      event_id: `local:${id}`,
+      kind: "message.user",
+      actor: { kind: "user", id: "local" },
+      payload: { text: texte, thread_id: id },
+      created_at: Date.now() / 1000,
+    };
+    setEvenements((anciens) => [...anciens, echo]);
     try {
-      const id = uuid();
       await requete("groups.send", { room_id: choisi, event_id: id, payload: { text: texte, thread_id: id } });
+      lireMaintenant.current();
     } catch (e) {
+      setEvenements((anciens) => anciens.filter((a) => a.seq !== echo.seq));
       setSaisie(texte);
       setErreur(`Le message n'a pas pu être envoyé : ${e instanceof Error ? e.message : String(e)}`);
     }
@@ -395,11 +438,45 @@ export default function GroupesPage() {
                 )}
                 {messages.map((e) => {
                   if (estHumain(e)) {
+                    const vus = e.seq > 0 ? vusPar(e, evenements, activite) : [];
+                    const noms = vus.map((id) => nomAgent(salon.members.find((m) => m.member_id === id)?.profile ?? id, agents));
                     return (
-                      <div key={e.seq} className="flex justify-end">
-                        <div className="max-w-[80%] rounded-2xl rounded-br-md bg-raised px-4 py-2.5 text-[14px] whitespace-pre-wrap text-foreground">
+                      <div key={e.seq} className="flex flex-col items-end gap-1">
+                        <div
+                          className={cn(
+                            "max-w-[80%] rounded-2xl rounded-br-md bg-raised px-4 py-2.5 text-[14px] whitespace-pre-wrap text-foreground",
+                            e.seq < 0 && "opacity-70",
+                          )}
+                        >
                           {texteEvenement(e)}
                         </div>
+                        {e.seq < 0 ? (
+                          <span className="text-[11px] text-muted-foreground">Envoi…</span>
+                        ) : vus.length > 0 ? (
+                          <span
+                            className="flex items-center gap-1 rounded-full border border-border bg-card px-1.5 py-0.5 text-[11px] text-muted-foreground"
+                            title={`Vu par ${noms.join(", ")}`}
+                          >
+                            <span aria-hidden>👀</span>
+                            <span className="flex -space-x-1">
+                              {vus.map((id) => {
+                                const profil = salon.members.find((m) => m.member_id === id)?.profile ?? id;
+                                return (
+                                  <span
+                                    key={id}
+                                    className="flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-semibold text-[#1f160b] ring-1 ring-[var(--mb-card)]"
+                                    style={{ background: couleurDe.get(profil) ?? COULEURS[0] }}
+                                  >
+                                    {nomAgent(profil, agents).slice(0, 1).toUpperCase()}
+                                  </span>
+                                );
+                              })}
+                            </span>
+                            <span className="sr-only">Vu par {noms.join(", ")}</span>
+                          </span>
+                        ) : (
+                          <span className="text-[11px] text-muted-foreground">Envoyé</span>
+                        )}
                       </div>
                     );
                   }
