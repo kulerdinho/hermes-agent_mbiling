@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { descriptionMessagerie, texteChamp } from "@/lib/messageries-fr";
 import {
   AlertTriangle,
   Bot,
@@ -122,7 +123,7 @@ function validateMessagingEnvField(field: MessagingPlatformEnvVar, value: string
 
   const expectedPrefix = SLACK_TOKEN_PREFIXES[field.key];
   if (expectedPrefix && !trimmed.startsWith(expectedPrefix)) {
-    return `${field.prompt || field.key} doit commencer par ${expectedPrefix}.`;
+    return `${texteChamp(field.key, field.prompt, field.description).prompt} doit commencer par ${expectedPrefix}.`;
   }
 
   if (field.key === "SLACK_ALLOWED_USERS") {
@@ -245,7 +246,7 @@ export default function ChannelsPage() {
       (v) => v.required && !v.is_set && !env[v.key],
     );
     if (missing.length > 0) {
-      showToast(`Le champ « ${missing[0].prompt || missing[0].key} » est obligatoire.`, "error");
+      showToast(`Le champ « ${texteChamp(missing[0].key, missing[0].prompt, missing[0].description).prompt} » est obligatoire.`, "error");
       return;
     }
     const nextFieldErrors: Record<string, string> = {};
@@ -503,13 +504,13 @@ export default function ChannelsPage() {
                 </div>
               )}
               <p className="text-xs text-muted-foreground">
-                {editing.description}
+                {descriptionMessagerie(editing.id, editing.description)}
               </p>
               {editing.env_vars.map((field: MessagingPlatformEnvVar) => (
                 <div className="grid gap-1.5" key={field.key}>
                   <div className="flex items-center gap-1.5">
                     <Label htmlFor={`field-${field.key}`}>
-                      {field.prompt || field.key}
+                      {texteChamp(field.key, field.prompt, field.description).prompt}
                       {field.required ? " *" : ""}
                     </Label>
                     {field.help && (
@@ -525,13 +526,13 @@ export default function ChannelsPage() {
                   </div>
                   {field.description && (
                     <span className="text-xs text-muted-foreground">
-                      {field.description}
+                      {texteChamp(field.key, field.prompt, field.description).description}
                     </span>
                   )}
                   {field.is_list ? (
                     <AllowlistInput
                       id={`field-${field.key}`}
-                      label={field.prompt || field.key}
+                      label={texteChamp(field.key, field.prompt, field.description).prompt}
                       value={draftEnv[field.key] ?? ""}
                       invalid={Boolean(fieldErrors[field.key])}
                       onChange={(nextValue) => {
@@ -662,7 +663,7 @@ export default function ChannelsPage() {
                         </span>
                       </div>
                       <span className="text-xs text-muted-foreground">
-                        {platform.description}
+                        {descriptionMessagerie(platform.id, platform.description)}
                       </span>
                       <RelayManagedNote platform={platform} />
                       {platform.error_message && (
