@@ -73,7 +73,7 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
         }
         setIsSet(seed);
       })
-      .catch(() => showToast("Failed to load toolset config", "error"))
+      .catch(() => showToast("Impossible de charger les paramètres de cet ensemble d'outils. Fermez puis rouvrez le panneau.", "error"))
       .finally(() => setLoading(false));
   }, [toolset.name, profile, showToast]);
 
@@ -99,7 +99,7 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
           setPostSetupRunning(false);
           const ok = st.exit_code === 0;
           showToast(
-            ok ? "Post-setup complete" : "Post-setup finished with errors",
+            ok ? "Installation terminée" : "Installation terminée avec des erreurs : consultez le journal ci-dessous",
             ok ? "success" : "error",
           );
           // Refresh — a backend may now report itself configured/available.
@@ -109,7 +109,7 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
       } catch {
         if (!cancelled) {
           setPostSetupRunning(false);
-          showToast("Lost track of the post-setup process", "error");
+          showToast("Suivi de l'installation interrompu. Rouvrez le panneau pour vérifier son état.", "error");
         }
       }
     };
@@ -127,12 +127,12 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
       await api.toggleToolset(toolset.name, next, profile);
       setEnabled(next);
       showToast(
-        `${toolset.label || toolset.name} ${next ? "enabled" : "disabled"}`,
+        `${toolset.label || toolset.name} : ${next ? "activé" : "désactivé"}`,
         "success",
       );
       onChanged();
     } catch {
-      showToast("Failed to toggle toolset", "error");
+      showToast("Impossible de changer l'état de l'ensemble d'outils. Réessayez.", "error");
     } finally {
       setToggling(false);
     }
@@ -143,11 +143,11 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
     try {
       await api.selectToolsetProvider(toolset.name, provider.name, profile);
       setActiveProvider(provider.name);
-      showToast(`Provider set to ${provider.name}`, "success");
+      showToast(`Fournisseur choisi : ${provider.name}`, "success");
       onChanged();
     } catch (e) {
       showToast(
-        e instanceof Error ? e.message : "Failed to select provider",
+        e instanceof Error ? e.message : "Impossible de choisir ce fournisseur. Réessayez.",
         "error",
       );
     } finally {
@@ -162,7 +162,7 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
       if (v && v.trim()) env[e.key] = v.trim();
     }
     if (Object.keys(env).length === 0) {
-      showToast("Enter at least one value to save", "error");
+      showToast("Saisissez au moins une valeur avant d'enregistrer.", "error");
       return;
     }
     setSavingProvider(provider.name);
@@ -177,14 +177,14 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
       });
       showToast(
         res.saved.length
-          ? `Saved ${res.saved.length} key${res.saved.length > 1 ? "s" : ""}`
-          : "Nothing to save",
+          ? `${res.saved.length} clé${res.saved.length > 1 ? "s enregistrées" : " enregistrée"}`
+          : "Rien à enregistrer",
         "success",
       );
       onChanged();
     } catch (e) {
       showToast(
-        e instanceof Error ? e.message : "Failed to save keys",
+        e instanceof Error ? e.message : "Impossible d'enregistrer les clés. Réessayez.",
         "error",
       );
     } finally {
@@ -204,7 +204,7 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
     } catch (e) {
       setPostSetupRunning(false);
       showToast(
-        e instanceof Error ? e.message : "Failed to start post-setup",
+        e instanceof Error ? e.message : "Impossible de lancer l'installation. Réessayez.",
         "error",
       );
     }
@@ -223,7 +223,7 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
       <div
         className={cn(
           themedBody,
-          "relative w-full max-w-2xl max-h-[85vh] border border-border bg-card shadow-2xl flex flex-col",
+          "mb-panel relative w-full max-w-2xl max-h-[85vh] shadow-2xl flex flex-col",
         )}
       >
         <Button
@@ -231,7 +231,7 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
           size="xs"
           className="absolute right-2 top-2 text-muted-foreground hover:text-foreground"
           onClick={onClose}
-          aria-label="Close"
+          aria-label="Fermer"
         >
           <X />
         </Button>
@@ -243,7 +243,7 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
               {labelText}
             </span>
             <Badge tone={enabled ? "success" : "outline"} className="text-xs">
-              {enabled ? "Active" : "Inactive"}
+              {enabled ? "Activé" : "Désactivé"}
             </Badge>
           </div>
           <p className="text-xs text-muted-foreground mt-1">
@@ -254,12 +254,12 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
               checked={enabled}
               onCheckedChange={(v) => void handleToggle(v)}
               disabled={toggling}
-              aria-label={`Enable toolset for ${platformText}`}
+              aria-label={`Activer l'ensemble d'outils pour ${platformText}`}
             />
             <span className="text-xs text-muted-foreground">
               {enabled
-                ? `Enabled for ${platformText}`
-                : `Disabled for ${platformText}`}
+                ? `Activé pour ${platformText}`
+                : `Désactivé pour ${platformText}`}
             </span>
           </div>
         </header>
@@ -272,12 +272,13 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
             </div>
           ) : !config?.has_category ? (
             <p className="text-sm text-muted-foreground py-6 text-center">
-              This toolset has no configurable backends — toggle it on or off
-              above. It works with no provider selection or API keys.
+              Cet ensemble d'outils n'a rien à configurer : activez-le ou
+              désactivez-le ci-dessus. Il fonctionne sans fournisseur ni clé.
             </p>
           ) : config.providers.length === 0 ? (
             <p className="text-sm text-muted-foreground py-6 text-center">
-              No providers are available for this toolset in this install.
+              Aucun fournisseur n'est disponible pour cet ensemble d'outils
+              sur cette installation.
             </p>
           ) : (
             config.providers.map((provider) => {
@@ -285,10 +286,8 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
               return (
                 <div
                   key={provider.name}
-                  className={cn(
-                    "border border-border p-3",
-                    isActive && "border-emerald-500/60 bg-emerald-500/5",
-                  )}
+                  className="mb-card p-3"
+                  style={isActive ? { borderColor: "var(--mb-ok)" } : undefined}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
@@ -308,7 +307,7 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
                     </div>
                     {isActive ? (
                       <Badge tone="success" className="text-xs shrink-0">
-                        <Check className="h-3 w-3 mr-0.5" /> Selected
+                        <Check className="h-3 w-3 mr-0.5" /> Choisi
                       </Badge>
                     ) : (
                       <Button
@@ -320,7 +319,7 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
                         {selecting === provider.name ? (
                           <Loader2 className="h-3 w-3 animate-spin" />
                         ) : (
-                          "Select"
+                          "Choisir"
                         )}
                       </Button>
                     )}
@@ -345,7 +344,7 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
                             </Label>
                             {isSet[ev.key] && (
                               <Badge tone="success" className="text-xs">
-                                Saved
+                                Enregistrée
                               </Badge>
                             )}
                           </div>
@@ -355,7 +354,7 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
                             className="h-8 rounded-none text-xs font-mono"
                             placeholder={
                               isSet[ev.key]
-                                ? "•••••••• (saved — leave blank to keep)"
+                                ? "•••••••• (enregistrée : laissez vide pour la garder)"
                                 : ev.prompt || ev.key
                             }
                             value={drafts[ev.key] ?? ""}
@@ -373,7 +372,7 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
                               rel="noreferrer"
                               className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
                             >
-                              <ExternalLink className="h-3 w-3" /> Get a key
+                              <ExternalLink className="h-3 w-3" /> Obtenir une clé
                             </a>
                           )}
                         </div>
@@ -386,7 +385,7 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
                         {savingProvider === provider.name ? (
                           <Loader2 className="h-3 w-3 animate-spin" />
                         ) : (
-                          "Save keys"
+                          "Enregistrer les clés"
                         )}
                       </Button>
                     </div>
@@ -396,12 +395,12 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
                   {provider.post_setup && (
                     <div className="mt-3 border-t border-border pt-3">
                       <p className="text-xs text-muted-foreground mb-1.5">
-                        This backend needs a one-time install
+                        Ce fournisseur demande une installation unique
                         {" "}
                         <span className="font-mono">
                           ({provider.post_setup})
                         </span>
-                        . Runs on this host — may take a few minutes.
+                        . Elle s'exécute sur cette machine et peut prendre quelques minutes.
                       </p>
                       <Button
                         size="sm"
@@ -424,8 +423,8 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
                       >
                         {postSetupRunning &&
                         postSetupKey === provider.post_setup
-                          ? "Installing…"
-                          : "Run setup"}
+                          ? "Installation…"
+                          : "Lancer l'installation"}
                       </Button>
                     </div>
                   )}
@@ -440,14 +439,14 @@ export function ToolsetConfigDrawer({ toolset, profile, onClose, onChanged }: Pr
               <div className="flex items-center gap-2 px-3 py-1.5 border-b border-border bg-muted/30">
                 <Terminal className="h-3.5 w-3.5 text-muted-foreground" />
                 <span className="text-xs font-mono text-muted-foreground">
-                  post-setup: {postSetupKey}
+                  installation : {postSetupKey}
                 </span>
                 {postSetupRunning && (
                   <Loader2 className="h-3 w-3 animate-spin ml-auto text-muted-foreground" />
                 )}
               </div>
               <pre className="max-h-48 overflow-y-auto p-3 text-xs font-mono whitespace-pre-wrap text-text-secondary">
-                {postSetupLog.length ? postSetupLog.join("\n") : "Starting…"}
+                {postSetupLog.length ? postSetupLog.join("\n") : "Démarrage…"}
               </pre>
             </div>
           )}

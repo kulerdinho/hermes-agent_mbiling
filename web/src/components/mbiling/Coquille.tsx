@@ -42,12 +42,13 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useNavigate } from "react-router";
 
-import { useProfileScope } from "@/contexts/useProfileScope";
 import { api } from "@/lib/api";
 import type { AuthMeResponse } from "@/lib/api";
 import { ilYa, type Activite, type Notification } from "@/lib/mbiling-activite";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/themes";
+
+import { Recherche } from "./Recherche";
 
 export interface EntreeMenu {
   chemin: string;
@@ -418,55 +419,14 @@ function Compte({ redemarrer }: { redemarrer: () => void }) {
   );
 }
 
-/** Agent chips: each profile is an agent; the chip shows whether its gateway runs. */
-function PucesAgents({ activite }: { activite: Activite }) {
-  const { profile, setProfile } = useProfileScope();
-  const actif = profile || "default";
-  if (activite.profils.length === 0) return null;
-  return (
-    <div className="flex min-w-0 items-center gap-2 overflow-x-auto scrollbar-none">
-      {activite.profils.slice(0, 6).map((p) => {
-        const nom = p.display_name || p.name;
-        const enCours = p.gateway_running;
-        const choisi = p.name === actif;
-        return (
-          <button
-            key={p.name}
-            type="button"
-            onClick={() => setProfile(p.name === "default" ? "" : p.name)}
-            title={p.description || nom}
-            className={cn(
-              "flex h-10 shrink-0 items-center gap-2.5 rounded-xl border px-2.5 pr-3 text-left transition-colors",
-              choisi ? "border-[var(--mb-accent)] bg-raised" : "border-border bg-card hover:bg-raised",
-            )}
-          >
-            <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-raised text-[11px] font-semibold uppercase">
-              {nom.slice(0, 1)}
-              <span
-                className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--background-base)]"
-                style={{ background: enCours ? "var(--mb-ok)" : "var(--mb-muted)" }}
-              />
-            </span>
-            <span className="flex flex-col leading-tight">
-              <span className="text-[12.5px] font-semibold text-foreground">{nom}</span>
-              <span className="text-[11px] text-muted-foreground">
-                {enCours ? "actif" : "en veille"}
-                {p.model ? ` · ${p.model.split("/").pop()}` : ""}
-              </span>
-            </span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 export function BarreHaut({
   activite,
+  groupes,
   ouvrirMenu,
   redemarrer,
 }: {
   activite: Activite;
+  groupes: EntreeMenu[][];
   ouvrirMenu: () => void;
   redemarrer: () => void;
 }) {
@@ -482,7 +442,7 @@ export function BarreHaut({
       </button>
       <img src="/mbiling-logo.png" alt="" className="h-7 w-auto lg:hidden" />
       <div className="flex min-w-0 flex-1 justify-center">
-        <PucesAgents activite={activite} />
+        <Recherche groupes={groupes} />
       </div>
       <div className="flex shrink-0 items-center gap-1">
         <span

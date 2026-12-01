@@ -47,14 +47,23 @@ const STATE_BADGE: Record<
   string,
   { tone: "success" | "warning" | "destructive" | "secondary" | "outline"; label: string }
 > = {
-  connected: { tone: "success", label: "Connected" },
-  pending_restart: { tone: "warning", label: "Restart to apply" },
-  gateway_stopped: { tone: "warning", label: "Gateway stopped" },
-  startup_failed: { tone: "destructive", label: "Start failed" },
-  disconnected: { tone: "warning", label: "Disconnected" },
-  not_configured: { tone: "outline", label: "Not configured" },
-  disabled: { tone: "secondary", label: "Disabled" },
-  fatal: { tone: "destructive", label: "Error" },
+  connected: { tone: "success", label: "Connectée" },
+  pending_restart: { tone: "warning", label: "Redémarrage requis" },
+  gateway_stopped: { tone: "warning", label: "Passerelle arrêtée" },
+  startup_failed: { tone: "destructive", label: "Échec du démarrage" },
+  disconnected: { tone: "warning", label: "Déconnectée" },
+  not_configured: { tone: "outline", label: "Non configurée" },
+  disabled: { tone: "secondary", label: "Désactivée" },
+  fatal: { tone: "destructive", label: "Erreur" },
+};
+
+// Badge tone → status dot colour (Mbiling palette tokens).
+const TONE_COLOR: Record<string, string> = {
+  success: "var(--mb-ok)",
+  warning: "var(--mb-warn)",
+  destructive: "var(--mb-danger)",
+  secondary: "var(--mb-info)",
+  outline: "var(--mb-muted)",
 };
 
 function stateBadge(state: string) {
@@ -63,7 +72,7 @@ function stateBadge(state: string) {
 
 function platformBadge(platform: MessagingPlatform) {
   if (platform.relay_exclusive) return { tone: "secondary" as const, label: "Via Team Gateway" };
-  if (platform.disabled_by_relay) return { tone: "secondary" as const, label: "Managed by Team Gateway" };
+  if (platform.disabled_by_relay) return { tone: "secondary" as const, label: "Gérée par Team Gateway" };
   return stateBadge(platform.state);
 }
 
@@ -74,11 +83,12 @@ export function RelayManagedNote({ platform }: { platform: MessagingPlatform }) 
   if (!platform.disabled_by_relay || platform.relay_exclusive) return null;
   return (
     <span id={`relay-note-${platform.id}`} className="text-xs text-muted-foreground">
-      Team Gateway carries messaging on this deployment, so the gateway turns the direct{" "}
-      {platform.name} connection off at every start. To run it alongside the relay, set{" "}
-      <code className="font-mono">GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true</code> in the
-      gateway's environment (a direct connection keeps the instance from scaling to zero and
-      can deliver messages twice).
+      Team Gateway assure la messagerie sur ce déploiement : la passerelle coupe donc la
+      connexion directe à {platform.name} à chaque démarrage. Pour la garder en parallèle du
+      relais, définissez{" "}
+      <code className="font-mono">GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true</code> dans
+      l'environnement de la passerelle (une connexion directe empêche l'instance de se mettre
+      en veille et peut livrer les messages en double).
     </span>
   );
 }
@@ -96,7 +106,7 @@ function validateMessagingEnvField(field: MessagingPlatformEnvVar, value: string
   if (!trimmed) return null;
 
   if (field.key === "TELEGRAM_BOT_TOKEN" && !TELEGRAM_BOT_TOKEN_RE.test(trimmed)) {
-    return "Paste the complete token from @BotFather (for example, 123456789:ABC…).";
+    return "Collez le jeton complet fourni par @BotFather (par exemple 123456789:ABC…).";
   }
 
   if (field.key === "TELEGRAM_ALLOWED_USERS") {
@@ -106,13 +116,13 @@ function validateMessagingEnvField(field: MessagingPlatformEnvVar, value: string
       .filter(Boolean)
       .find((part) => !TELEGRAM_USER_ID_RE.test(part));
     if (invalid) {
-      return `${invalid} is not a numeric Telegram user ID.`;
+      return `${invalid} n'est pas un identifiant Telegram numérique.`;
     }
   }
 
   const expectedPrefix = SLACK_TOKEN_PREFIXES[field.key];
   if (expectedPrefix && !trimmed.startsWith(expectedPrefix)) {
-    return `${field.prompt || field.key} must start with ${expectedPrefix}`;
+    return `${field.prompt || field.key} doit commencer par ${expectedPrefix}.`;
   }
 
   if (field.key === "SLACK_ALLOWED_USERS") {
@@ -125,7 +135,7 @@ function validateMessagingEnvField(field: MessagingPlatformEnvVar, value: string
       .filter(Boolean);
     const invalid = parts.find((part) => part !== "*" && !SLACK_MEMBER_ID_RE.test(part));
     if (invalid) {
-      return `${invalid} does not look like a Slack member ID. Use IDs like U01ABC2DEF3.`;
+      return `${invalid} ne ressemble pas à un identifiant de membre Slack. Utilisez des identifiants comme U01ABC2DEF3.`;
     }
   }
 
@@ -134,7 +144,7 @@ function validateMessagingEnvField(field: MessagingPlatformEnvVar, value: string
 
 function formatExpiry(expiresAt: string): string {
   const ms = Date.parse(expiresAt) - Date.now();
-  if (!Number.isFinite(ms) || ms <= 0) return "expired";
+  if (!Number.isFinite(ms) || ms <= 0) return "expiré";
   const seconds = Math.ceil(ms / 1000);
   const minutes = Math.floor(seconds / 60);
   const rest = seconds % 60;
@@ -192,7 +202,7 @@ export default function ChannelsPage() {
         setEnvPath(res.env_path || "~/.mbiling/.env");
         setGatewayStartCommand(res.gateway_start_command || "mbiling gateway start");
       })
-      .catch((e) => showToast(`Could not load channels: ${errorMessage(e)}`, "error"));
+      .catch((e) => showToast(`Impossible de charger les messageries : ${errorMessage(e)}. Actualisez la page pour réessayer.`, "error"));
   }, [showToast]);
 
   useEffect(() => {
@@ -228,14 +238,14 @@ export default function ChannelsPage() {
       }
     });
     if (Object.keys(env).length === 0 && clearEnv.length === 0) {
-      showToast("Nothing to save — fill in at least one field.", "error");
+      showToast("Rien à enregistrer : remplissez au moins un champ.", "error");
       return;
     }
     const missing = editing.env_vars.filter(
       (v) => v.required && !v.is_set && !env[v.key],
     );
     if (missing.length > 0) {
-      showToast(`${missing[0].prompt || missing[0].key} is required`, "error");
+      showToast(`Le champ « ${missing[0].prompt || missing[0].key} » est obligatoire.`, "error");
       return;
     }
     const nextFieldErrors: Record<string, string> = {};
@@ -245,7 +255,7 @@ export default function ChannelsPage() {
     });
     if (Object.keys(nextFieldErrors).length > 0) {
       setFieldErrors(nextFieldErrors);
-      showToast("Fix the highlighted fields before saving.", "error");
+      showToast("Corrigez les champs signalés avant d'enregistrer.", "error");
       return;
     }
     setSaving(true);
@@ -258,8 +268,8 @@ export default function ChannelsPage() {
       const result = await api.updateMessagingPlatform(editing.id, body);
       showToast(
         result.hot_served
-          ? `${editing.name} saved; the running gateway is connecting`
-          : `${editing.name} saved`,
+          ? `Paramètres de ${editing.name} enregistrés ; la passerelle établit la connexion.`
+          : `Paramètres de ${editing.name} enregistrés.`,
         "success",
       );
       setEditing(null);
@@ -267,7 +277,7 @@ export default function ChannelsPage() {
       await load();
       if (result.hot_served) setTimeout(() => void load(), 4000);
     } catch (e) {
-      showToast(`Failed to save: ${errorMessage(e)}`, "error");
+      showToast(`Échec de l'enregistrement : ${errorMessage(e)}`, "error");
     } finally {
       setSaving(false);
     }
@@ -288,7 +298,7 @@ export default function ChannelsPage() {
       if (result.hot_served) setTimeout(() => void load(), 4000);
       else setRestartNeeded(true);
     } catch (e) {
-      showToast(`Could not update the channel: ${errorMessage(e)}`, "error");
+      showToast(`Impossible de modifier la messagerie : ${errorMessage(e)}`, "error");
     } finally {
       setTogglingId(null);
     }
@@ -300,7 +310,7 @@ export default function ChannelsPage() {
       const res = await api.testMessagingPlatform(platform.id);
       showToast(`${platform.name}: ${res.message}`, res.ok ? "success" : "error");
     } catch (e) {
-      showToast(`Could not test the channel: ${errorMessage(e)}`, "error");
+      showToast(`Impossible de tester la messagerie : ${errorMessage(e)}`, "error");
     } finally {
       setTestingId(null);
     }
@@ -310,12 +320,12 @@ export default function ChannelsPage() {
     setRestarting(true);
     try {
       await api.restartGateway();
-      showToast("Gateway restarting…", "success");
+      showToast("Redémarrage de la passerelle…", "success");
       setRestartNeeded(false);
       // Give the gateway a moment to come up, then refresh status.
       setTimeout(() => void load(), 4000);
     } catch (e) {
-      showToast(`Failed to restart: ${errorMessage(e)}`, "error");
+      showToast(`Échec du redémarrage : ${errorMessage(e)}. Réessayez ou lancez la commande de démarrage.`, "error");
     } finally {
       setRestarting(false);
     }
@@ -324,13 +334,12 @@ export default function ChannelsPage() {
   useLayoutEffect(() => {
     setEnd(
       <Button
-        className="uppercase"
         size="sm"
         onClick={handleRestart}
         disabled={restarting}
         prefix={restarting ? <Spinner /> : <RotateCw className="h-4 w-4" />}
       >
-        {restarting ? "Restarting…" : "Restart gateway"}
+        {restarting ? "Redémarrage…" : "Redémarrer la passerelle"}
       </Button>,
     );
     return () => setEnd(null);
@@ -361,17 +370,17 @@ export default function ChannelsPage() {
             <div className="flex items-center gap-2 text-sm">
               <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
               <span>
-                Changes are saved. Restart the gateway for them to take effect.
+                Modifications enregistrées. Redémarrez la passerelle pour les appliquer.
               </span>
             </div>
             <Button
               size="sm"
-              className="uppercase shrink-0"
+              className="shrink-0"
               onClick={handleRestart}
               disabled={restarting}
               prefix={restarting ? <Spinner /> : <RotateCw className="h-4 w-4" />}
             >
-              {restarting ? "Restarting…" : "Restart now"}
+              {restarting ? "Redémarrage…" : "Redémarrer maintenant"}
             </Button>
           </CardContent>
         </Card>
@@ -382,18 +391,18 @@ export default function ChannelsPage() {
           <CardContent className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
             <WifiOff className="h-4 w-4 shrink-0" />
             <span>
-              The gateway is not running. Configure channels here, then start the
-              gateway with <code className="font-courier">{gatewayStartCommand}</code>{" "}
-              (or the Restart button above).
+              La passerelle est arrêtée. Configurez vos messageries ici, puis démarrez la
+              passerelle avec <code className="font-courier">{gatewayStartCommand}</code>{" "}
+              (ou le bouton « Redémarrer la passerelle » en haut).
             </span>
           </CardContent>
         </Card>
       )}
 
       <p className="text-xs text-muted-foreground">
-        {configured} of {platforms.length} channels configured. Credentials are
-        written to <code className="font-courier">{envPath}</code>; the
-        gateway connects each enabled channel on its next restart.
+        {configured} messagerie(s) configurée(s) sur {platforms.length}. Les identifiants
+        sont enregistrés dans <code className="font-courier">{envPath}</code> ; la
+        passerelle connecte chaque messagerie activée à son prochain redémarrage.
       </p>
 
       {/* Config modal */}
@@ -421,7 +430,7 @@ export default function ChannelsPage() {
               size="icon"
               onClick={() => setEditing(null)}
               className="absolute right-2 top-2 text-muted-foreground hover:text-foreground"
-              aria-label="Close"
+              aria-label="Fermer"
             >
               <X />
             </Button>
@@ -432,8 +441,8 @@ export default function ChannelsPage() {
                 className="font-mondwest text-display text-base tracking-wider"
               >
                 {editing.id === "telegram"
-                  ? "Use your own Telegram bot"
-                  : `Configure ${editing.name}`}
+                  ? "Utiliser votre propre bot Telegram"
+                  : `Configurer ${editing.name}`}
               </h2>
               {editing.docs_url && (
                 <a
@@ -442,7 +451,7 @@ export default function ChannelsPage() {
                   rel="noopener noreferrer"
                   className="mt-1 inline-flex items-center gap-1 text-xs text-primary hover:underline"
                 >
-                  {editing.id === "telegram" ? "BotFather guide" : "Setup guide"}
+                  {editing.id === "telegram" ? "Guide BotFather" : "Guide de configuration"}
                   <ExternalLink className="h-3 w-3" />
                 </a>
               )}
@@ -452,20 +461,20 @@ export default function ChannelsPage() {
               {editing.id === "telegram" && (
                 <div className="grid gap-3 text-sm text-muted-foreground">
                   <p>
-                    Connect a bot you already own, or create one in Telegram before
-                    filling in this form.
+                    Connectez un bot qui vous appartient déjà, ou créez-en un dans
+                    Telegram avant de remplir ce formulaire.
                   </p>
                   <ol className="grid list-decimal gap-1.5 pl-5">
                     <li>
-                      Open <span className="text-foreground">@BotFather</span>, send
-                      <code className="mx-1 font-courier text-xs">/newbot</code>, and
-                      follow its prompts.
+                      Ouvrez <span className="text-foreground">@BotFather</span>, envoyez
+                      <code className="mx-1 font-courier text-xs">/newbot</code> et
+                      suivez ses instructions.
                     </li>
-                    <li>Copy the complete bot token BotFather gives you.</li>
+                    <li>Copiez le jeton complet que BotFather vous donne.</li>
                     <li>
-                      Message <span className="text-foreground">@userinfobot</span> to
-                      find your numeric Telegram user ID, then add it below for
-                      immediate access.
+                      Écrivez à <span className="text-foreground">@userinfobot</span> pour
+                      connaître votre identifiant Telegram numérique, puis ajoutez-le
+                      ci-dessous pour un accès immédiat.
                     </li>
                   </ol>
                   <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs">
@@ -475,7 +484,7 @@ export default function ChannelsPage() {
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 text-primary hover:underline"
                     >
-                      Open @BotFather <ExternalLink className="h-3 w-3" />
+                      Ouvrir @BotFather <ExternalLink className="h-3 w-3" />
                     </a>
                     <a
                       href="https://t.me/userinfobot"
@@ -483,12 +492,13 @@ export default function ChannelsPage() {
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 text-primary hover:underline"
                     >
-                      Find my user ID <ExternalLink className="h-3 w-3" />
+                      Trouver mon identifiant <ExternalLink className="h-3 w-3" />
                     </a>
                   </div>
                   <p className="text-xs">
-                    You can leave allowed users blank. Mbiling will then send new DM
-                    users a code that you approve from the Pairing page.
+                    Vous pouvez laisser la liste des utilisateurs autorisés vide. Mbiling
+                    enverra alors à chaque nouvel interlocuteur en message privé un code
+                    à approuver depuis la page Appareils.
                   </p>
                 </div>
               )}
@@ -541,7 +551,7 @@ export default function ChannelsPage() {
                     className="text-base leading-6 sm:text-xs sm:leading-4"
                     placeholder={
                       field.is_set
-                        ? field.redacted_value || "•••••• (set — leave blank to keep)"
+                        ? field.redacted_value || "•••••• (défini — laissez vide pour conserver)"
                         : field.key
                     }
                     value={draftEnv[field.key] ?? ""}
@@ -573,20 +583,33 @@ export default function ChannelsPage() {
                   className="w-full sm:w-auto"
                   onClick={() => setEditing(null)}
                 >
-                  Cancel
+                  Annuler
                 </Button>
                 <Button
-                  className="w-full uppercase sm:w-auto"
+                  className="w-full sm:w-auto"
                   size="sm"
                   onClick={handleSave}
                   disabled={saving}
                   prefix={saving ? <Spinner /> : undefined}
                 >
-                  {saving ? "Saving…" : "Save & enable"}
+                  {saving ? "Enregistrement…" : "Enregistrer et activer"}
                 </Button>
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {platforms.length === 0 && (
+        <div className="mb-card flex flex-col items-center gap-3 px-4 py-10 text-center">
+          <Radio className="h-6 w-6 text-muted-foreground" />
+          <p className="text-sm text-muted-foreground">
+            Aucune messagerie à afficher. Vérifiez que la passerelle est installée, puis
+            actualisez la liste.
+          </p>
+          <Button size="sm" ghost onClick={() => void load()} prefix={<RotateCw className="h-4 w-4" />}>
+            Actualiser
+          </Button>
         </div>
       )}
 
@@ -604,27 +627,39 @@ export default function ChannelsPage() {
                 ? AlertTriangle
                 : Radio;
           return (
-            <Card key={platform.id} className="border-border">
-              <CardContent className="flex flex-col gap-4 p-4">
+            <section
+              key={platform.id}
+              className="mb-card flex flex-col gap-4 p-4"
+              aria-label={platform.name}
+            >
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-start gap-3 min-w-0">
-                    <StateIcon
-                      className={cn(
-                        "h-5 w-5 shrink-0 mt-0.5",
-                        platform.state === "connected"
-                          ? "text-success"
-                          : platform.state === "fatal" ||
-                              platform.state === "startup_failed"
-                            ? "text-destructive"
-                            : "text-muted-foreground",
-                      )}
-                    />
-                    <div className="flex flex-col gap-0.5 min-w-0">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-raised">
+                      <StateIcon
+                        className={cn(
+                          "h-4.5 w-4.5",
+                          platform.state === "connected"
+                            ? "text-success"
+                            : platform.state === "fatal" ||
+                                platform.state === "startup_failed"
+                              ? "text-destructive"
+                              : "text-muted-foreground",
+                        )}
+                      />
+                    </span>
+                    <div className="flex flex-col gap-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-mondwest normal-case text-sm font-medium">
+                        <span className="normal-case text-sm font-semibold text-foreground">
                           {platform.name}
                         </span>
-                        <Badge tone={badge.tone}>{badge.label}</Badge>
+                        <span className="mb-chip h-6 text-xs">
+                          <span
+                            className="mb-dot"
+                            style={{ background: TONE_COLOR[badge.tone] }}
+                            aria-hidden="true"
+                          />
+                          {badge.label}
+                        </span>
                       </div>
                       <span className="text-xs text-muted-foreground">
                         {platform.description}
@@ -637,7 +672,7 @@ export default function ChannelsPage() {
                       )}
                       {platform.ingress_url && (
                         <span className="text-xs text-muted-foreground break-all">
-                          Callback URL (shared listener):{" "}
+                          URL de rappel (écouteur partagé) :{" "}
                           <code className="font-mono">{platform.ingress_url}</code>
                         </span>
                       )}
@@ -653,7 +688,7 @@ export default function ChannelsPage() {
                         <Switch
                           checked={platform.enabled}
                           onCheckedChange={() => void handleToggle(platform)}
-                          aria-label={`Enable ${platform.name}`}
+                          aria-label={`Activer ${platform.name}`}
                           disabled={platform.disabled_by_relay}
                           aria-describedby={
                             platform.disabled_by_relay ? `relay-note-${platform.id}` : undefined
@@ -674,16 +709,15 @@ export default function ChannelsPage() {
                         )
                       }
                     >
-                      Test
+                      Tester
                     </Button>
                     {platform.id !== "telegram" && (
                       <Button
                         size="sm"
-                        className="uppercase"
                         onClick={() => openConfig(platform)}
                         prefix={<Settings2 className="h-4 w-4" />}
                       >
-                        Configure
+                        Configurer
                       </Button>
                     )}
                   </div>
@@ -711,8 +745,7 @@ export default function ChannelsPage() {
                     showToast={showToast}
                   />
                 )}
-              </CardContent>
-            </Card>
+            </section>
           );
         })}
       </div>
@@ -788,7 +821,7 @@ export function WhatsAppOnboardingPanel({
           return;
         }
         if (status.status === "error") {
-          setError(status.error || "WhatsApp setup failed.");
+          setError(status.error || "La configuration de WhatsApp a échoué. Réessayez l'appairage par QR code.");
           setSetup(null);
           setQrDataUrl("");
           setPhase("idle");
@@ -805,10 +838,10 @@ export function WhatsAppOnboardingPanel({
           setSetup(null);
           setQrDataUrl("");
           setPhase("idle");
-          setError("WhatsApp QR setup expired. Start a new QR setup to try again.");
+          setError("Le QR code WhatsApp a expiré. Relancez l'appairage par QR code pour réessayer.");
           return;
         }
-        setError(`Still waiting for WhatsApp. Retrying after: ${pollError}`);
+        setError(`Toujours en attente de WhatsApp. Nouvel essai après cette erreur : ${pollError}`);
         timeout = setTimeout(poll, 2000);
       }
     };
@@ -850,7 +883,7 @@ export function WhatsAppOnboardingPanel({
         await updateQr(res.qr_payload);
       }
       if (res.status === "error") {
-        setError(res.error || "WhatsApp setup failed.");
+        setError(res.error || "La configuration de WhatsApp a échoué. Réessayez l'appairage par QR code.");
         setSetup(null);
         setPhase("idle");
       } else {
@@ -882,7 +915,7 @@ export function WhatsAppOnboardingPanel({
         if (st.exit_code !== 0 && st.exit_code !== null) {
           onRestartNeeded();
           showToast(
-            `Gateway restart failed (exit ${st.exit_code}) — restart manually`,
+            `Échec du redémarrage de la passerelle (code ${st.exit_code}). Redémarrez-la manuellement.`,
             "error",
           );
         }
@@ -904,14 +937,14 @@ export function WhatsAppOnboardingPanel({
       });
       resetSetup();
       if (result.restart_started) {
-        showToast("WhatsApp saved; gateway restarting…", "success");
+        showToast("WhatsApp enregistré ; redémarrage de la passerelle…", "success");
         setRestartNeeded(false);
         setTimeout(() => void onChanged(), 4000);
         void watchRestartOutcome();
       } else {
         onRestartNeeded();
-        const detail = result.restart_error ? `: ${result.restart_error}` : "";
-        showToast(`WhatsApp saved; gateway restart failed${detail}`, "error");
+        const detail = result.restart_error ? ` : ${result.restart_error}` : ".";
+        showToast(`WhatsApp enregistré, mais le redémarrage de la passerelle a échoué${detail}`, "error");
       }
       await onChanged();
     } catch (applyError) {
@@ -928,55 +961,54 @@ export function WhatsAppOnboardingPanel({
   );
   const setupStatusLabel =
     setup?.status === "installing"
-      ? "preparing"
+      ? "préparation"
       : setup?.status === "starting"
-        ? "starting"
-        : "waiting";
+        ? "démarrage"
+        : "en attente";
   const setupHelp =
     phase === "connected" || phase === "applying"
-      ? "WhatsApp is linked but Mbiling is not listening yet. Save and restart the gateway to finish setup."
+      ? "WhatsApp est associé, mais Mbiling n'écoute pas encore. Enregistrez et redémarrez la passerelle pour terminer."
       : setup?.status === "installing"
-        ? "Preparing the WhatsApp bridge. The QR code will appear here when it is ready."
+        ? "Préparation du pont WhatsApp. Le QR code s'affichera ici dès qu'il sera prêt."
         : setup?.status === "starting"
-          ? "Starting the WhatsApp pairing bridge. The QR code will appear here when it is ready."
-          : "Open WhatsApp on your phone, then go to Linked Devices and scan from there. This QR is not a browser URL.";
+          ? "Démarrage du pont d'appairage WhatsApp. Le QR code s'affichera ici dès qu'il sera prêt."
+          : "Ouvrez WhatsApp sur votre téléphone, allez dans Appareils connectés et scannez depuis cet écran. Ce QR code n'est pas une adresse web.";
   const linkedAccountLabel = setup?.account_phone
     ? `+${setup.account_phone}`
     : setup?.account_name || setup?.account_id || "";
   const linkedAccountDetail =
     setup?.account_phone || setup?.account_id
-      ? "This is the WhatsApp account Mbiling is now logged into."
-      : "Mbiling is logged into the WhatsApp account that scanned the QR code.";
+      ? "Mbiling est maintenant connecté à ce compte WhatsApp."
+      : "Mbiling est connecté au compte WhatsApp qui a scanné le QR code.";
   const linkedAccountChatUrl = setup?.account_phone
     ? `https://wa.me/${setup.account_phone}`
     : "";
   const messageInstruction =
     mode === "self-chat"
-      ? "After the restart, open Message Yourself on the linked account and send Mbiling a message."
-      : "After the restart, start a chat from another WhatsApp account with the linked account and send Mbiling a message.";
+      ? "Après le redémarrage, ouvrez la discussion avec vous-même sur le compte associé et envoyez un message à Mbiling."
+      : "Après le redémarrage, depuis un autre compte WhatsApp, ouvrez une discussion avec le compte associé et envoyez un message à Mbiling.";
   const hasSavedAllowedUsers = Boolean(platform.whatsapp_setup?.allowed_users_set);
   const pairingInstruction =
     mode === "self-chat" && !allowedUsers.trim()
       ? hasSavedAllowedUsers
-        ? "Mbiling will keep the saved WhatsApp allowlist."
-        : "Self-chat mode will allow the linked account automatically when you save."
+        ? "Mbiling conservera la liste des numéros autorisés déjà enregistrée."
+        : "En mode discussion avec soi-même, le compte associé sera autorisé automatiquement à l'enregistrement."
       : !allowedUsers.trim() && hasSavedAllowedUsers
-        ? "Mbiling will keep the saved WhatsApp allowlist."
-        : "If no allowed numbers were entered, Mbiling replies with a pairing code. Approve it from the dashboard Pairing page.";
+        ? "Mbiling conservera la liste des numéros autorisés déjà enregistrée."
+        : "Si aucun numéro autorisé n'a été saisi, Mbiling répond par un code d'appairage. Approuvez-le depuis la page Appareils.";
   const pairingBusy = ["starting", "waiting", "applying"].includes(phase);
 
   return (
-    <div className="rounded-sm border border-border bg-background/35 p-4">
+    <div className="rounded-lg border border-border bg-background/35 p-4">
       <div className="grid gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <Button
             size="sm"
-            className="uppercase"
             onClick={() => void start()}
             disabled={pairingBusy}
             prefix={phase === "starting" ? <Spinner /> : <QrCode className="h-4 w-4" />}
           >
-            {phase === "starting" ? "Starting…" : "Pair with QR"}
+            {phase === "starting" ? "Démarrage…" : "Appairer par QR code"}
           </Button>
           <Button
             size="sm"
@@ -984,20 +1016,21 @@ export function WhatsAppOnboardingPanel({
             onClick={() => setConfirmRepair(true)}
             disabled={pairingBusy}
           >
-            Re-pair with QR
+            Réappairer par QR code
           </Button>
           {platform.configured && (
             <span className="text-xs text-muted-foreground">
-              Existing WhatsApp settings are configured.
+              Des paramètres WhatsApp sont déjà configurés.
             </span>
           )}
         </div>
 
         <ConfirmDialog
           open={confirmRepair}
-          title="Replace the saved WhatsApp link?"
-          description="Use this if WhatsApp logged out or removed this linked device. Disable WhatsApp and restart the gateway first. The old session will be kept in a private backup. Scan the new QR from Linked Devices on your phone, then Save and restart to enable WhatsApp again."
-          confirmLabel="Back up and re-pair"
+          title="Remplacer la liaison WhatsApp enregistrée ?"
+          description="À utiliser si WhatsApp s'est déconnecté ou a retiré cet appareil associé. Désactivez d'abord WhatsApp et redémarrez la passerelle. L'ancienne session sera conservée dans une sauvegarde privée. Scannez le nouveau QR code depuis Appareils connectés sur votre téléphone, puis cliquez sur « Enregistrer et redémarrer » pour réactiver WhatsApp."
+          confirmLabel="Sauvegarder et réappairer"
+          cancelLabel="Annuler"
           destructive
           onCancel={() => setConfirmRepair(false)}
           onConfirm={() => void start(true)}
@@ -1023,12 +1056,12 @@ export function WhatsAppOnboardingPanel({
                 onClick={() => setMode("self-chat")}
                 disabled={phase === "waiting" || phase === "applying"}
               >
-                Self-chat
+                Discussion avec soi-même
               </Button>
             </div>
           </div>
           <div className="grid min-w-0 flex-1 gap-1.5">
-            <Label htmlFor="whatsapp-allowed-users">Allowed WhatsApp numbers</Label>
+            <Label htmlFor="whatsapp-allowed-users">Numéros WhatsApp autorisés</Label>
             <Input
               id="whatsapp-allowed-users"
               value={allowedUsers}
@@ -1050,11 +1083,11 @@ export function WhatsAppOnboardingPanel({
             <div className="grid gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 {phase === "connected" || phase === "applying" ? (
-                  <Badge tone="success">Connected</Badge>
+                  <Badge tone="success">Connecté</Badge>
                 ) : (
                   <Badge tone="warning">{setupStatusLabel}</Badge>
                 )}
-                <Badge tone={expiresIn === "expired" ? "destructive" : "outline"}>
+                <Badge tone={expiresIn === "expiré" ? "destructive" : "outline"}>
                   {expiresIn}
                 </Badge>
               </div>
@@ -1063,8 +1096,8 @@ export function WhatsAppOnboardingPanel({
 
               {phase === "waiting" && (
                 <div className="text-xs text-muted-foreground">
-                  After saving, unknown DMs use Mbiling pairing codes unless their
-                  number is already allowed.
+                  Après l'enregistrement, les inconnus qui écrivent en privé reçoivent
+                  un code d'appairage Mbiling, sauf si leur numéro est déjà autorisé.
                 </div>
               )}
 
@@ -1073,12 +1106,12 @@ export function WhatsAppOnboardingPanel({
                   <div className="border border-border bg-background/45 p-3 text-sm">
                     <div className="font-medium">
                       {linkedAccountLabel
-                        ? `Linked as ${linkedAccountLabel}`
-                        : "WhatsApp device linked"}
+                        ? `Associé à ${linkedAccountLabel}`
+                        : "Appareil WhatsApp associé"}
                     </div>
                     <div className="mt-1 text-muted-foreground">{linkedAccountDetail}</div>
                     <ol className="mt-3 list-decimal space-y-1 pl-5 text-muted-foreground">
-                      <li>Save and restart the gateway.</li>
+                      <li>Enregistrez et redémarrez la passerelle.</li>
                       <li>{messageInstruction}</li>
                       <li>{pairingInstruction}</li>
                     </ol>
@@ -1089,7 +1122,7 @@ export function WhatsAppOnboardingPanel({
                         target="_blank"
                         rel="noreferrer"
                       >
-                        Open chat link
+                        Ouvrir la discussion
                         <ExternalLink className="h-3.5 w-3.5" />
                       </a>
                     )}
@@ -1097,15 +1130,14 @@ export function WhatsAppOnboardingPanel({
                   <div className="flex flex-wrap gap-2">
                     <Button
                       size="sm"
-                      className="uppercase"
                       onClick={() => void apply()}
                       disabled={phase === "applying"}
                       prefix={phase === "applying" ? <Spinner /> : <Save className="h-4 w-4" />}
                     >
-                      {phase === "applying" ? "Saving…" : "Save and restart"}
+                      {phase === "applying" ? "Enregistrement…" : "Enregistrer et redémarrer"}
                     </Button>
                     <Button size="sm" ghost onClick={() => void cancel()}>
-                      Cancel
+                      Annuler
                     </Button>
                   </div>
                 </div>
@@ -1116,31 +1148,31 @@ export function WhatsAppOnboardingPanel({
               {qrDataUrl ? (
                 <img
                   src={qrDataUrl}
-                  alt="WhatsApp setup QR code"
+                  alt="QR code de configuration WhatsApp"
                   className="h-60 w-60 bg-white p-2"
                 />
               ) : phase === "connected" || phase === "applying" ? (
                 <div className="flex h-60 w-60 flex-col items-center justify-center gap-2 border border-border bg-background/50 p-4 text-center">
-                  <Badge tone="success">Linked</Badge>
+                  <Badge tone="success">Associé</Badge>
                   <div className="text-sm text-muted-foreground">
-                    {linkedAccountLabel || "Existing WhatsApp session found"}
+                    {linkedAccountLabel || "Session WhatsApp existante trouvée"}
                   </div>
                 </div>
               ) : (
                 <div className="flex h-60 w-60 flex-col items-center justify-center gap-3 border border-border bg-background/50 p-4 text-center">
                   <Spinner className="text-2xl" />
                   <div className="text-xs text-muted-foreground">
-                    Waiting for WhatsApp to provide a QR code…
+                    En attente du QR code de WhatsApp…
                   </div>
                 </div>
               )}
               {phase === "waiting" && (
                 <span className="text-center text-xs text-muted-foreground">
-                  Scan with WhatsApp Linked Devices, not the camera app.
+                  Scannez depuis Appareils connectés dans WhatsApp, pas avec l'appareil photo.
                 </span>
               )}
               <Button size="sm" ghost onClick={() => void cancel()}>
-                Cancel
+                Annuler
               </Button>
             </div>
           </div>
@@ -1213,11 +1245,11 @@ function TelegramOnboardingPanel({
           setSetup(null);
           setQrDataUrl("");
           setPhase("idle");
-          setError("Telegram pairing expired. Start a new QR setup to try again.");
+          setError("L'appairage Telegram a expiré. Relancez la création par QR code pour réessayer.");
           return;
         }
 
-        setError(`Still waiting for Telegram. Retrying after: ${pollError}`);
+        setError(`Toujours en attente de Telegram. Nouvel essai après cette erreur : ${pollError}`);
         timeout = setTimeout(poll, 2000);
       }
     };
@@ -1283,7 +1315,7 @@ function TelegramOnboardingPanel({
   const addAllowedId = () => {
     const trimmed = newAllowedId.trim();
     if (!TELEGRAM_USER_ID_RE.test(trimmed)) {
-      setError("Allowed Telegram user IDs must be numeric.");
+      setError("Les identifiants Telegram autorisés doivent être numériques.");
       return;
     }
     setError("");
@@ -1306,7 +1338,7 @@ function TelegramOnboardingPanel({
         if (st.exit_code !== 0 && st.exit_code !== null) {
           onRestartNeeded();
           showToast(
-            `Gateway restart failed (exit ${st.exit_code}) — restart manually`,
+            `Échec du redémarrage de la passerelle (code ${st.exit_code}). Redémarrez-la manuellement.`,
             "error",
           );
         }
@@ -1320,7 +1352,7 @@ function TelegramOnboardingPanel({
   const apply = async () => {
     if (!setup) return;
     if (allowedIds.length === 0) {
-      setError("Add at least one allowed Telegram user ID.");
+      setError("Ajoutez au moins un identifiant Telegram autorisé.");
       return;
     }
     setPhase("applying");
@@ -1331,24 +1363,24 @@ function TelegramOnboardingPanel({
       });
       resetSetup();
       if (result.restart_started) {
-        showToast("Telegram saved; gateway restarting…", "success");
+        showToast("Telegram enregistré ; redémarrage de la passerelle…", "success");
         setRestartNeeded(false);
         setTimeout(() => void onChanged(), 4000);
         void watchRestartOutcome();
       } else if (result.restart_started === undefined && result.needs_restart) {
         try {
           await api.restartGateway();
-          showToast("Telegram saved; gateway restarting…", "success");
+          showToast("Telegram enregistré ; redémarrage de la passerelle…", "success");
           setRestartNeeded(false);
           setTimeout(() => void onChanged(), 4000);
         } catch (restartError) {
           onRestartNeeded();
-          showToast(`Telegram saved; gateway restart failed: ${restartError}`, "error");
+          showToast(`Telegram enregistré, mais le redémarrage de la passerelle a échoué : ${restartError}`, "error");
         }
       } else {
         onRestartNeeded();
-        const detail = result.restart_error ? `: ${result.restart_error}` : "";
-        showToast(`Telegram saved; gateway restart failed${detail}`, "error");
+        const detail = result.restart_error ? ` : ${result.restart_error}` : ".";
+        showToast(`Telegram enregistré, mais le redémarrage de la passerelle a échoué${detail}`, "error");
       }
       await onChanged();
     } catch (applyError) {
@@ -1365,14 +1397,14 @@ function TelegramOnboardingPanel({
   );
 
   return (
-    <div className="rounded-sm border border-border bg-background/35 p-4">
+    <div className="rounded-lg border border-border bg-background/35 p-4">
       <div className="grid gap-1">
         <span className="font-mondwest text-sm text-foreground">
-          Choose how to connect your Telegram bot
+          Choisissez comment connecter votre bot Telegram
         </span>
         <span className="text-xs text-muted-foreground">
-          Both options connect a bot you control and save its credentials only to
-          this Mbiling installation.
+          Les deux options connectent un bot que vous contrôlez et n'enregistrent ses
+          identifiants que dans cette installation Mbiling.
         </span>
       </div>
 
@@ -1380,57 +1412,57 @@ function TelegramOnboardingPanel({
         <div className="grid content-start gap-3 sm:pr-4">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-medium uppercase text-foreground">
-              Quick setup
+              Configuration rapide
             </span>
-            <Badge tone="success">recommended</Badge>
+            <Badge tone="success">recommandé</Badge>
           </div>
           <p className="text-xs text-muted-foreground">
-            Scan a QR code and confirm in Telegram. Mbiling creates the bot and
-            detects your Telegram user ID automatically.
+            Scannez un QR code et confirmez dans Telegram. Mbiling crée le bot et
+            détecte automatiquement votre identifiant Telegram.
           </p>
           <Button
             size="sm"
-            className="w-fit uppercase"
+            className="w-fit"
             onClick={() => void start()}
             disabled={phase !== "idle"}
             prefix={phase === "starting" ? <Spinner /> : <QrCode className="h-4 w-4" />}
           >
-            {phase === "starting" ? "Starting…" : "Create with QR"}
+            {phase === "starting" ? "Démarrage…" : "Créer par QR code"}
           </Button>
         </div>
 
         <div className="grid content-start gap-3 border-t border-border pt-4 sm:border-t-0 sm:pl-4 sm:pt-0">
           <span className="text-xs font-medium uppercase text-foreground">
-            Use your own bot
+            Utiliser votre propre bot
           </span>
           <p className="text-xs text-muted-foreground">
-            Create a bot with @BotFather, or connect one you already have, by
-            entering its token and choosing who can use it.
+            Créez un bot avec @BotFather, ou connectez celui que vous avez déjà, en
+            saisissant son jeton et en choisissant qui peut l'utiliser.
           </p>
           <Button
             size="sm"
             outlined
-            className="w-fit uppercase"
+            className="w-fit"
             onClick={onManualSetup}
             disabled={phase !== "idle"}
             prefix={<Bot className="h-4 w-4" />}
           >
-            Manual setup
+            Configuration manuelle
           </Button>
         </div>
       </div>
 
       {platform.configured && (
         <div className="mt-4 border-t border-border pt-3 text-xs text-muted-foreground">
-          Telegram credentials are already configured. A new QR setup or bot token
-          will replace the current bot when you save.
+          Des identifiants Telegram sont déjà configurés. Une nouvelle configuration par
+          QR code ou un nouveau jeton remplacera le bot actuel à l'enregistrement.
         </div>
       )}
 
       {phase !== "idle" && (
         <div className="mt-4 border-t border-border pt-4">
           <span className="text-xs text-muted-foreground">
-            Finish or cancel the current QR setup before switching methods.
+            Terminez ou annulez la configuration par QR code en cours avant de changer de méthode.
           </span>
         </div>
       )}
@@ -1447,7 +1479,7 @@ function TelegramOnboardingPanel({
             {(phase === "ready" || phase === "applying") && (
               <div className="grid gap-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge tone="success">Ready</Badge>
+                  <Badge tone="success">Prêt</Badge>
                   {botUsername && (
                     <span className="font-courier text-sm text-muted-foreground">
                       @{botUsername}
@@ -1458,10 +1490,10 @@ function TelegramOnboardingPanel({
                 <div className="grid gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs uppercase tracking-[0.12em] text-muted-foreground">
-                      Allowed users
+                      Utilisateurs autorisés
                     </span>
                     {detectedOwnerId && allowedIds.includes(detectedOwnerId) && (
-                      <Badge tone="success">owner detected</Badge>
+                      <Badge tone="success">propriétaire détecté</Badge>
                     )}
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -1469,7 +1501,9 @@ function TelegramOnboardingPanel({
                       <button
                         key={id}
                         type="button"
-                        className="inline-flex items-center gap-1 border border-border px-2 py-1 font-courier text-xs text-foreground hover:border-destructive/50"
+                        aria-label={`Retirer ${id}`}
+                        title={`Retirer ${id}`}
+                        className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-1 font-courier text-xs text-foreground hover:border-destructive/50"
                         onClick={() =>
                           setAllowedIds((ids) =>
                             ids.filter((existing) => existing !== id),
@@ -1482,7 +1516,7 @@ function TelegramOnboardingPanel({
                     ))}
                     {allowedIds.length === 0 && (
                       <span className="text-sm text-muted-foreground">
-                        Add at least one Telegram user ID.
+                        Ajoutez au moins un identifiant Telegram.
                       </span>
                     )}
                   </div>
@@ -1492,26 +1526,25 @@ function TelegramOnboardingPanel({
                   <Input
                     value={newAllowedId}
                     onChange={(event) => setNewAllowedId(event.target.value)}
-                    placeholder="Telegram user ID"
+                    placeholder="Identifiant Telegram"
                     className="font-courier"
                   />
                   <Button size="sm" outlined onClick={addAllowedId} prefix={<Check />}>
-                    Add
+                    Ajouter
                   </Button>
                 </div>
 
                 <div className="flex flex-wrap gap-2">
                   <Button
                     size="sm"
-                    className="uppercase"
                     onClick={() => void apply()}
                     disabled={phase === "applying"}
                     prefix={phase === "applying" ? <Spinner /> : <Save className="h-4 w-4" />}
                   >
-                    {phase === "applying" ? "Saving…" : "Save and restart"}
+                    {phase === "applying" ? "Enregistrement…" : "Enregistrer et redémarrer"}
                   </Button>
                   <Button size="sm" ghost onClick={() => void cancel()}>
-                    Cancel
+                    Annuler
                   </Button>
                 </div>
               </div>
@@ -1521,27 +1554,27 @@ function TelegramOnboardingPanel({
           <div className="flex flex-col items-center justify-center gap-3">
             <img
               src={qrDataUrl}
-              alt="Telegram setup QR code"
+              alt="QR code de configuration Telegram"
               className="h-56 w-56 bg-white p-2"
             />
             <div className="flex flex-wrap items-center justify-center gap-2 text-sm">
-              <Badge tone={expiresIn === "expired" ? "destructive" : "outline"}>
+              <Badge tone={expiresIn === "expiré" ? "destructive" : "outline"}>
                 {expiresIn}
               </Badge>
-              {phase === "waiting" && <Badge tone="warning">waiting</Badge>}
+              {phase === "waiting" && <Badge tone="warning">en attente</Badge>}
             </div>
             <div className="flex flex-wrap justify-center gap-2">
               <a
                 href={setup.deep_link}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex h-8 items-center gap-1 border border-border px-3 text-xs uppercase text-foreground hover:border-foreground/40"
+                className="inline-flex h-8 items-center gap-1 rounded-lg border border-border px-3 text-xs text-foreground hover:border-foreground/40"
               >
                 <ExternalLink className="h-4 w-4" />
-                Open Telegram
+                Ouvrir Telegram
               </a>
               <Button size="sm" ghost onClick={() => void cancel()}>
-                Cancel
+                Annuler
               </Button>
             </div>
           </div>

@@ -84,7 +84,7 @@ export function AllowlistInput({
             autoFocus={row.id === focusId}
             type="text"
             className="text-base leading-6 sm:text-xs sm:leading-4"
-            placeholder="Enter an ID"
+            placeholder="Saisissez un identifiant"
             value={row.value}
             onChange={e => change(row.id, e.target.value)}
             onKeyDown={e => {
@@ -94,14 +94,14 @@ export function AllowlistInput({
               }
             }}
           />
-          <Button ghost size="icon" aria-label="Remove" title="Remove" disabled={lone} onClick={() => remove(row.id)}>
+          <Button ghost size="icon" aria-label={`Retirer l'entrée ${index + 1}`} title="Retirer" disabled={lone} onClick={() => remove(row.id)}>
             <X className="h-3.5 w-3.5" />
           </Button>
         </div>
       ))}
       <div>
         <Button ghost size="sm" onClick={add} prefix={<Plus className="h-3.5 w-3.5" />}>
-          Add another
+          Ajouter un autre
         </Button>
       </div>
     </div>

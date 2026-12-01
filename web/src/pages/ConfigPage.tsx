@@ -524,6 +524,12 @@ export default function ConfigPage() {
         </div>
       </div>
 
+      <p className="text-xs text-muted-foreground">
+        Les noms de clés (tels qu'ils figurent dans config.yaml) restent en
+        anglais. Vos modifications ne sont appliquées qu'après un clic sur
+        « Enregistrer ».
+      </p>
+
       {yamlMode ? (
         <Card>
           <CardHeader className="py-3 px-4">
@@ -621,9 +627,14 @@ export default function ConfigPage() {
                 </CardHeader>
                 <CardContent className="grid gap-2 px-4 pb-4">
                   {searchMatchedFields.length === 0 ? (
-                    <p className="text-sm text-muted-foreground text-center py-8">
-                      {t.config.noFieldsMatch.replace("{query}", searchQuery)}
-                    </p>
+                    <div className="flex flex-col items-center gap-2 py-8 text-center text-sm text-muted-foreground">
+                      <Search className="h-6 w-6" aria-hidden />
+                      <p>{t.config.noFieldsMatch.replace("{query}", searchQuery)}</p>
+                      <p className="text-xs">
+                        Essayez un autre mot, ou le nom exact d'une clé (par
+                        exemple <code className="font-mono">model</code>).
+                      </p>
+                    </div>
                   ) : (
                     renderFields(searchMatchedFields, true)
                   )}
@@ -669,9 +680,9 @@ export default function ConfigPage() {
             ? t.config.searchResults
             : prettyCategoryName(activeCategory),
         )}
-        description={`This will reset ${
+        description={`${
           (isSearching ? searchMatchedFields : activeFields).length
-        } field(s) to their default values.`}
+        } champ(s) reprendront leur valeur par défaut. Les changements ne sont enregistrés qu'après un clic sur « Enregistrer ».`}
         destructive
         confirmLabel={t.config.resetDefaults}
       />

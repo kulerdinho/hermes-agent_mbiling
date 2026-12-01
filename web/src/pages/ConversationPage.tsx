@@ -5,15 +5,14 @@
  * and the server's `approval` requests answered from a card. The embedded terminal is
  * still available at /terminal.
  */
-import { ArrowUp, Bot, Check, ChevronDown, Loader2, MessageCirclePlus, ShieldAlert, Sparkles, Square, Wrench } from "lucide-react";
+import { ArrowUp, Bot, Check, UsersRound, ChevronDown, Loader2, MessageCirclePlus, ShieldAlert, Sparkles, Square, Wrench } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { Markdown } from "@/components/Markdown";
 import { ModelPickerDialog } from "@/components/ModelPickerDialog";
-import { useProfileScope } from "@/contexts/useProfileScope";
 import { api } from "@/lib/api";
-import type { SessionInfo } from "@/lib/api";
+import type { ProfileInfo, SessionInfo } from "@/lib/api";
 import { GatewayClient } from "@/lib/gatewayClient";
 import { ilYa } from "@/lib/mbiling-activite";
 import { cn } from "@/lib/utils";
@@ -138,8 +137,19 @@ function CarteApprobation({ demande, repondre }: { demande: DemandeApprobation; 
   );
 }
 
+/** The main agent is the "default" profile; other agents show their display name. */
+function nomAgent(nom: string, agents: ProfileInfo[]): string {
+  if (nom === "default") return "Agent principal";
+  const a = agents.find((x) => x.name === nom);
+  return a?.display_name || nom;
+}
+
 export default function ConversationPage() {
-  const { profile } = useProfileScope();
+  // The agent this chat talks to: the main agent ("default") unless the user picks another.
+  const [agent, setAgent] = useState("default");
+  const [agents, setAgents] = useState<ProfileInfo[]>([]);
+  const [choixAgent, setChoixAgent] = useState(false);
+  const profile = agent;
   const [params, setParams] = useSearchParams();
   const gwRef = useRef<GatewayClient | null>(null);
   const [connecte, setConnecte] = useState(false);
@@ -156,14 +166,14 @@ export default function ConversationPage() {
   const finRef = useRef<HTMLDivElement>(null);
   const sessionRef = useRef<string | null>(null);
   sessionRef.current = sessionId;
-  const profilRpc = profile || undefined;
+  const profilRpc = agent === "default" ? undefined : agent;
 
   const chargerConversations = useCallback(() => {
     api
-      .getSessions(30, 0, undefined, "recent")
+      .getSessions(30, 0, profile, "recent")
       .then((r) => setConversations(r.sessions))
       .catch(() => setConversations([]));
-  }, []);
+  }, [profile]);
 
   const rafraichirModele = useCallback(() => {
     api
@@ -270,6 +280,13 @@ export default function ConversationPage() {
     chargerConversations();
     rafraichirModele();
   }, [chargerConversations, rafraichirModele]);
+
+  useEffect(() => {
+    api
+      .getProfiles()
+      .then((r) => setAgents(r.profiles))
+      .catch(() => setAgents([]));
+  }, []);
 
   useEffect(() => {
     finRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -485,6 +502,42 @@ export default function ConversationPage() {
                   {modeleCourt}
                   <ChevronDown className="h-3 w-3 text-muted-foreground" />
                 </button>
+                <div className="relative">
+                  <button type="button" className="mb-chip" onClick={() => setChoixAgent((v) => !v)} title="Choisir l'agent">
+                    <UsersRound className="h-3.5 w-3.5" style={{ color: "var(--mb-accent-text)" }} />
+                    {nomAgent(agent, agents)}
+                    <ChevronDown className="h-3 w-3 text-muted-foreground" />
+                  </button>
+                  {choixAgent && (
+                    <ul className="absolute bottom-10 left-0 z-50 max-h-72 w-64 overflow-y-auto rounded-2xl border border-border bg-popover p-1.5 shadow-2xl">
+                      {(agents.length ? agents : [{ name: "default" } as ProfileInfo]).map((a) => (
+                        <li key={a.name}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setChoixAgent(false);
+                              if (a.name !== agent) {
+                                setAgent(a.name);
+                                nouvelle();
+                              }
+                            }}
+                            className={cn(
+                              "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left hover:bg-raised",
+                              a.name === agent && "bg-raised",
+                            )}
+                          >
+                            <Bot className="h-4 w-4 shrink-0" style={{ color: "var(--mb-accent-text)" }} />
+                            <span className="flex min-w-0 flex-col">
+                              <span className="truncate text-[13px] font-medium text-foreground">{nomAgent(a.name, agents)}</span>
+                              {a.model && <span className="truncate text-xs text-muted-foreground">{a.model.split("/").pop()}</span>}
+                            </span>
+                            {a.name === agent && <Check className="ml-auto h-3.5 w-3.5 shrink-0" style={{ color: "var(--mb-ok)" }} />}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
                 <Link to="/terminal" className="mb-chip" title="Ouvrir l'agent en mode terminal">
                   <Wrench className="h-3.5 w-3.5" /> Terminal
                 </Link>

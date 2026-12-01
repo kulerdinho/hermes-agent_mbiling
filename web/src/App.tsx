@@ -329,7 +329,7 @@ export default function App() {
       <div className="relative z-1 flex min-h-0 min-w-0 flex-1">
         <Rail groupes={groupes} />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <BarreHaut activite={activite} ouvrirMenu={() => setMobileOpen(true)} redemarrer={redemarrer} />
+          <BarreHaut activite={activite} groupes={groupes} ouvrirMenu={() => setMobileOpen(true)} redemarrer={redemarrer} />
           <PluginSlot name="header-banner" />
           <ProfileScopeBanner />
           <MemoryPressureBanner status={sidebarStatus} />

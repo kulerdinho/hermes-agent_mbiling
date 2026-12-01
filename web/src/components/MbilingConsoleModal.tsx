@@ -55,6 +55,14 @@ type ConsoleFrame =
 
 type ConnectionState = "connecting" | "ready" | "running" | "closed" | "error";
 
+const CONNECTION_LABELS: Record<ConnectionState, string> = {
+  connecting: "Connexion…",
+  ready: "Prête",
+  running: "Commande en cours",
+  closed: "Fermée",
+  error: "Erreur",
+};
+
 interface MbilingConsoleModalProps {
   open: boolean;
   onClose: () => void;
@@ -187,7 +195,7 @@ export function MbilingConsoleModal({ open, onClose }: MbilingConsoleModalProps)
       setConnectionState("running");
       if (!sendFrame({ type: "input", line })) {
         activeCommandRef.current = false;
-        writeLine(term, "\x1b[31mConsole is not connected.\x1b[0m");
+        writeLine(term, "\x1b[31mLa console n'est pas connectée. Cliquez sur « Reconnecter ».\x1b[0m");
         showPrompt();
       }
     },
@@ -299,7 +307,7 @@ export function MbilingConsoleModal({ open, onClose }: MbilingConsoleModalProps)
       }
 
       if (frame.type === "error") {
-        writeLine(term, `\x1b[31m${frame.message || "Command failed."}\x1b[0m`);
+        writeLine(term, `\x1b[31m${frame.message || "La commande a échoué."}\x1b[0m`);
         return;
       }
 
@@ -310,7 +318,7 @@ export function MbilingConsoleModal({ open, onClose }: MbilingConsoleModalProps)
         if (frame.message) {
           writeLine(term, `\x1b[33m${frame.message}\x1b[0m`);
         }
-        inputPromptRef.current = "Confirm? [y/N] ";
+        inputPromptRef.current = "Confirmer ? (y = oui) [y/N] ";
         lineRef.current = "";
         term.write(inputPromptRef.current);
         return;
@@ -326,10 +334,10 @@ export function MbilingConsoleModal({ open, onClose }: MbilingConsoleModalProps)
           return;
         }
         if (frame.status === "timeout") {
-          writeLine(term, "\x1b[31mCommand timed out.\x1b[0m");
+          writeLine(term, "\x1b[31mLa commande a dépassé le délai imparti.\x1b[0m");
         }
         if (frame.status === "cancelled") {
-          writeLine(term, "\x1b[33mCancelled.\x1b[0m");
+          writeLine(term, "\x1b[33mAnnulé.\x1b[0m");
         }
         pendingCommandRef.current = null;
         setConnectionState("ready");
@@ -403,7 +411,7 @@ export function MbilingConsoleModal({ open, onClose }: MbilingConsoleModalProps)
     setConnectionState("connecting");
     setConsoleProfile(profile || "current");
     hasReadyFrameRef.current = false;
-    writeLine(term, "\x1b[2mConnecting to Mbiling Console...\x1b[0m");
+    writeLine(term, "\x1b[2mConnexion à la console Mbiling…\x1b[0m");
 
     void (async () => {
       try {
@@ -422,13 +430,13 @@ export function MbilingConsoleModal({ open, onClose }: MbilingConsoleModalProps)
             const frame = JSON.parse(String(ev.data)) as ConsoleFrame;
             handleFrame(frame);
           } catch {
-            writeLine(term, "\x1b[31mMalformed console frame.\x1b[0m");
+            writeLine(term, "\x1b[31mMessage de la console illisible.\x1b[0m");
           }
         };
 
         ws.onerror = () => {
           setConnectionState("error");
-          writeLine(term, "\x1b[31mConsole websocket error.\x1b[0m");
+          writeLine(term, "\x1b[31mErreur de connexion WebSocket de la console.\x1b[0m");
         };
 
         ws.onclose = (ev) => {
@@ -444,10 +452,10 @@ export function MbilingConsoleModal({ open, onClose }: MbilingConsoleModalProps)
           console.warn(`[console] websocket closed code=${ev.code}${ev.reason ? ` reason=${ev.reason}` : ""}`);
           const message =
             ev.code === 1006 && !hasReadyFrameRef.current
-              ? "Console could not connect to the dashboard server. Check that `mbiling dashboard` is running, then click Reconnect."
+              ? "Impossible de joindre le serveur du tableau de bord. Vérifiez que `mbiling dashboard` est lancé, puis cliquez sur « Reconnecter »."
               : ev.code === 1000
-                ? "Console closed."
-                : "Console disconnected from the dashboard server. Click Reconnect to try again.";
+                ? "Console fermée."
+                : "La console a été déconnectée du serveur du tableau de bord. Cliquez sur « Reconnecter » pour réessayer.";
           writeLine(term, `\x1b[31m${message}\x1b[0m`);
         };
       } catch (err) {
@@ -456,7 +464,7 @@ export function MbilingConsoleModal({ open, onClose }: MbilingConsoleModalProps)
         console.warn(`[console] connect failed: ${errorMessage(err)}`);
         writeLine(
           term,
-          "\x1b[31mConsole could not connect to the dashboard server. Check that `mbiling dashboard` is running, then click Reconnect.\x1b[0m",
+          "\x1b[31mImpossible de joindre le serveur du tableau de bord. Vérifiez que `mbiling dashboard` est lancé, puis cliquez sur « Reconnecter ».\x1b[0m",
         );
       }
     })();
@@ -523,11 +531,13 @@ export function MbilingConsoleModal({ open, onClose }: MbilingConsoleModalProps)
               id="mbiling-console-title"
               className="font-mondwest text-display text-base tracking-wider"
             >
-              Mbiling Console
+              Console Mbiling
             </h2>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-              <Badge tone={statusTone}>{connectionState}</Badge>
-              <span className="font-mono">{consoleProfile}</span>
+              <Badge tone={statusTone}>{CONNECTION_LABELS[connectionState]}</Badge>
+              <span className="font-mono">
+                {consoleProfile === "current" ? "agent actuel" : consoleProfile}
+              </span>
               {(connectionState === "closed" || connectionState === "error") && (
                 <Button
                   size="sm"
@@ -536,9 +546,9 @@ export function MbilingConsoleModal({ open, onClose }: MbilingConsoleModalProps)
                     setConnectionState("connecting");
                     setConnectNonce((n) => n + 1);
                   }}
-                  aria-label="Reconnect console"
+                  aria-label="Reconnecter la console"
                 >
-                  Reconnect
+                  Reconnecter
                 </Button>
               )}
             </div>
@@ -548,7 +558,7 @@ export function MbilingConsoleModal({ open, onClose }: MbilingConsoleModalProps)
             size="icon"
             onClick={onClose}
             className="text-muted-foreground hover:text-foreground"
-            aria-label="Close console"
+            aria-label="Fermer la console"
           >
             <X />
           </Button>

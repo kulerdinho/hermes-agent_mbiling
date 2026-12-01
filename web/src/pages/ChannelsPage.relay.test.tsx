@@ -30,7 +30,7 @@ async function render(platform: MessagingPlatform) {
 }
 
 function toggle() {
-  const found = container.querySelector<HTMLButtonElement>('[aria-label="Enable Slack"]');
+  const found = container.querySelector<HTMLButtonElement>('[aria-label="Activer Slack"]');
   if (!found) throw new Error("Missing Slack toggle");
   return found;
 }
@@ -49,8 +49,8 @@ afterEach(async () => {
 it("names the Team Gateway rule instead of a bare Disabled and locks the toggle", async () => {
   await render(slack({ disabled_by_relay: true }));
 
-  expect(container.textContent).toContain("Managed by Team Gateway");
-  expect(container.textContent).not.toContain("Disabled");
+  expect(container.textContent).toContain("Gérée par Team Gateway");
+  expect(container.textContent).not.toContain("Désactivée");
   expect(container.textContent).toContain("GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true");
   expect(toggle().disabled).toBe(true);
   const note = document.getElementById(toggle().getAttribute("aria-describedby") ?? "");
@@ -60,7 +60,7 @@ it("names the Team Gateway rule instead of a bare Disabled and locks the toggle"
 it("keeps the plain Disabled state and a live toggle when the user turned it off", async () => {
   await render(slack({ disabled_by_relay: false }));
 
-  expect(container.textContent).toContain("Disabled");
+  expect(container.textContent).toContain("Désactivée");
   expect(container.textContent).not.toContain("Team Gateway");
   expect(toggle().disabled).toBe(false);
 });
