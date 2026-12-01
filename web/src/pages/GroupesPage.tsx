@@ -216,6 +216,8 @@ export default function GroupesPage() {
   const requete = useCallback(async <T,>(methode: string, params: Record<string, unknown>) => {
     const gw = gwRef.current;
     if (!gw) throw new Error("non connecté");
+    // The socket drops when the server restarts: reconnect (new ticket) before the request.
+    if (gw.connectionState !== "open") await gw.connect();
     return gw.request<T>(methode, params);
   }, []);
 
@@ -292,8 +294,9 @@ export default function GroupesPage() {
           }
           encore = Boolean(r.has_more);
         }
+        setErreur((avant) => (avant?.startsWith("Le fil du groupe") ? null : avant));
       } catch (e) {
-        if (vivant) setErreur(`Le fil du groupe n'a pas pu être lu : ${e instanceof Error ? e.message : String(e)}`);
+        if (vivant) setErreur("Le fil du groupe n'a pas pu être lu : connexion au serveur perdue, nouvelle tentative…");
       }
     };
     lireMaintenant.current = () => void lire();
