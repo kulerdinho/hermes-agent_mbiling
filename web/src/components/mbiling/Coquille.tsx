@@ -5,7 +5,6 @@
  */
 import {
   Bell,
-  BookOpen,
   Bot,
   Cable,
   ChartNoAxesColumn,
@@ -30,9 +29,7 @@ import {
   ShieldCheck,
   Sparkles,
   SquareKanban,
-  SquareTerminal,
   Sun,
-  Trophy,
   UserRound,
   Webhook,
   Wrench,
@@ -57,7 +54,7 @@ export interface EntreeMenu {
 }
 
 /** Rail groups, top to bottom. Plugin pages are appended by the caller when present. */
-export function groupesMenu(options: { kanban: boolean; succes: boolean; consommation: boolean }): EntreeMenu[][] {
+export function groupesMenu(options: { kanban: boolean; consommation: boolean }): EntreeMenu[][] {
   return [
     [
       { chemin: "/", libelle: "Tableau de bord", icone: LayoutDashboard },
@@ -82,9 +79,8 @@ export function groupesMenu(options: { kanban: boolean; succes: boolean; consomm
     [
       { chemin: "/logs", libelle: "Journaux", icone: ScrollText },
       ...(options.consommation ? [{ chemin: "/analytics", libelle: "Consommation", icone: ChartNoAxesColumn }] : []),
-      ...(options.succes ? [{ chemin: "/achievements", libelle: "Succès", icone: Trophy }] : []),
-      { chemin: "/terminal", libelle: "Terminal", icone: SquareTerminal },
-      { chemin: "/docs", libelle: "Documentation", icone: BookOpen },
+      // Terminal, Succès et Documentation restent accessibles par leur adresse, mais ne sont
+      // pas proposés dans le menu pour l'instant (choix produit du 2026-12-01).
     ],
   ];
 }

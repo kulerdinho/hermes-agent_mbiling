@@ -276,7 +276,6 @@ export default function App() {
     () =>
       groupesMenu({
         kanban: manifests.some((m) => m.tab.path === "/kanban"),
-        succes: manifests.some((m) => m.tab.path === "/achievements"),
         consommation: showTokenAnalytics,
       }),
     [manifests, showTokenAnalytics],
