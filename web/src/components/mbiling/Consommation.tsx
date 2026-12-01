@@ -77,12 +77,10 @@ function Anneau({ titre, lignes }: { titre: string; lignes: Ligne[] }) {
           </div>
           <ul className="flex min-w-0 flex-1 flex-col gap-2">
             {lignes.map((l, i) => (
-              <li key={l.nom} className="flex items-center gap-2.5 text-[13px]">
+              <li key={l.nom} className="flex min-w-0 items-center gap-2.5 whitespace-nowrap text-[13px]" title={l.nom}>
                 <span className="mb-dot" style={{ background: COULEURS[i % COULEURS.length] }} />
                 <span className="min-w-0 flex-1 truncate text-foreground">{l.nom}</span>
-                <span className="shrink-0 font-medium tabular-nums text-foreground">
-                  {abrege(total(l))} · {((total(l) / somme) * 100).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %
-                </span>
+                <span className="shrink-0 whitespace-nowrap font-medium tabular-nums text-foreground">{abrege(total(l))}</span>
               </li>
             ))}
           </ul>
@@ -94,6 +92,8 @@ function Anneau({ titre, lignes }: { titre: string; lignes: Ligne[] }) {
 
 function Tableau({ titre, lignes, executions = true }: { titre: string; lignes: Ligne[]; executions?: boolean }) {
   const somme = lignes.reduce((n, l) => n + total(l), 0);
+  // The cost column only shows when the server actually knows a cost (many providers report none).
+  const avecCout = lignes.some((l) => l.cout > 0);
   return (
     <section className="mb-card p-5">
       <h2 className="mb-3 text-[14px] font-semibold text-foreground">{titre}</h2>
@@ -109,7 +109,7 @@ function Tableau({ titre, lignes, executions = true }: { titre: string; lignes: 
                 <th className="px-3 text-right font-medium">Entrée</th>
                 <th className="px-3 text-right font-medium">Sortie</th>
                 <th className="px-3 text-right font-medium">Total</th>
-                <th className="px-3 text-right font-medium">Coût</th>
+                {avecCout && <th className="px-3 text-right font-medium">Coût</th>}
                 <th className="pl-3 text-right font-medium">Part</th>
               </tr>
             </thead>
@@ -129,7 +129,9 @@ function Tableau({ titre, lignes, executions = true }: { titre: string; lignes: 
                     <td className="px-3 text-right" style={{ color: "var(--mb-danger)" }}>{abrege(l.entree)}</td>
                     <td className="px-3 text-right" style={{ color: "var(--mb-ok)" }}>{abrege(l.sortie)}</td>
                     <td className="px-3 text-right font-semibold text-foreground">{abrege(total(l))}</td>
-                    <td className="px-3 text-right" style={{ color: "var(--mb-accent-text)" }}>{cout(l.cout)}</td>
+                    {avecCout && (
+                      <td className="px-3 text-right" style={{ color: "var(--mb-accent-text)" }}>{cout(l.cout)}</td>
+                    )}
                     <td className="pl-3">
                       <span className="flex items-center justify-end gap-2">
                         <span className="h-1.5 w-14 overflow-hidden rounded-full bg-raised">
