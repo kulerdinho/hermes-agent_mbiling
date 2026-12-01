@@ -183,6 +183,7 @@ export default function GroupesPage() {
   const [agents, setAgents] = useState<ProfileInfo[]>([]);
   const [choisi, setChoisi] = useState<string | null>(null);
   const [sujet, setSujet] = useState("");
+  const [enCours, setEnCours] = useState<string[]>([]);
   const [evenements, setEvenements] = useState<Evenement[]>([]);
   const [saisie, setSaisie] = useState("");
   const [creation, setCreation] = useState(false);
@@ -232,11 +233,20 @@ export default function GroupesPage() {
     let vivant = true;
     curseur.current = 0;
     setEvenements([]);
+    setEnCours([]);
     setSujet("");
     requete<{ context?: { purpose?: string } | null }>("groups.state", { room_id: choisi })
       .then((s) => vivant && setSujet(s.context?.purpose ?? ""))
       .catch(() => undefined);
     const lire = async () => {
+      // Who is writing right now (the room driver's live activity).
+      requete<{ driver_status?: { member_activity?: { member_id: string; status: string }[] } }>("groups.state", { room_id: choisi })
+        .then((s) => {
+          if (!vivant) return;
+          const actifs = (s.driver_status?.member_activity ?? []).filter((a) => a.status === "running").map((a) => a.member_id);
+          setEnCours((avant) => (avant.join() === actifs.join() ? avant : actifs));
+        })
+        .catch(() => undefined);
       try {
         let encore = true;
         while (encore && vivant) {
@@ -415,6 +425,12 @@ export default function GroupesPage() {
                     </div>
                   );
                 })}
+                {enCours.map((id) => (
+                  <p key={id} className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    {nomAgent(salon.members.find((m) => m.member_id === id)?.profile ?? id, agents)} écrit…
+                  </p>
+                ))}
                 <div ref={finRef} />
               </div>
             </div>

@@ -36,6 +36,7 @@ import {
   Wrench,
   X,
   type LucideIcon,
+  ChevronDown,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router";
@@ -152,9 +153,13 @@ function GroupeRail({ entree, deplie }: { entree: EntreeMenu; deplie: boolean })
   const enfants = entree.enfants ?? [];
   const actif = enfants.some((e) => pathname === e.chemin || pathname.startsWith(`${e.chemin}/`));
   const Icone = entree.icone;
+  // The sub-menu only shows while one of its pages is open (or after a click on the chevron).
+  const [ouvert, setOuvert] = useState(actif);
+  useEffect(() => setOuvert(actif), [actif]);
   if (deplie) {
     return (
       <div className="flex flex-col gap-0.5">
+        <div className="relative">
         <NavLink
           to={entree.chemin}
           className={cn(
@@ -165,7 +170,17 @@ function GroupeRail({ entree, deplie }: { entree: EntreeMenu; deplie: boolean })
           <Icone className="h-[18px] w-[18px] shrink-0" strokeWidth={1.8} />
           <span className="truncate text-[13.5px] font-medium">{entree.libelle}</span>
         </NavLink>
-        <div className="ml-[21px] flex flex-col gap-0.5 border-l border-border pl-2">
+        <button
+          type="button"
+          onClick={() => setOuvert((o) => !o)}
+          aria-expanded={ouvert}
+          aria-label={ouvert ? `Replier ${entree.libelle}` : `Déplier ${entree.libelle}`}
+          className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground hover:bg-raised hover:text-foreground"
+        >
+          <ChevronDown className={cn("h-4 w-4 transition-transform", !ouvert && "-rotate-90")} />
+        </button>
+        </div>
+        {ouvert && <div className="ml-[21px] flex flex-col gap-0.5 border-l border-border pl-2">
           {enfants.map((e) => (
             <NavLink
               key={e.chemin}
@@ -181,7 +196,7 @@ function GroupeRail({ entree, deplie }: { entree: EntreeMenu; deplie: boolean })
               {e.libelle}
             </NavLink>
           ))}
-        </div>
+        </div>}
       </div>
     );
   }
