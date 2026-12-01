@@ -7,7 +7,7 @@
  * state) over /api/ws, like the Desktop's bot rooms; the thread is refreshed by polling the
  * room log from the last seen sequence number.
  */
-import { ArrowUp, Loader2, Plus, UsersRound, X } from "lucide-react";
+import { ArrowUp, Check, Copy, Loader2, Plus, Reply, Share2, Square, UsersRound, Volume2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Markdown } from "@/components/Markdown";
@@ -84,6 +84,95 @@ function vusPar(message: Evenement, evenements: Evenement[], activite: Activite[
   const fil = message.payload?.thread_id;
   for (const a of activite) if (fil && a.thread_id === fil) ids.add(a.member_id);
   return [...ids];
+}
+
+interface Reponse {
+  membre: Membre;
+  nom: string;
+  citation: string;
+  fil?: string;
+}
+
+/** Plain text for copying / reading aloud (Markdown marks removed). */
+function textePlat(md: string): string {
+  return md
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/[*_`#>~]/g, "")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .trim();
+}
+
+/** First non-empty line, shortened: the quote of a reply. */
+const citationDe = (texte: string) => {
+  const l = textePlat(texte).split("\n").map((x) => x.trim()).find(Boolean) ?? "";
+  return l.length > 140 ? `${l.slice(0, 140)}…` : l;
+};
+
+/** Hover actions under a message: reply (agents only), copy, listen, share. */
+function ActionsMessage({ texte, repondre }: { texte: string; repondre?: () => void }) {
+  const [copie, setCopie] = useState(false);
+  const [lecture, setLecture] = useState(false);
+  const peutLire = typeof window !== "undefined" && "speechSynthesis" in window;
+  const bouton =
+    "flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-raised hover:text-foreground";
+
+  const copier = async () => {
+    try {
+      await navigator.clipboard.writeText(textePlat(texte));
+      setCopie(true);
+      window.setTimeout(() => setCopie(false), 1500);
+    } catch {
+      /* clipboard refused by the browser */
+    }
+  };
+  const ecouter = () => {
+    if (lecture) {
+      window.speechSynthesis.cancel();
+      setLecture(false);
+      return;
+    }
+    const u = new SpeechSynthesisUtterance(textePlat(texte));
+    u.lang = "fr-FR";
+    u.onend = () => setLecture(false);
+    u.onerror = () => setLecture(false);
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(u);
+    setLecture(true);
+  };
+  const partager = async () => {
+    if (typeof navigator.share === "function") {
+      await navigator.share({ text: textePlat(texte) }).catch(() => undefined);
+      return;
+    }
+    await copier();
+  };
+
+  return (
+    <div className="mt-1 flex items-center gap-0.5 opacity-0 transition-opacity group-hover/message:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+      {repondre && (
+        <button type="button" className={bouton} onClick={repondre} title="Répondre" aria-label="Répondre">
+          <Reply className="h-3.5 w-3.5" />
+        </button>
+      )}
+      <button type="button" className={bouton} onClick={() => void copier()} title={copie ? "Copié" : "Copier"} aria-label="Copier">
+        {copie ? <Check className="h-3.5 w-3.5" style={{ color: "var(--mb-ok)" }} /> : <Copy className="h-3.5 w-3.5" />}
+      </button>
+      {peutLire && (
+        <button
+          type="button"
+          className={bouton}
+          onClick={ecouter}
+          title={lecture ? "Arrêter la lecture" : "Écouter"}
+          aria-label={lecture ? "Arrêter la lecture" : "Écouter"}
+        >
+          {lecture ? <Square className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+        </button>
+      )}
+      <button type="button" className={bouton} onClick={() => void partager()} title="Partager" aria-label="Partager">
+        <Share2 className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
 }
 
 const estHumain = (e: Evenement) => ["user", "human", "viewer", "owner"].includes(e.actor?.kind);
@@ -212,6 +301,8 @@ export default function GroupesPage() {
   const [saisie, setSaisie] = useState("");
   const [creation, setCreation] = useState(false);
   const [filtre, setFiltre] = useState("");
+  const [reponse, setReponse] = useState<Reponse | null>(null);
+  const saisieRef = useRef<HTMLTextAreaElement>(null);
   const curseur = useRef(0);
   const finRef = useRef<HTMLDivElement>(null);
 
@@ -261,6 +352,7 @@ export default function GroupesPage() {
     curseur.current = 0;
     setEvenements([]);
     setActivite([]);
+    setReponse(null);
     setSujet("");
     requete<{ context?: { purpose?: string } | null }>("groups.state", { room_id: choisi })
       .then((s) => vivant && setSujet(s.context?.purpose ?? ""))
@@ -336,18 +428,21 @@ export default function GroupesPage() {
     if (!texte || !choisi) return;
     setSaisie("");
     const id = uuid();
+    // A reply continues the answered message's thread; the @handle in the text targets the agent.
+    const fil = reponse?.fil ?? id;
+    setReponse(null);
     // Local echo: the message shows at once, the room log replaces it when it comes back.
     const echo: Evenement = {
       seq: -Date.now(),
       event_id: `local:${id}`,
       kind: "message.user",
       actor: { kind: "user", id: "local" },
-      payload: { text: texte, thread_id: id },
+      payload: { text: texte, thread_id: fil },
       created_at: Date.now() / 1000,
     };
     setEvenements((anciens) => [...anciens, echo]);
     try {
-      await requete("groups.send", { room_id: choisi, event_id: id, payload: { text: texte, thread_id: id } });
+      await requete("groups.send", { room_id: choisi, event_id: id, payload: { text: texte, thread_id: fil } });
       lireMaintenant.current();
     } catch (e) {
       setEvenements((anciens) => anciens.filter((a) => a.seq !== echo.seq));
@@ -357,6 +452,49 @@ export default function GroupesPage() {
   };
 
   const salon = salons.find((s) => s.room_id === choisi);
+
+  const repondreA = (e: Evenement) => {
+    const membre = salon?.members.find((m) => m.member_id === (e.actor.id || e.actor.profile));
+    if (!membre) return;
+    const fil = typeof e.payload?.thread_id === "string" ? e.payload.thread_id : undefined;
+    setReponse({ membre, nom: membre.display_name || nomAgent(membre.profile, agents), citation: citationDe(texteEvenement(e)), fil });
+    const tag = `@${membre.handle || membre.member_id}`;
+    setSaisie((t) => (t.trimStart().startsWith(tag) ? t : `${tag} ${t.trimStart()}`));
+    window.setTimeout(() => saisieRef.current?.focus(), 0);
+  };
+
+  // « @… » being typed at the end of the composer: suggest the room's agents.
+  const debutMention = /(^|\s)@([\w.-]*)$/.exec(saisie);
+  const suggestions = debutMention
+    ? (salon?.members ?? []).filter((m) =>
+        `${m.handle ?? ""} ${m.display_name ?? ""} ${nomAgent(m.profile, agents)}`
+          .toLowerCase()
+          .includes(debutMention[2].toLowerCase()),
+      )
+    : [];
+  const mentionner = (m: Membre) => {
+    setSaisie((t) => t.replace(/@([\w.-]*)$/, `@${m.handle || m.member_id} `));
+    saisieRef.current?.focus();
+  };
+
+  /** The agent message a user reply answers: same thread, written before it by the @-named agent. */
+  const citationReponse = (e: Evenement): { nom: string; citation: string } | null => {
+    const m = /^@([\w.-]+)/.exec(texteEvenement(e));
+    const fil = e.payload?.thread_id;
+    if (!m || !fil || !salon) return null;
+    const membre = salon.members.find((x) => (x.handle || x.member_id) === m[1]);
+    if (!membre) return null;
+    const avant = evenements.filter(
+      (x) =>
+        !estHumain(x) &&
+        x.payload?.thread_id === fil &&
+        x.actor.id === membre.member_id &&
+        (e.seq < 0 || x.seq < e.seq) &&
+        texteEvenement(x),
+    );
+    const cible = avant[avant.length - 1];
+    return cible ? { nom: membre.display_name || nomAgent(membre.profile, agents), citation: citationDe(texteEvenement(cible)) } : null;
+  };
   const couleurDe = useMemo(() => {
     const m = new Map<string, string>();
     (salon?.members ?? []).forEach((mb, i) => m.set(mb.profile || mb.member_id || String(i), COULEURS[i % COULEURS.length]));
@@ -452,15 +590,25 @@ export default function GroupesPage() {
                     const vus = e.seq > 0 ? vusPar(e, evenements, activite) : [];
                     const noms = vus.map((id) => nomAgent(salon.members.find((m) => m.member_id === id)?.profile ?? id, agents));
                     return (
-                      <div key={e.seq} className="flex flex-col items-end gap-1">
+                      <div key={e.seq} className="group/message flex flex-col items-end gap-1">
                         <div
                           className={cn(
                             "max-w-[80%] rounded-2xl rounded-br-md bg-raised px-4 py-2.5 text-[14px] whitespace-pre-wrap text-foreground",
                             e.seq < 0 && "opacity-70",
                           )}
                         >
+                          {(() => {
+                            const c = citationReponse(e);
+                            return c ? (
+                              <div className="mb-1.5 rounded-lg border-l-[3px] border-[var(--mb-accent)] bg-[var(--mb-card)] px-2.5 py-1.5 text-[12.5px] whitespace-normal">
+                                <p className="font-medium" style={{ color: "var(--mb-accent-text)" }}>{c.nom}</p>
+                                <p className="line-clamp-2 text-muted-foreground">{c.citation}</p>
+                              </div>
+                            ) : null;
+                          })()}
                           {texteEvenement(e)}
                         </div>
+                        {e.seq > 0 && <ActionsMessage texte={texteEvenement(e)} />}
                         {e.seq < 0 ? (
                           <span className="text-[11px] text-muted-foreground">Envoi…</span>
                         ) : vus.length > 0 ? (
@@ -495,7 +643,7 @@ export default function GroupesPage() {
                   const nom = e.actor.display_name || nomAgent(profil, agents);
                   const couleur = couleurDe.get(profil) ?? COULEURS[0];
                   return (
-                    <div key={e.seq} className="flex gap-3">
+                    <div key={e.seq} className="group/message flex gap-3">
                       <span
                         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-[#1f160b]"
                         style={{ background: couleur }}
@@ -509,6 +657,7 @@ export default function GroupesPage() {
                         <div className="mt-1 text-[14px]">
                           <Markdown content={texteEvenement(e)} />
                         </div>
+                        <ActionsMessage texte={texteEvenement(e)} repondre={() => repondreA(e)} />
                       </div>
                     </div>
                   );
@@ -541,18 +690,81 @@ export default function GroupesPage() {
                 </>
               )}
             </div>
-            <div className="flex items-end gap-2 rounded-2xl border border-border bg-card p-3 shadow-sm focus-within:border-[var(--mb-accent)]">
+            <div className="relative rounded-2xl border border-border bg-card shadow-sm focus-within:border-[var(--mb-accent)]">
+              {/* « @… » suggestions: pick the agent to address. */}
+              {suggestions.length > 0 && (
+                <div className="absolute bottom-full left-3 z-20 mb-2 w-64 rounded-xl border border-border bg-popover p-1.5 shadow-xl" role="listbox" aria-label="Agents du groupe">
+                  <p className="px-2 pb-1 text-[11px] font-medium text-muted-foreground">Mentionner un agent</p>
+                  {suggestions.map((m, i) => (
+                    <button
+                      key={m.member_id ?? i}
+                      type="button"
+                      role="option"
+                      aria-selected={i === 0}
+                      onMouseDown={(ev) => {
+                        ev.preventDefault();
+                        mentionner(m);
+                      }}
+                      className={cn("flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-raised", i === 0 && "bg-raised")}
+                    >
+                      <span
+                        className="flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-semibold text-[#1f160b]"
+                        style={{ background: couleurDe.get(m.profile || m.member_id || "") ?? COULEURS[0] }}
+                      >
+                        {nomAgent(m.profile, agents).slice(0, 1).toUpperCase()}
+                      </span>
+                      <span className="flex min-w-0 flex-col">
+                        <span className="truncate text-[13px] text-foreground">{m.display_name || nomAgent(m.profile, agents)}</span>
+                        <span className="truncate text-[11px] text-muted-foreground">@{m.handle || m.member_id}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {/* Replying to one agent, like WhatsApp: the quoted message above the text. */}
+              {reponse && (
+                <div className="mx-3 mt-3 flex items-start gap-2 rounded-lg border-l-[3px] border-[var(--mb-accent)] bg-raised px-3 py-2">
+                  <Reply className="mt-0.5 h-3.5 w-3.5 shrink-0" style={{ color: "var(--mb-accent-text)" }} />
+                  <div className="min-w-0 flex-1 text-[12.5px]">
+                    <p className="font-medium" style={{ color: "var(--mb-accent-text)" }}>Réponse à {reponse.nom}</p>
+                    <p className="line-clamp-2 text-muted-foreground">{reponse.citation}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const tag = `@${reponse.membre.handle || reponse.membre.member_id} `;
+                      setSaisie((t) => (t.startsWith(tag) ? t.slice(tag.length) : t));
+                      setReponse(null);
+                    }}
+                    aria-label="Annuler la réponse"
+                    className="rounded-md p-1 text-muted-foreground hover:bg-card hover:text-foreground"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+              <div className="flex items-end gap-2 p-3">
               <textarea
+                ref={saisieRef}
                 value={saisie}
                 onChange={(e) => setSaisie(e.target.value)}
                 onKeyDown={(e) => {
+                  if (suggestions.length > 0 && (e.key === "Enter" || e.key === "Tab")) {
+                    e.preventDefault();
+                    mentionner(suggestions[0]);
+                    return;
+                  }
+                  if (e.key === "Escape" && reponse) {
+                    setReponse(null);
+                    return;
+                  }
                   if (e.key === "Enter" && !e.shiftKey) {
                     e.preventDefault();
                     void envoyer();
                   }
                 }}
                 rows={2}
-                placeholder="Écrivez au groupe… (Entrée pour envoyer, Maj+Entrée pour aller à la ligne)"
+                placeholder="Écrivez au groupe… (@ pour viser un agent, Entrée pour envoyer)"
                 className="min-w-0 flex-1 resize-none border-0 bg-transparent p-1 text-[14px] text-foreground shadow-none outline-none focus-visible:shadow-none"
               />
               <button
@@ -564,6 +776,7 @@ export default function GroupesPage() {
               >
                 <ArrowUp className="h-4 w-4" strokeWidth={2.4} />
               </button>
+              </div>
             </div>
           </div>
         )}
