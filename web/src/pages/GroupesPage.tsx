@@ -310,7 +310,7 @@ export default function GroupesPage() {
 
   useEffect(() => {
     finRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [evenements]);
+  }, [evenements, enCours.join()]);
 
   const creer = async (nom: string, sujetGroupe: string, profils: string[]) => {
     const membres = profils.map((p) => ({ member_id: p, profile: p, handle: p, target: { kind: "local", profile: p } }));
@@ -505,12 +505,6 @@ export default function GroupesPage() {
                     </div>
                   );
                 })}
-                {enCours.map((id) => (
-                  <p key={id} className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    {nomAgent(salon.members.find((m) => m.member_id === id)?.profile ?? id, agents)} écrit…
-                  </p>
-                ))}
                 <div ref={finRef} />
               </div>
             </div>
@@ -525,6 +519,20 @@ export default function GroupesPage() {
 
         {salon && (
           <div className="mx-auto w-full max-w-[760px]">
+            {/* Who is writing: always visible right above the composer, never scrolled away. */}
+            <div className="flex h-7 items-center gap-2 px-1 text-xs text-muted-foreground" aria-live="polite">
+              {enCours.length > 0 && (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" style={{ color: "var(--mb-accent-text)" }} />
+                  <span>
+                    {enCours
+                      .map((id) => nomAgent(salon.members.find((m) => m.member_id === id)?.profile ?? id, agents))
+                      .join(", ")}{" "}
+                    {enCours.length > 1 ? "écrivent…" : "écrit…"}
+                  </span>
+                </>
+              )}
+            </div>
             <div className="flex items-end gap-2 rounded-2xl border border-border bg-card p-3 shadow-sm focus-within:border-[var(--mb-accent)]">
               <textarea
                 value={saisie}

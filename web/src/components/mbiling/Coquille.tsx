@@ -37,6 +37,7 @@ import {
   X,
   type LucideIcon,
   ChevronDown,
+  MessageSquareText,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router";
@@ -72,7 +73,7 @@ export function groupesMenu(options: { kanban: boolean; consommation: boolean })
         libelle: "Chat",
         icone: MessageCircle,
         enfants: [
-          { chemin: "/chat", libelle: "Discussion", icone: MessageCircle },
+          { chemin: "/chat", libelle: "Discussion", icone: MessageSquareText },
           { chemin: "/chat/groupes", libelle: "Groupes", icone: UsersRound },
           { chemin: "/sessions", libelle: "Conversations", icone: History },
         ],
@@ -158,45 +159,63 @@ function GroupeRail({ entree, deplie }: { entree: EntreeMenu; deplie: boolean })
   useEffect(() => setOuvert(actif), [actif]);
   if (deplie) {
     return (
-      <div className="flex flex-col gap-0.5">
-        <div className="relative">
-        <NavLink
-          to={entree.chemin}
+      <div className="flex flex-col">
+        <div
           className={cn(
-            "flex h-10 w-full items-center gap-3 rounded-xl px-3 transition-colors",
-            actif ? "text-accent-strong" : "text-muted-foreground hover:bg-raised hover:text-foreground",
+            "flex h-10 w-full items-center rounded-xl transition-colors",
+            actif ? "text-foreground" : "text-muted-foreground hover:bg-raised hover:text-foreground",
           )}
         >
-          <Icone className="h-[18px] w-[18px] shrink-0" strokeWidth={1.8} />
-          <span className="truncate text-[13.5px] font-medium">{entree.libelle}</span>
-        </NavLink>
-        <button
-          type="button"
-          onClick={() => setOuvert((o) => !o)}
-          aria-expanded={ouvert}
-          aria-label={ouvert ? `Replier ${entree.libelle}` : `Déplier ${entree.libelle}`}
-          className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground hover:bg-raised hover:text-foreground"
-        >
-          <ChevronDown className={cn("h-4 w-4 transition-transform", !ouvert && "-rotate-90")} />
-        </button>
+          <NavLink to={entree.chemin} className="flex h-full min-w-0 flex-1 items-center gap-3 pl-3">
+            <Icone
+              className="h-[18px] w-[18px] shrink-0"
+              strokeWidth={1.8}
+              style={actif ? { color: "var(--mb-accent-text)" } : undefined}
+            />
+            <span className="truncate text-[13.5px] font-medium">{entree.libelle}</span>
+          </NavLink>
+          <button
+            type="button"
+            onClick={() => setOuvert((o) => !o)}
+            aria-expanded={ouvert}
+            aria-label={ouvert ? `Replier ${entree.libelle}` : `Déplier ${entree.libelle}`}
+            className="mr-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-raised hover:text-foreground"
+          >
+            <ChevronDown className={cn("h-4 w-4 transition-transform duration-200", !ouvert && "-rotate-90")} />
+          </button>
         </div>
-        {ouvert && <div className="ml-[21px] flex flex-col gap-0.5 border-l border-border pl-2">
-          {enfants.map((e) => (
-            <NavLink
-              key={e.chemin}
-              to={e.chemin}
-              end
-              className={({ isActive }) =>
-                cn(
-                  "flex h-8 items-center rounded-lg px-2.5 text-[13px] transition-colors",
-                  isActive ? "bg-raised font-medium text-foreground" : "text-muted-foreground hover:bg-raised hover:text-foreground",
-                )
-              }
-            >
-              {e.libelle}
-            </NavLink>
-          ))}
-        </div>}
+        {ouvert && (
+          <div className="mb-1 mt-0.5 flex flex-col gap-0.5">
+            {enfants.map((e) => {
+              const I = e.icone;
+              return (
+                <NavLink
+                  key={e.chemin}
+                  to={e.chemin}
+                  end
+                  className={({ isActive }) =>
+                    cn(
+                      "relative flex h-9 items-center gap-2.5 rounded-lg pl-[42px] pr-3 text-[13px] transition-colors",
+                      isActive
+                        ? "bg-[var(--mb-accent-soft)] font-medium text-[var(--mb-accent-text)]"
+                        : "text-muted-foreground hover:bg-raised hover:text-foreground",
+                    )
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      {isActive && (
+                        <span className="absolute left-[21px] top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-[var(--mb-accent)]" />
+                      )}
+                      <I className="h-[15px] w-[15px] shrink-0" strokeWidth={1.9} />
+                      <span className="truncate">{e.libelle}</span>
+                    </>
+                  )}
+                </NavLink>
+              );
+            })}
+          </div>
+        )}
       </div>
     );
   }
