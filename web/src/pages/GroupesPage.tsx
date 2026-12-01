@@ -290,7 +290,8 @@ export default function GroupesPage() {
     if (!texte || !choisi) return;
     setSaisie("");
     try {
-      await requete("groups.send", { room_id: choisi, event_id: uuid(), payload: { text: texte } });
+      const id = uuid();
+      await requete("groups.send", { room_id: choisi, event_id: id, payload: { text: texte, attachments: [], thread_id: id } });
     } catch (e) {
       setSaisie(texte);
       setErreur(`Le message n'a pas pu être envoyé : ${e instanceof Error ? e.message : String(e)}`);
