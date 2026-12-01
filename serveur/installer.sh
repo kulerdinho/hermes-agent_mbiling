@@ -203,6 +203,21 @@ done
 compose exec -T -u mbiling -e HOME=/opt/data cellule \
 	mbiling config set dashboard.public_url "https://$MBILING_DOMAINE" >/dev/null
 
+# Terminal de l'agent (page Terminal de Mbiling Web) : thème Mbiling (cellule/skins/) et textes en
+# français, pour la cellule et pour chacun de ses agents (chaque agent a ses propres réglages).
+for theme in "$dossier"/cellule/skins/*.yaml; do
+	for dest in "$cellule_donnees" $(sudo sh -c "ls -d '$cellule_donnees'/profiles/*/ 2>/dev/null"); do
+		sudo install -d -o 10000 -g 10000 "${dest%/}/skins"
+		sudo install -m 644 -o 10000 -g 10000 "$theme" "${dest%/}/skins/"
+	done
+done
+for agent in "" $MBILING_PROFILS; do
+	option=""
+	[ -n "$agent" ] && option="-p $agent"
+	compose exec -T -u mbiling -e HOME=/opt/data cellule sh -c \
+		"mbiling $option config set display.skin mbiling >/dev/null && mbiling $option config set display.language fr >/dev/null"
+done
+
 # Connexion par les comptes : « Continuer avec Google / Apple » du Desktop va droit à la page de ce
 # fournisseur sur le serveur de comptes (paramètre kc_idp_hint de Keycloak).
 if [ "${MBILING_CONNEXION:-motdepasse}" = "comptes" ]; then

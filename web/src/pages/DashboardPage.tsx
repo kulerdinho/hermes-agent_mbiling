@@ -8,6 +8,7 @@ import { useMemo } from "react";
 import { Link } from "react-router";
 
 import { ListeNotifications } from "@/components/mbiling/Coquille";
+import { Consommation } from "@/components/mbiling/Consommation";
 import { ilYa, useActivite, type TacheKanban } from "@/lib/mbiling-activite";
 import { cn } from "@/lib/utils";
 
@@ -162,6 +163,8 @@ export default function DashboardPage() {
             </Link>
           ))}
         </div>
+
+        <Consommation profils={activite.profils} />
       </div>
 
       {/* Droite : le travail des agents. */}
