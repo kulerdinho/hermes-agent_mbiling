@@ -46,6 +46,7 @@ const SystemPage = lazy(() => import("@/pages/SystemPage"));
 const ChatPage = lazy(() => import("@/pages/ChatPage"));
 const DashboardPage = lazy(() => import("@/pages/DashboardPage"));
 const ConversationPage = lazy(() => import("@/pages/ConversationPage"));
+const GroupesPage = lazy(() => import("@/pages/GroupesPage"));
 import { PluginPage, PluginSlot, usePlugins } from "@/plugins";
 import { BarreHaut, MenuMobile, Rail, groupesMenu } from "@/components/mbiling/Coquille";
 import { useActivite } from "@/lib/mbiling-activite";
@@ -92,6 +93,7 @@ function UnknownRouteFallback({ pluginsLoading }: { pluginsLoading: boolean }) {
 const BUILTIN_ROUTES_CORE: Record<string, ComponentType> = {
   "/": DashboardPage,
   "/chat": ConversationPage,
+  "/chat/groupes": GroupesPage,
   "/sessions": SessionsPage,
   "/files": FilesPage,
   "/analytics": AnalyticsPage,
@@ -198,7 +200,7 @@ export default function App() {
   // Mbiling: the embedded terminal (real `mbiling --tui`) lives at /terminal;
   // /chat is the Mbiling chat page.
   const isChatRoute = normalizedPath === "/terminal";
-  const pleineHauteur = isChatRoute || normalizedPath === "/chat";
+  const pleineHauteur = isChatRoute || normalizedPath === "/chat" || normalizedPath === "/chat/groupes";
   const embeddedChat = isDashboardEmbeddedChatEnabled();
   // Defer mounting the persistent chat host (and its xterm chunk) until the
   // user has actually opened /chat at least once. Sticky after that so the

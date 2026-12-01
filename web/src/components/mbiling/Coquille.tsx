@@ -31,13 +31,14 @@ import {
   SquareKanban,
   Sun,
   UserRound,
+  UsersRound,
   Webhook,
   Wrench,
   X,
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { NavLink, useNavigate } from "react-router";
+import { NavLink, useLocation, useNavigate } from "react-router";
 
 import { api } from "@/lib/api";
 import type { AuthMeResponse } from "@/lib/api";
@@ -51,6 +52,13 @@ export interface EntreeMenu {
   chemin: string;
   libelle: string;
   icone: LucideIcon;
+  /** Sub-entries shown under this one (e.g. Chat → Discussion, Groupes, Conversations). */
+  enfants?: EntreeMenu[];
+}
+
+/** Every reachable page of the menu, sub-entries included (search, mobile drawer). */
+export function entreesAplaties(groupes: EntreeMenu[][]): EntreeMenu[] {
+  return groupes.flat().flatMap((e) => (e.enfants ? e.enfants : [e]));
 }
 
 /** Rail groups, top to bottom. Plugin pages are appended by the caller when present. */
@@ -58,8 +66,16 @@ export function groupesMenu(options: { kanban: boolean; consommation: boolean })
   return [
     [
       { chemin: "/", libelle: "Tableau de bord", icone: LayoutDashboard },
-      { chemin: "/chat", libelle: "Discussion", icone: MessageCircle },
-      { chemin: "/sessions", libelle: "Conversations", icone: History },
+      {
+        chemin: "/chat",
+        libelle: "Chat",
+        icone: MessageCircle,
+        enfants: [
+          { chemin: "/chat", libelle: "Discussion", icone: MessageCircle },
+          { chemin: "/chat/groupes", libelle: "Groupes", icone: UsersRound },
+          { chemin: "/sessions", libelle: "Conversations", icone: History },
+        ],
+      },
       ...(options.kanban ? [{ chemin: "/kanban", libelle: "Tâches", icone: SquareKanban }] : []),
       { chemin: "/cron", libelle: "Tâches planifiées", icone: Clock },
     ],
@@ -129,6 +145,91 @@ function LienRail({ entree, deplie }: { entree: EntreeMenu; deplie: boolean }) {
   );
 }
 
+/** An entry with sub-entries: unfolded menu → the children indented under it; folded rail →
+ *  the icon opens the first child and hovering shows the children in a small flyout. */
+function GroupeRail({ entree, deplie }: { entree: EntreeMenu; deplie: boolean }) {
+  const { pathname } = useLocation();
+  const enfants = entree.enfants ?? [];
+  const actif = enfants.some((e) => pathname === e.chemin || pathname.startsWith(`${e.chemin}/`));
+  const Icone = entree.icone;
+  if (deplie) {
+    return (
+      <div className="flex flex-col gap-0.5">
+        <NavLink
+          to={entree.chemin}
+          className={cn(
+            "flex h-10 w-full items-center gap-3 rounded-xl px-3 transition-colors",
+            actif ? "text-accent-strong" : "text-muted-foreground hover:bg-raised hover:text-foreground",
+          )}
+        >
+          <Icone className="h-[18px] w-[18px] shrink-0" strokeWidth={1.8} />
+          <span className="truncate text-[13.5px] font-medium">{entree.libelle}</span>
+        </NavLink>
+        <div className="ml-[21px] flex flex-col gap-0.5 border-l border-border pl-2">
+          {enfants.map((e) => (
+            <NavLink
+              key={e.chemin}
+              to={e.chemin}
+              end
+              className={({ isActive }) =>
+                cn(
+                  "flex h-8 items-center rounded-lg px-2.5 text-[13px] transition-colors",
+                  isActive ? "bg-raised font-medium text-foreground" : "text-muted-foreground hover:bg-raised hover:text-foreground",
+                )
+              }
+            >
+              {e.libelle}
+            </NavLink>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="group/rail relative">
+      <NavLink
+        to={entree.chemin}
+        aria-label={entree.libelle}
+        className={cn(
+          "flex h-10 w-10 items-center justify-center rounded-xl transition-colors",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          actif ? "bg-raised text-accent-strong" : "text-muted-foreground hover:bg-raised hover:text-foreground",
+        )}
+      >
+        <Icone className="h-[18px] w-[18px]" strokeWidth={1.8} />
+      </NavLink>
+      <div
+        className={cn(
+          "invisible absolute left-full top-0 z-50 pl-3 opacity-0 transition-opacity duration-150",
+          "group-hover/rail:visible group-hover/rail:opacity-100 group-focus-within/rail:visible group-focus-within/rail:opacity-100",
+        )}
+      >
+        <div className="w-44 rounded-xl border border-border bg-popover p-1.5 shadow-xl">
+          <p className="px-2.5 pb-1 pt-0.5 text-xs font-semibold text-foreground">{entree.libelle}</p>
+          {enfants.map((e) => {
+            const I = e.icone;
+            return (
+              <NavLink
+                key={e.chemin}
+                to={e.chemin}
+                end
+                className={({ isActive }) =>
+                  cn(
+                    "flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px]",
+                    isActive ? "bg-raised text-foreground" : "text-muted-foreground hover:bg-raised hover:text-foreground",
+                  )
+                }
+              >
+                <I className="h-3.5 w-3.5" /> {e.libelle}
+              </NavLink>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const CLE_DEPLIE = "mbiling-menu-deplie";
 
 function lireDeplie(): boolean {
@@ -181,9 +282,13 @@ export function Rail({ groupes }: { groupes: EntreeMenu[][] }) {
         {groupes.map((groupe, i) => (
           <div key={i} className={cn("flex flex-col gap-1", !deplie && "items-center")}>
             {i > 0 && <span aria-hidden className={cn("my-2 h-px bg-border", deplie ? "w-full" : "w-6")} />}
-            {groupe.map((e) => (
-              <LienRail key={e.chemin} entree={e} deplie={deplie} />
-            ))}
+            {groupe.map((e) =>
+              e.enfants ? (
+                <GroupeRail key={e.libelle} entree={e} deplie={deplie} />
+              ) : (
+                <LienRail key={e.chemin} entree={e} deplie={deplie} />
+              ),
+            )}
           </div>
         ))}
       </div>
@@ -221,7 +326,7 @@ export function MenuMobile({
           </button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
-          {[...groupes, MENU_BAS].map((groupe, i) => (
+          {[...groupes.map((g) => g.flatMap((e) => e.enfants ?? [e])), MENU_BAS].map((groupe, i) => (
             <div key={i} className={cn("flex flex-col gap-0.5", i > 0 && "mt-2 border-t border-border pt-2")}>
               {groupe.map((e) => {
                 const Icone = e.icone;
@@ -229,7 +334,7 @@ export function MenuMobile({
                   <NavLink
                     key={e.chemin}
                     to={e.chemin}
-                    end={e.chemin === "/"}
+                    end={e.chemin === "/" || e.chemin === "/chat"}
                     onClick={fermer}
                     className={({ isActive }) =>
                       cn(

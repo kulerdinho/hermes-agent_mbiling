@@ -9,7 +9,7 @@ import { useNavigate } from "react-router";
 
 import { cn } from "@/lib/utils";
 
-import { MENU_BAS, type EntreeMenu } from "./Coquille";
+import { MENU_BAS, entreesAplaties, type EntreeMenu } from "./Coquille";
 
 interface Resultat {
   cle: string;
@@ -61,7 +61,7 @@ export function Recherche({ groupes }: { groupes: EntreeMenu[][] }) {
   const boite = useRef<HTMLDivElement>(null);
 
   const index = useMemo<Resultat[]>(() => {
-    const pages = [...groupes.flat(), ...MENU_BAS].map((e) => ({
+    const pages = [...entreesAplaties(groupes), ...MENU_BAS].map((e) => ({
       cle: `page:${e.chemin}`,
       titre: e.libelle,
       detail: "Page",

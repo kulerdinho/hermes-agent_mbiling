@@ -35,7 +35,7 @@ export function PageHeaderProvider({
   const displayTitle = titleOverride ?? defaultTitle;
 
   // Full-height pages (no outer scroll): the Mbiling chat and the embedded terminal.
-  const isChatRoute = ["/chat", "/chat/", "/terminal", "/terminal/"].includes(pathname);
+  const isChatRoute = ["/chat", "/chat/", "/chat/groupes", "/chat/groupes/", "/terminal", "/terminal/"].includes(pathname);
   /** Env jump-nav is wide — stack below title on small screens so KEYS stays readable. */
   const isEnvRoute =
     pathname === "/env" || pathname.startsWith("/env/");

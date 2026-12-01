@@ -31,6 +31,7 @@ const BUILTIN_LITERAL: Record<string, string> = {
 // concept across the UI). Checked before the translated nav keys below.
 const MBILING_TITRES: Record<string, string> = {
   "/chat": "Discussion",
+  "/chat/groupes": "Groupes",
   "/terminal": "Terminal",
   "/kanban": "Tâches",
   "/sessions": "Conversations",
