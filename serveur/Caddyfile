@@ -53,12 +53,16 @@
 	# Tout le reste va à la cellule de l'organisation du compte (API et WebSocket du Desktop, protégés
 	# par la cellule elle-même). L'orchestrateur choisit la cellule (et la réveille au besoin) ; le
 	# client ne peut pas la choisir : son propre en-tête X-Mbiling-Cellule est d'abord retiré.
+	# « route » garde l'ordre écrit : sinon Caddy passe request_header APRÈS forward_auth et
+	# effacerait l'en-tête que l'orchestrateur vient de poser.
 	handle {
-		request_header -X-Mbiling-Cellule
-		forward_auth orchestrateur:8120 {
-			uri /aiguiller
-			copy_headers X-Mbiling-Cellule
+		route {
+			request_header -X-Mbiling-Cellule
+			forward_auth orchestrateur:8120 {
+				uri /aiguiller
+				copy_headers X-Mbiling-Cellule
+			}
+			reverse_proxy {http.request.header.X-Mbiling-Cellule}:9119
 		}
-		reverse_proxy {http.request.header.X-Mbiling-Cellule}:9119
 	}
 }
