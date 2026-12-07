@@ -214,7 +214,8 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
     # Surveillance (1e.4) : écran, page d'état publique et tâche de mesure.
     app.state.surveiller = ecran_surveillance.installer(
         app, droits=droits, stockage=stockage, page=page, exiger=exiger, csrf_valide=csrf_valide, ip=_ip,
-        envoyeur=envoyeur_alertes, client=httpx.Client(timeout=5, transport=transport_sondes))
+        envoyeur=envoyeur_alertes, client=httpx.Client(timeout=5, transport=transport_sondes),
+        dossier=config.base.parent)
     if config.taches:
         app.state.arret_taches = taches.demarrer(float(droits.get("taches_secondes", 60)),
                                                  [app.state.importer_evenements, app.state.executer_suppressions,

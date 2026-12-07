@@ -51,6 +51,40 @@ La <a href="/etat">page d'état publique</a> ne montre que l'état des services.
   </label>
   {% if modifiable %}<button type="submit">Enregistrer</button>{% endif %}
 </form>
+<h2 class="section">Sauvegardes</h2>
+<p class="aide">Chaque heure, les bases (services, cellules, serveur de comptes) ; chaque nuit, toutes les données. Les archives
+sont chiffrées ; la clé (<code>MBILING_SAUVEGARDE_CLE</code> du fichier <code>.env</code> du serveur) doit être gardée aussi hors du serveur :
+sans elle, aucune sauvegarde ne se restaure. Le premier de chaque mois, la dernière sauvegarde complète est restaurée à blanc
+pour vérifier qu'elle est utilisable. Une sauvegarde manquée ou en échec déclenche une alerte.</p>
+{% set libelles_sauvegarde = {"complete": "Complète (nuit)", "bases": "Bases (toutes les heures)", "essai": "Test de restauration"} %}
+{% if sauvegardes is none %}
+<p>Les scripts de sauvegarde ne tournent pas sur ce serveur.</p>
+{% else %}
+<table>
+  <tbody>
+  {% for genre, libelle in libelles_sauvegarde.items() %}
+    {% set s = sauvegardes.get(genre) %}
+    <tr><td>{{ libelle }}</td><td>
+      {% if not s %}pas encore faite
+      {% elif s.ok %}<span class="ok">Réussie</span> le {{ s.le | date }}
+        <small>{% if s.octets %}{{ (s.octets / 1048576) | round(1) }} Mo, {{ s.secondes }} s{% endif %}{% if genre == "essai" %}{{ s.bases }} base(s), {{ s.fichiers }} fichier(s), {{ s.comptes }} compte(s) — {{ s.archive }}{% endif %}</small>
+      {% else %}<span class="erreurs">En échec</span> le {{ s.le | date }} <small>{{ s.erreur }}</small>{% endif %}
+    </td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+<form method="post" action="{{ P }}/surveillance/sauvegardes" class="formulaire">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <label>Sauvegardes complètes gardées (jours)
+    <input name="jours_complete" inputmode="numeric" required value="{{ reglages_sauvegarde.jours_complete }}" {% if not modifiable %}disabled{% endif %}>
+  </label>
+  <label>Sauvegardes des bases gardées (heures)
+    <input name="heures_bases" inputmode="numeric" required value="{{ reglages_sauvegarde.heures_bases }}" {% if not modifiable %}disabled{% endif %}>
+  </label>
+  {% if modifiable %}<button type="submit">Enregistrer</button>{% endif %}
+</form>
+
 {% if modifiable and reglages.destinataires %}
 <form method="post" action="{{ P }}/surveillance/essai" class="formulaire">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">

@@ -123,3 +123,72 @@ def test_surveillance_de_bout_en_bout(ecran):
 
     essai = client.post("/management/surveillance/essai", data={"csrf": jeton})
     assert essai.status_code == 200 and envois[-1][1] == "Mbiling — alerte de test"
+
+
+def test_les_sauvegardes_manquees_ou_en_echec_alertent():
+    maintenant = 10 * 86400
+    assert surveillance.problemes_sauvegardes({}, maintenant) == {
+        "sauvegarde:complete": "Aucune sauvegarde complète n'a encore réussi."}
+    bon = {"complete": {"ok": True, "le": maintenant - 3600}, "bases": {"ok": True, "le": maintenant - 600},
+           "essai": {"ok": True, "le": maintenant - 86400}}
+    assert surveillance.problemes_sauvegardes(bon, maintenant) == {}
+    mauvais = {"complete": {"ok": True, "le": maintenant - 30 * 3600}, "bases": {"ok": False, "erreur": "disque plein"},
+               "essai": {"ok": True, "le": maintenant - 86400}}
+    assert set(surveillance.problemes_sauvegardes(mauvais, maintenant)) == {"sauvegarde:complete", "sauvegarde:bases"}
+
+
+def _outil():
+    import importlib.util
+    from pathlib import Path
+    chemin = Path(__file__).resolve().parents[2] / "serveur" / "sauvegarde" / "outil.py"
+    spec = importlib.util.spec_from_file_location("outil_sauvegarde", chemin)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_l_outil_copie_les_bases_en_pleine_ecriture_et_les_verifie(tmp_path):
+    import json
+    import sqlite3
+    outil = _outil()
+    donnees = tmp_path / "donnees"
+    (donnees / "cellules" / "org-a" / "data").mkdir(parents=True)
+    (donnees / "comptes" / "postgres").mkdir(parents=True)
+    (donnees / "comptes" / "postgres" / "ignore.db").write_bytes(b"pas une base sqlite")
+    base = donnees / "cellules" / "org-a" / "data" / "state.db"
+    ecriture = sqlite3.connect(base)
+    ecriture.execute("PRAGMA journal_mode=WAL")
+    ecriture.execute("CREATE TABLE t (x)")
+    ecriture.executemany("INSERT INTO t VALUES (?)", [(i,) for i in range(500)])
+    ecriture.commit()
+    ecriture.execute("INSERT INTO t VALUES (-1)")  # transaction en cours, non validée : absente de la copie
+    copie = tmp_path / "copie"
+    assert outil.instantanes(donnees, copie) == 0
+    ecriture.rollback()
+    ecriture.close()
+    assert not (copie / "comptes").exists()
+    assert sqlite3.connect(copie / "cellules/org-a/data/state.db").execute("SELECT count(*) FROM t").fetchone()[0] == 500
+    assert outil.verifier(copie) == 0
+    etat = tmp_path / "etat.json"
+    outil.noter(etat, "complete", '{"ok": true, "octets": 12}')
+    assert json.loads(etat.read_text(encoding="utf-8"))["complete"]["octets"] == 12
+
+
+def test_ecran_des_sauvegardes(ecran):
+    import json
+    ouvrir, envois, base = ecran
+    client, app = ouvrir(["management-admin"])
+    dossier = base.parent
+    (dossier / "sauvegarde-etat.json").write_text(json.dumps({
+        "complete": {"ok": False, "erreur": "arrêt à la ligne 40 (code 2)", "le": 1.0}}), encoding="utf-8")
+    page = client.get("/management/surveillance").text
+    assert "En échec" in page and "arrêt à la ligne 40" in page
+    etat = app.state.surveiller()
+    assert etat["sauvegardes"]["complete"]["ok"] is False
+    jeton = csrf(page)
+    refus = client.post("/management/surveillance/sauvegardes", data={"csrf": jeton, "jours_complete": "1", "heures_bases": "48"})
+    assert refus.status_code == 400
+    ok = client.post("/management/surveillance/sauvegardes", data={"csrf": jeton, "jours_complete": "30", "heures_bases": "72"})
+    assert ok.status_code == 200
+    assert json.loads((dossier / "sauvegarde-reglages.json").read_text(encoding="utf-8")) == {"jours_complete": 30, "heures_bases": 72}
+    assert journal(base)[-1] == "réglages des sauvegardes modifiés"

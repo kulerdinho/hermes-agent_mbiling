@@ -26,7 +26,8 @@ echo "MBILING_DEPOT=$(cd "$dossier/.." && pwd)" >>"$env_fichier"
 for nom in MBILING_JETON_CELLULE MBILING_RELAIS_JETON_INTERNE MBILING_JETON_APPAREIL_PC_TEST_1 \
 	MBILING_COMPTES_ADMIN_MOT_DE_PASSE MBILING_COMPTES_DB_MOT_DE_PASSE MBILING_COMPTES_SECRET_CELLULE \
 	MBILING_MANAGEMENT_CLIENT_SECRET MBILING_MANAGEMENT_API_SECRET MBILING_MANAGEMENT_CLE \
-	MBILING_COMPTE_CLIENT_SECRET MBILING_COMPTE_CLE MBILING_JOURNAL_JETON MBILING_ORCH_JETON MBILING_ORCH_CLE; do
+	MBILING_COMPTE_CLIENT_SECRET MBILING_COMPTE_CLE MBILING_JOURNAL_JETON MBILING_ORCH_JETON MBILING_ORCH_CLE \
+	MBILING_SAUVEGARDE_CLE; do
 	if ! grep -qE "^$nom=.+" "$env_fichier"; then
 		sed -i "/^$nom=/d" "$env_fichier"
 		echo "$nom=$(openssl rand -base64 48 | tr -d '\n/+=' | cut -c1-48)" >>"$env_fichier"
@@ -160,14 +161,18 @@ ecrire_secrets_cellule() {
 	ecrire_secret_cellule BROWSER_CDP_URL "http://relais:8000/cdp/$MBILING_RELAIS_JETON_INTERNE/$MBILING_ORGANISATION"
 }
 
-# Minuteurs systemd : sauvegarde nocturne et relevé des ressources.
+# Minuteurs systemd : sauvegardes (nuit, bases toutes les heures, test de restauration mensuel)
+# et relevé des ressources.
 for unite in mbiling-sauvegarde.service mbiling-sauvegarde.timer \
+	mbiling-sauvegarde-bases.service mbiling-sauvegarde-bases.timer \
+	mbiling-sauvegarde-essai.service mbiling-sauvegarde-essai.timer \
 	mbiling-surveillance.service mbiling-surveillance.timer; do
 	sed -e "s|@DOSSIER@|$dossier|g" -e "s|@HEURE@|$MBILING_SAUVEGARDE_HEURE|g" \
 		"$dossier/systemd/$unite" | sudo tee "/etc/systemd/system/$unite" >/dev/null
 done
 sudo systemctl daemon-reload
-sudo systemctl enable --now mbiling-sauvegarde.timer mbiling-surveillance.timer >/dev/null
+sudo systemctl enable --now mbiling-sauvegarde.timer mbiling-sauvegarde-bases.timer \
+	mbiling-sauvegarde-essai.timer mbiling-surveillance.timer >/dev/null
 
 # Le tunnel ne démarre que si l'administrateur a déposé son jeton.
 profils=()

@@ -1,0 +1,10 @@
+[Unit]
+Description=Mbiling : test de restauration mensuel
+
+[Timer]
+OnCalendar=*-*-01 05:00:00
+Persistent=true
+RandomizedDelaySec=30min
+
+[Install]
+WantedBy=timers.target

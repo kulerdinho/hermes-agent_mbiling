@@ -5,7 +5,10 @@ que de les recréer. La mesure elle-même et les alertes sont dans ``surveillanc
 """
 from __future__ import annotations
 
+import json
+import os
 import time
+from pathlib import Path
 from typing import Any, Callable
 
 import httpx
@@ -17,13 +20,18 @@ from .stockage import Stockage
 
 P = "/management"
 SMTP = "smtp"
+CLE_SAUVEGARDE = "sauvegarde"
 
 
 def installer(app: FastAPI, *, droits: dict[str, Any], stockage: Stockage, page: Callable[..., Response],
               exiger: Callable[[Request, str], Any], csrf_valide: Callable[[Any, Any], bool],
               ip: Callable[[Request], str | None], envoyeur: Callable[..., None],
-              client: httpx.Client) -> Callable[[], dict[str, Any]]:
-    """Ajoute les routes ; rend la tâche de fond (une mesure + les alertes) à lancer régulièrement."""
+              client: httpx.Client, dossier: Path) -> Callable[[], dict[str, Any]]:
+    """Ajoute les routes ; rend la tâche de fond (une mesure + les alertes) à lancer régulièrement.
+    ``dossier`` : dossier de données de Management, partagé avec les scripts de sauvegarde de l'hôte
+    (ils y lisent ``sauvegarde-reglages.json`` et y écrivent ``sauvegarde-etat.json``)."""
+    fichier_etat_sauvegardes = dossier / "sauvegarde-etat.json"
+    fichier_reglages_sauvegardes = dossier / "sauvegarde-reglages.json"
     defauts = droits.get("surveillance_defauts", {})
     services = droits.get("surveillance_services", [])
     disques = droits.get("surveillance_disques", [])
@@ -44,7 +52,8 @@ def installer(app: FastAPI, *, droits: dict[str, Any], stockage: Stockage, page:
         envoyeur(smtp, stockage.secret(SMTP), destinataires(), sujet, texte)
 
     def surveiller() -> dict[str, Any]:
-        etat = surveillance.mesurer(services, disques, client)
+        etat = surveillance.mesurer(services, disques, client,
+                                    sauvegardes=surveillance.lire_sauvegardes(fichier_etat_sauvegardes))
         stockage.ecrire(surveillance.CLE_ETAT, etat, "système")
         en_cours = {k: v for k, v in (stockage.lire(surveillance.CLE_ALERTES) or {}).items() if not k.startswith("_")}
         suivants = surveillance.alerter(etat, reglages(), en_cours, envoyer_alerte,
@@ -59,9 +68,26 @@ def installer(app: FastAPI, *, droits: dict[str, Any], stockage: Stockage, page:
     def alertes() -> dict[str, Any]:
         return {k: v for k, v in (stockage.lire(surveillance.CLE_ALERTES) or {}).items() if not k.startswith("_")}
 
+    def reglages_sauvegardes() -> dict[str, Any]:
+        enregistres = {k: v for k, v in (stockage.lire(CLE_SAUVEGARDE) or {}).items() if not k.startswith("_")}
+        return {**droits.get("sauvegarde_defauts", {}), **enregistres}
+
+    def publier_reglages_sauvegardes() -> None:
+        """Les scripts de l'hôte lisent ce fichier à chaque sauvegarde (écriture atomique)."""
+        provisoire = fichier_reglages_sauvegardes.with_suffix(".tmp")
+        provisoire.write_text(json.dumps(reglages_sauvegardes(), ensure_ascii=False), encoding="utf-8")
+        os.replace(provisoire, fichier_reglages_sauvegardes)
+
+    try:
+        publier_reglages_sauvegardes()
+    except OSError:  # dossier en lecture seule (essais) : les scripts gardent leurs valeurs par défaut
+        pass
+
     def ecran(session: Any, statut: int = 200, **contexte: Any) -> Response:
         contexte.setdefault("reglages", reglages())
-        return page("surveillance.html", session, statut, etat=derniere_mesure(), alertes=alertes(), **contexte)
+        contexte.setdefault("reglages_sauvegarde", reglages_sauvegardes())
+        return page("surveillance.html", session, statut, etat=derniere_mesure(), alertes=alertes(),
+                    sauvegardes=surveillance.lire_sauvegardes(fichier_etat_sauvegardes), **contexte)
 
     @app.get("/etat")
     def etat_public() -> Response:
@@ -91,6 +117,24 @@ def installer(app: FastAPI, *, droits: dict[str, Any], stockage: Stockage, page:
         stockage.journaliser(session.email, "réglages de surveillance modifiés",
                              {"avant": {k: avant.get(k) for k in propres}, "apres": propres}, ip(request))
         return ecran(session, message="Réglages de surveillance enregistrés.")
+
+    @app.post(f"{P}/surveillance/sauvegardes")
+    async def regler_sauvegardes(request: Request) -> Response:
+        session = exiger(request, "surveillance.modifier")
+        if isinstance(session, Response):
+            return session
+        formulaire = await request.form()
+        if not csrf_valide(session, formulaire):
+            return page("message.html", session, 403, titre="Action refusée", texte="Jeton de formulaire invalide.")
+        propres, erreurs = surveillance.verifier_reglages_sauvegarde(dict(formulaire))
+        if erreurs:
+            return ecran(session, 400, reglages_sauvegarde={**reglages_sauvegardes(), **propres}, erreurs=erreurs)
+        avant = reglages_sauvegardes()
+        stockage.ecrire(CLE_SAUVEGARDE, propres, session.email)
+        publier_reglages_sauvegardes()
+        stockage.journaliser(session.email, "réglages des sauvegardes modifiés",
+                             {"avant": {k: avant.get(k) for k in propres}, "apres": propres}, ip(request))
+        return ecran(session, message="Durées de conservation enregistrées : appliquées à la prochaine sauvegarde.")
 
     @app.post(f"{P}/surveillance/essai")
     async def essai(request: Request) -> Response:

@@ -1,8 +1,8 @@
 [Unit]
-Description=Mbiling : sauvegarde des données
+Description=Mbiling : sauvegarde complète (nuit)
 
 [Service]
 Type=oneshot
-ExecStart=@DOSSIER@/sauvegarde/sauvegarder.sh
+ExecStart=@DOSSIER@/sauvegarde/sauvegarder.sh complete
 Nice=10
 IOSchedulingClass=idle

@@ -12,6 +12,7 @@ s'inscrit au journal. La page publique ``/etat`` ne montre que l'état des servi
 """
 from __future__ import annotations
 
+import json
 import shutil
 import time
 from pathlib import Path
@@ -58,11 +59,43 @@ def verifier_services(services: list[dict[str, str]], client: httpx.Client) -> l
     return resultats
 
 
+def lire_sauvegardes(fichier: Path) -> dict[str, Any] | None:
+    """État écrit par les scripts de sauvegarde de l'hôte (serveur/sauvegarde) ; None si ces scripts
+    ne tournent pas ici (poste de développement), {} s'il est illisible."""
+    if not fichier.exists():
+        return None
+    try:
+        return json.loads(fichier.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
 def mesurer(services: list[dict[str, str]], disques: list[dict[str, str]], client: httpx.Client,
-            meminfo: Path = Path("/proc/meminfo")) -> dict[str, Any]:
+            meminfo: Path = Path("/proc/meminfo"), sauvegardes: dict[str, Any] | None = None) -> dict[str, Any]:
     return {"quand": time.time(), "memoire": memoire_utilisee(meminfo),
             "disques": [{"nom": d["nom"], "pct": disque_utilise(d["chemin"])} for d in disques],
-            "services": verifier_services(services, client)}
+            "services": verifier_services(services, client), "sauvegardes": sauvegardes}
+
+
+# Âge maximal (heures) avant alerte : une nuit manquée, deux heures sans base, un mois et demi sans essai.
+_AGES_SAUVEGARDES = {"complete": ("La sauvegarde complète de la nuit", 26),
+                     "bases": ("La sauvegarde horaire des bases", 2.5),
+                     "essai": ("Le test de restauration", 24 * 35)}
+
+
+def problemes_sauvegardes(sauvegardes: dict[str, Any], maintenant: float) -> dict[str, str]:
+    trouves = {}
+    for genre, (libelle, heures) in _AGES_SAUVEGARDES.items():
+        dernier = sauvegardes.get(genre)
+        if dernier is None:
+            if genre == "complete":
+                trouves["sauvegarde:complete"] = "Aucune sauvegarde complète n'a encore réussi."
+            continue
+        if not dernier.get("ok"):
+            trouves[f"sauvegarde:{genre}"] = f"{libelle} a échoué ({dernier.get('erreur', 'voir le serveur')})."
+        elif maintenant - float(dernier.get("le", 0)) > heures * 3600:
+            trouves[f"sauvegarde:{genre}"] = f"{libelle} n'a pas tourné depuis plus de {heures:g} heures."
+    return trouves
 
 
 def problemes(etat: dict[str, Any], reglages: dict[str, Any]) -> dict[str, str]:
@@ -77,6 +110,8 @@ def problemes(etat: dict[str, Any], reglages: dict[str, Any]) -> dict[str, str]:
     for service in etat["services"]:
         if not service["ok"]:
             trouves[f"service:{service['nom']}"] = f"Le service « {service['nom']} » ne répond pas ({service['detail']})."
+    if etat.get("sauvegardes") is not None:
+        trouves.update(problemes_sauvegardes(etat["sauvegardes"], etat.get("quand", time.time())))
     return trouves
 
 
@@ -137,4 +172,17 @@ def verifier_reglages(corps: dict[str, Any]) -> tuple[dict[str, Any], list[str]]
     if any("@" not in a or " " in a for a in adresses) or len(adresses) > 20:
         erreurs.append("« Destinataires » : des adresses email séparées par des virgules (20 au plus).")
     propres["destinataires"] = ", ".join(adresses)
+    return propres, erreurs
+
+
+def verifier_reglages_sauvegarde(corps: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    erreurs, propres = [], {}
+    for cle, libelle, bas, haut in (("jours_complete", "Sauvegardes complètes gardées (jours)", 3, 365),
+                                    ("heures_bases", "Sauvegardes des bases gardées (heures)", 6, 720)):
+        try:
+            propres[cle] = int(str(corps.get(cle, "")).strip())
+            if not bas <= propres[cle] <= haut:
+                raise ValueError
+        except ValueError:
+            erreurs.append(f"« {libelle} » doit être un nombre entre {bas} et {haut}.")
     return propres, erreurs
