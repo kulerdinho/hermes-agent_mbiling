@@ -122,6 +122,10 @@ def _is_webhook_enabled() -> bool:
 
 def _get_webhook_base_url() -> str:
     wh = _get_webhook_config().get("extra", {})
+    # Behind a reverse proxy (e.g. a hosted cell), the address senders must call is not the bind address.
+    public_url = str(wh.get("public_url") or "").strip().rstrip("/")
+    if public_url:
+        return public_url
     host = wh.get("host")
     display_host = "localhost" if not host or host in {"0.0.0.0", "::"} else host
     if ":" in display_host and not display_host.startswith("["):

@@ -286,7 +286,8 @@ def test_les_reglages_imposes_sont_ecrits_pour_chaque_cellule(orch, tmp_path):
     # Valeurs de départ du catalogue, pour la cellule d'accueil comprise.
     assert gere("org-test") == {"terminal": {"backend": "mbiling_mains"},
                                 "approvals": {"mode": "manual", "cron_mode": "deny"},
-                                "mains": {"approbation": "risque"}}
+                                "mains": {"approbation": "risque"},
+                                "platforms": {"webhook": {"extra": {"public_url": "https://exemple.test/entrant/org-test"}}}}
     # Une organisation personnelle hérite des valeurs communes.
     mettre_en_personnel(client)
     aiguiller(client, Authorization=f"Bearer {comptes.jeton('u-lea')}")

@@ -186,6 +186,9 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
     def imposes_de(alias: str) -> dict[str, Any]:
         # Valeurs communes ← droits du plan ← réglages imposés propres à l'organisation (Management).
         du_plan = plans_droits.configuration(catalogue_droits, droits_de(alias)["valeurs"])
+        if config.cellules.domaine and stockage.organisation(alias):
+            # Adresse publique entrante de l'organisation (1d.4), montrée par la page Webhooks de la cellule.
+            du_plan["platforms.webhook.extra.public_url"] = f"https://{config.cellules.domaine}/entrant/{alias}"
         if mesures.get(alias, {}).get("atteint"):
             # Lu par le greffon des Mains de la cellule : plus de nouvelle demande à l'IA (1b.7).
             du_plan["mbiling.quota_atteint"] = str(reglages().get("quota_message") or "Quota atteint.")
@@ -301,6 +304,27 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
                 return page_attente(request, "Le démarrage a rencontré un problème ; l'équipe Mbiling est prévenue. "
                                              "Nouvel essai automatique…")
             return page_attente(request, "Cela prend quelques secondes. La page se recharge toute seule.")
+        return Response(status_code=200, headers={EN_TETE: hote(alias)})
+
+    @app.get("/aiguiller-entrant")
+    def aiguiller_entrant(request: Request) -> Response:
+        """Appels entrants (1d.4) : ``/entrant/<alias>/…`` (préfixe /entrant déjà retiré par la passerelle)
+        vont au récepteur de webhooks de la cellule de cette organisation, réveillée au besoin. Chaque
+        webhook y vérifie sa propre signature ; ici, seulement l'organisation et son abonnement."""
+        chemin = urlparse(request.headers.get("x-forwarded-uri", "/")).path
+        alias = chemin.removeprefix("/entrant").lstrip("/").split("/", 1)[0]
+        if not ALIAS.match(alias) or stockage.organisation(alias) is None:
+            return Response(status_code=404)
+        ab = stockage.abonnement(alias)
+        if ab and ab["etat"] in abonnements.BLOQUES:
+            return JSONResponse({"erreur": f"abonnement_{ab['etat']}"}, status_code=402)
+        if alias != config.accueil:
+            parc.noter_activite(alias)
+            try:
+                if not parc.assurer(alias, float(reglages().get("demarrage_secondes", 40))):
+                    return Response(status_code=503, headers={"Retry-After": "30"})
+            except KeyError:
+                return Response(status_code=404)
         return Response(status_code=200, headers={EN_TETE: hote(alias)})
 
     @app.get("/mbiling/abonnement")

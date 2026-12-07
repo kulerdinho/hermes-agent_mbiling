@@ -57,6 +57,21 @@
 		respond 404
 	}
 
+	# Adresses publiques entrantes (1d.4) : /entrant/<organisation>/webhooks/<nom> va au récepteur de
+	# webhooks (port 8644) de la cellule de l'organisation. L'orchestrateur choisit (et réveille) la
+	# cellule ; chaque webhook vérifie sa signature dans la cellule.
+	handle_path /entrant/* {
+		route {
+			request_header -X-Mbiling-Cellule
+			forward_auth orchestrateur:8120 {
+				uri /aiguiller-entrant
+				copy_headers X-Mbiling-Cellule
+			}
+			uri path_regexp ^/[^/]+ ""
+			reverse_proxy {http.request.header.X-Mbiling-Cellule}:8644
+		}
+	}
+
 	# Les Mains (PC de l'utilisateur) se connectent au Relais en WebSocket.
 	handle /mains {
 		reverse_proxy relais:8000
