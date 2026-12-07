@@ -323,3 +323,25 @@ class Keycloak:
                              json={"smtpServer": serveur, "verifyEmail": True})
         if rep.status_code not in (200, 204):
             raise ErreurComptes(f"le serveur de comptes a refusé les réglages d'emails ({rep.status_code})")
+
+    # --- Textes du royaume (1a.7) : remplacent ceux du thème, emails compris ---------------------
+
+    def textes(self, langue: str) -> dict[str, str]:
+        rep = self._http.get(f"{self._admin}/localization/{langue}", headers=self._entetes_api())
+        if rep.status_code == 404:
+            return {}
+        if rep.status_code != 200:
+            raise ErreurComptes(f"lecture des textes impossible ({rep.status_code})")
+        return rep.json()
+
+    def poser_texte(self, langue: str, cle: str, valeur: str) -> None:
+        rep = self._http.put(f"{self._admin}/localization/{langue}/{cle}",
+                             headers={**self._entetes_api(), "Content-Type": "text/plain; charset=utf-8"},
+                             content=valeur.encode("utf-8"))
+        if rep.status_code not in (200, 204):
+            raise ErreurComptes(f"le serveur de comptes a refusé le texte {cle} ({rep.status_code})")
+
+    def retirer_texte(self, langue: str, cle: str) -> None:
+        rep = self._http.delete(f"{self._admin}/localization/{langue}/{cle}", headers=self._entetes_api())
+        if rep.status_code not in (200, 204, 404):
+            raise ErreurComptes(f"le serveur de comptes a refusé de retirer le texte {cle} ({rep.status_code})")

@@ -16,6 +16,7 @@
       {% if session.peut("accueil.voir") %}<a href="{{ P }}/">Accueil</a>{% endif %}
       {% if session.peut("comptes.voir") %}<a href="{{ P }}/comptes">Comptes</a>{% endif %}
       {% if session.peut("email.voir") %}<a href="{{ P }}/email">Emails</a>{% endif %}
+      {% if session.peut("email.voir") %}<a href="{{ P }}/textes">Textes</a>{% endif %}
       {% if session.peut("cellules.voir") %}<a href="{{ P }}/cellules">Cellules</a>{% endif %}
       {% if session.peut("plans.voir") %}<a href="{{ P }}/plans">Plans</a>{% endif %}
       {% if session.peut("abonnements.voir") %}<a href="{{ P }}/abonnements">Abonnements</a>{% endif %}

@@ -50,7 +50,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from . import ecran_abonnements, ecran_plans, ecran_registre, ecran_surveillance, securite, taches
+from . import ecran_abonnements, ecran_plans, ecran_registre, ecran_textes, ecran_surveillance, securite, taches
 from .emails import envoyer, envoyer_essai
 from .keycloak import ErreurComptes, Keycloak
 from .relais_client import Relais
@@ -221,6 +221,10 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
     app.state.synchroniser_plans = ecran_plans.installer(
         app, stockage=stockage, page=page, exiger=exiger, csrf_valide=csrf_valide, ip=_ip, orchestrateur=orchestrateur,
         actif=bool(config.orchestrateur_jeton), depart=ICI / "plans.json")
+    # Textes des emails du serveur de comptes (1a.7).
+    app.state.reposer_textes = ecran_textes.installer(
+        app, stockage=stockage, comptes=comptes, page=page, exiger=exiger, csrf_valide=csrf_valide, ip=_ip,
+        actif=config.taches)
     # Registre comptable (1b.4), dans sa propre base à côté de celle de Management.
     app.state.registre = Registre(config.base.parent / "registre.db")
     ecran_registre.installer(app, droits=droits, registre=app.state.registre, page=page, exiger=exiger,
@@ -233,7 +237,7 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
         app.state.arret_taches = taches.demarrer(float(droits.get("taches_secondes", 60)),
                                                  [app.state.importer_evenements, app.state.executer_suppressions,
                                                   app.state.surveiller, app.state.synchroniser_plans,
-                                                  app.state.tourner_abonnements])
+                                                  app.state.tourner_abonnements, app.state.reposer_textes])
 
     # --- Connexion -----------------------------------------------------------------------------
 
