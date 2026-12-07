@@ -78,7 +78,8 @@ def _record_shell_hook_consent():
     so nothing is asked for either."""
     from mbiling_cli.gateway_chat import env_launch_flags
     flags = env_launch_flags()
-    if os.environ.get("MBILING_TUI_GATEWAY_URL", "").strip() or flags.get("safe_mode") or flags.get("ignore_user_config"):
+    from mbiling_cli.nuage import distant
+    if distant() or flags.get("safe_mode") or flags.get("ignore_user_config"):
         return
     try:
         from agent.shell_hooks import record_consent_from_config
