@@ -32,6 +32,12 @@ CREATE TABLE IF NOT EXISTS reglages (
     cle TEXT PRIMARY KEY,
     valeur TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS imposes (
+    portee TEXT NOT NULL,            -- « * » : toutes les organisations ; sinon l'alias d'une organisation
+    cle TEXT NOT NULL,
+    valeur TEXT NOT NULL,
+    PRIMARY KEY (portee, cle)
+);
 """
 
 _COLONNES = ("alias", "nom", "conteneur", "geree", "prete", "toujours_active", "activite", "creee_le")
@@ -82,6 +88,7 @@ class Stockage:
     def supprimer_organisation(self, alias: str) -> None:
         with self._verrou:
             self._db.execute("DELETE FROM membres WHERE organisation = ?", (alias,))
+            self._db.execute("DELETE FROM imposes WHERE portee = ?", (alias,))
             self._db.execute("DELETE FROM organisations WHERE alias = ?", (alias,))
 
     # --- Membres ---------------------------------------------------------------------------------
@@ -108,3 +115,17 @@ class Stockage:
         for cle, valeur in valeurs.items():
             self._ecrire("INSERT INTO reglages (cle, valeur) VALUES (?, ?) ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur",
                          cle, json.dumps(valeur))
+
+    # --- Réglages imposés aux cellules (1a.6) ----------------------------------------------------
+
+    def imposes(self, portee: str) -> dict[str, Any]:
+        return {l[0]: json.loads(l[1]) for l in self._lire("SELECT cle, valeur FROM imposes WHERE portee = ?", portee)}
+
+    def poser_imposes(self, portee: str, valeurs: dict[str, Any]) -> None:
+        """``None`` retire la valeur (hériter de la valeur commune, ou laisser libre)."""
+        for cle, valeur in valeurs.items():
+            if valeur is None:
+                self._ecrire("DELETE FROM imposes WHERE portee = ? AND cle = ?", portee, cle)
+            else:
+                self._ecrire("INSERT INTO imposes (portee, cle, valeur) VALUES (?, ?, ?) "
+                             "ON CONFLICT(portee, cle) DO UPDATE SET valeur = excluded.valeur", portee, cle, json.dumps(valeur))

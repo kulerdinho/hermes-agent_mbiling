@@ -19,6 +19,7 @@ class FauxOrchestrateur:
         self.reglages = {"veille_minutes": 30, "cellules_actives_max": 4, "demarrage_secondes": 40, "memoire": "1g",
                          "cpu": 1.0, "affectation": "defaut", "organisation_defaut": "org-test", "intervalle_secondes": 60}
         self.appels: list[tuple[str, str, object]] = []
+        self.imposes: dict[str, dict] = {"toutes": {"approvals.mode": "manual"}, "org-ab12cd34": {}}
 
     def __call__(self, requete: httpx.Request) -> httpx.Response:
         assert requete.headers["authorization"] == "Bearer jeton-orch"
@@ -35,6 +36,21 @@ class FauxOrchestrateur:
                 return httpx.Response(400, json={"erreurs": ["« veille minutes » doit être un nombre entre 5 et 1440."]})
             self.reglages.update(corps)
             return httpx.Response(200, json=self.reglages)
+        if requete.url.path.startswith("/interne/imposes/"):
+            from mbiling_cloud.orchestrateur.imposes import charger_catalogue
+            nom = requete.url.path.rsplit("/", 1)[1]
+            if nom not in self.imposes:
+                return httpx.Response(404, json={"erreur": "organisation inconnue"})
+            if requete.method == "PUT":
+                if nom == "toutes" and corps.get("approvals.mode") is None:
+                    return httpx.Response(400, json={"erreurs": ["« Approbation » est toujours imposé."]})
+                for cle, valeur in corps.items():
+                    if valeur is None:
+                        self.imposes[nom].pop(cle, None)
+                    else:
+                        self.imposes[nom][cle] = valeur
+            return httpx.Response(200, json={"catalogue": charger_catalogue(), "communs": self.imposes["toutes"],
+                                             "valeurs": self.imposes[nom], "effectifs": {}})
         if requete.url.path == "/interne/cellules/org-ab12cd34/supprimer":
             return httpx.Response(200, json={"archive": "/sauvegardes/org-ab12cd34.tar.gz"})
         if requete.url.path == "/interne/cellules/org-test/supprimer":
@@ -96,10 +112,8 @@ def test_reveiller_et_regler_s_inscrivent_au_journal(ecran):
     assert refus.status_code == 400 and "entre 5 et 1440" in refus.text
     ok = client.post("/management/cellules/reglages", data={"csrf": jeton, "veille_minutes": "15", "cellules_actives_max": "3",
                                                             "demarrage_secondes": "40", "memoire": "768m", "cpu": "1",
-                                                            "affectation": "personnelle", "organisation_defaut": "org-test",
-                                                            "approbations": "smart"})
+                                                            "affectation": "personnelle", "organisation_defaut": "org-test"})
     assert ok.status_code == 200 and orch.reglages["affectation"] == "personnelle"
-    assert orch.reglages["approbations"] == "smart"
     assert journal(base)[-2:] == ["cellule réveillée", "réglages des cellules modifiés"]
 
 
@@ -128,3 +142,23 @@ def test_rattacher_un_compte_par_son_email(ecran):
     inconnu = client.post("/management/cellules/rattacher", data={"csrf": jeton, "email": "personne@exemple.test",
                                                                    "organisation": "org-test"})
     assert inconnu.status_code == 400
+
+
+def test_reglages_imposes_communs_et_par_organisation(ecran):
+    ouvrir, orch, base = ecran
+    lecteur = ouvrir(["management-support"])
+    page = lecteur.get("/management/cellules/toutes/imposes")
+    assert page.status_code == 200 and "Approbation des commandes à risque" in page.text and "Enregistrer" not in page.text
+    client = ouvrir(["management-admin"])
+    page = client.get("/management/cellules/org-ab12cd34/imposes")
+    assert "Comme toutes les organisations (Manuelle" in page.text
+    jeton = csrf(page.text)
+    refus = client.post("/management/cellules/toutes/imposes", data={"csrf": jeton, "r:approvals.mode": ""})
+    assert refus.status_code == 400 and "toujours imposé" in refus.text
+    rep = client.post("/management/cellules/org-ab12cd34/imposes",
+                      data={"csrf": jeton, "r:approvals.mode": "off", "r:agent.max_turns": "", "r:memory.memory_enabled": "non"})
+    assert rep.status_code == 200 and "tout de suite" in rep.text
+    assert ("PUT", "/interne/imposes/org-ab12cd34",
+            {"approvals.mode": "off", "agent.max_turns": None, "memory.memory_enabled": "non"}) in orch.appels
+    assert journal(base)[-1] == "réglages imposés modifiés"
+    assert client.get("/management/cellules/pas-une-org/imposes").status_code == 404

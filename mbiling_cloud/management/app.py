@@ -582,10 +582,7 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
             "demarrage_secondes": str(f.get("demarrage_secondes", "")).strip(),
             "memoire": str(f.get("memoire", "")).strip(), "cpu": str(f.get("cpu", "")).strip(),
             "affectation": str(f.get("affectation", "")).strip(),
-            "organisation_defaut": str(f.get("organisation_defaut", "")).strip(),
-            "approbations": str(f.get("approbations", "")).strip()}
-        if not nouveau["approbations"]:
-            del nouveau["approbations"]  # formulaire d'avant 1a.9 : réglage inchangé
+            "organisation_defaut": str(f.get("organisation_defaut", "")).strip()}
         try:
             rep = orchestrateur.put("/interne/reglages", json=nouveau)
         except httpx.HTTPError as erreur:
@@ -619,6 +616,54 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
         stockage.journaliser(session.email, "compte rattaché à une organisation",
                              {"utilisateur": trouves[0]["id"], "email": email, "organisation": alias}, _ip(request))
         return page_cellules(session, message=f"{email} utilise désormais l'organisation {alias} (à sa prochaine requête).")
+
+    # --- Plan de configuration (1a.6) : réglages imposés aux cellules ---------------------------
+
+    def page_imposes(session: Session, nom: str, statut: int = 200, **contexte: Any) -> Response:
+        if not config.orchestrateur_jeton:
+            return page("message.html", session, 503, titre="Réglages imposés",
+                        texte="L'orchestrateur des cellules n'est pas configuré sur ce serveur.")
+        try:
+            rep = orchestrateur.get(f"/interne/imposes/{nom}")
+            if rep.status_code == 404:
+                return page("message.html", session, 404, titre="Réglages imposés", texte="Organisation inconnue.")
+            rep.raise_for_status()
+        except httpx.HTTPError as erreur:
+            return page("message.html", session, 502, titre="Réglages imposés",
+                        texte=f"L'orchestrateur ne répond pas ({erreur}). Réessayez dans un instant.")
+        return page("imposes.html", session, statut, portee=nom, toutes=nom == "toutes", **rep.json(), **contexte)
+
+    def nom_valide(nom: str) -> bool:
+        return nom == "toutes" or re.fullmatch(r"org-[a-z0-9-]{2,40}", nom) is not None
+
+    @app.get(f"{P}/cellules/{{nom}}/imposes")
+    def imposes_voir(request: Request, nom: str) -> Response:
+        session = exiger(request, "cellules.voir")
+        if not isinstance(session, Session):
+            return session
+        if not nom_valide(nom):
+            return page("message.html", session, 404, titre="Réglages imposés", texte="Organisation inconnue.")
+        return page_imposes(session, nom)
+
+    @app.post(f"{P}/cellules/{{nom}}/imposes")
+    async def imposes_poser(request: Request, nom: str) -> Response:
+        session, f, refus = await action_cellules(request)
+        if refus is not None:
+            return refus
+        if not nom_valide(nom):
+            return page("message.html", session, 404, titre="Réglages imposés", texte="Organisation inconnue.")
+        valeurs = {cle.removeprefix("r:"): str(v).strip() or None for cle, v in f.multi_items() if cle.startswith("r:")}
+        try:
+            rep = orchestrateur.put(f"/interne/imposes/{nom}", json=valeurs)
+        except httpx.HTTPError as erreur:
+            return page_imposes(session, nom, 502, erreurs=[f"Réglages non appliqués : {erreur}."])
+        if rep.status_code == 400:
+            return page_imposes(session, nom, 400, erreurs=rep.json().get("erreurs"))
+        if rep.status_code != 200:
+            return page_imposes(session, nom, 502, erreurs=[f"Réglages refusés ({rep.status_code})."])
+        stockage.journaliser(session.email, "réglages imposés modifiés",
+                             {"portee": nom, "valeurs": valeurs}, _ip(request))
+        return page_imposes(session, nom, message="Réglages enregistrés : les cellules les appliquent tout de suite.")
 
     LIBELLES_CELLULES = {"reveiller": "cellule réveillée", "endormir": "cellule mise en veille",
                          "supprimer": "cellule supprimée", "toujours": "cellule « toujours active » modifiée"}

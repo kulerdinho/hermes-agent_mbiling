@@ -147,8 +147,21 @@ Certains réglages d'une cellule ne doivent pas pouvoir être changés par ses u
   - le choix du terminal répond 403 ;
   - une écriture depuis le chat (`config.set`) répond 4002 ;
   - le mode YOLO (de session ou global) est refusé et sans effet tant que `approvals.mode` est imposé.
-- **Réglage dans Management.** Écran « Cellules », champ « Approbation des commandes à risque » : `manual`, `smart` ou `off`. La valeur par défaut est `manual`.
+- **Plan de configuration (1a.6).** Le catalogue `orchestrateur/catalogue_reglages.json` liste les réglages du moteur qu'un administrateur peut imposer, avec leur forme (choix, oui/non, nombre borné) et leur valeur de départ :
+  - mode d'approbation, toujours imposé ;
+  - commandes à risque des tâches planifiées ;
+  - étapes au plus par demande ;
+  - mémoire ;
+  - confirmation des écritures en mémoire.
+- **Valeurs.** Elles sont rangées dans la table `imposes` de l'orchestrateur, avec deux portées :
+  - `*`, pour toutes les organisations ;
+  - l'alias d'une organisation, qui remplace la valeur commune.
+
+  Les valeurs de départ du catalogue sont chargées une seule fois. Ensuite, seul Management décide, y compris « libre ».
+- **Dans Management.** Écran « Cellules » → « Réglages imposés à toutes les organisations », ou le lien « Réglages imposés » d'une organisation. L'API interne correspondante est `GET` et `PUT /interne/imposes/{toutes|org}`. Chaque changement est journalisé.
+- **Ajouter un réglage imposable** revient à ajouter une entrée au catalogue. Aucun code n'est à écrire, tant que le moteur lit déjà cette clé.
 - **Reste ouvert.**
+  - Une organisation ne peut pas « libérer » un réglage imposé à toutes les organisations : elle peut seulement en changer la valeur.
   - Les tâches planifiées sans personne pour approuver (tours « sans surveillance ») gardent leur contournement d'origine.
   - Le Desktop n'affiche pas encore les champs verrouillés. Le serveur refuse quand même la modification.
 

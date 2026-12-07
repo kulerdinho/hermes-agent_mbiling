@@ -6,12 +6,14 @@
 prochaine requête de ses membres. La cellule d'accueil sert aussi la page de connexion : elle reste toujours allumée.</p>
 {% set modifiable = session.peut("cellules.modifier") %}
 {% set libelles = {"active": "Allumée", "veille": "En veille", "creation": "Création…", "reveil": "Réveil…", "erreur": "Erreur", "absente": "Absente"} %}
+<p><a class="bouton secondaire" href="{{ P }}/cellules/toutes/imposes">Réglages imposés à toutes les organisations</a></p>
 <table>
   <thead><tr><th>Organisation</th><th>État</th><th>Dernière activité</th><th>Membres</th>{% if modifiable %}<th>Actions</th>{% endif %}</tr></thead>
   <tbody>
   {% for c in cellules %}
     <tr>
-      <td><strong>{{ c.nom }}</strong><br><code>{{ c.alias }}</code>{% if c.accueil %} · accueil{% endif %}{% if c.toujours_active %} · toujours active{% endif %}</td>
+      <td><strong>{{ c.nom }}</strong><br><code>{{ c.alias }}</code>{% if c.accueil %} · accueil{% endif %}{% if c.toujours_active %} · toujours active{% endif %}
+        <br><a href="{{ P }}/cellules/{{ c.alias }}/imposes">Réglages imposés</a></td>
       <td>{% if c.etat == "active" %}<span class="ok">{{ libelles[c.etat] }}</span>{% elif c.etat == "erreur" %}<span class="erreurs">{{ libelles[c.etat] }}</span>{% else %}{{ libelles.get(c.etat, c.etat) }}{% endif %}
         {% if c.erreur %}<br><small>{{ c.erreur }}</small>{% endif %}</td>
       <td>{{ c.activite | date }}</td>
@@ -61,14 +63,6 @@ ils reçoivent une nouvelle organisation à leur prochaine requête, selon l'aff
       <option value="personnelle" {% if reglages.affectation == "personnelle" %}selected{% endif %}>Un espace personnel (sa propre cellule) par compte</option>
     </select>
     <span class="aide">Tant que toutes les cellules utilisent la même clé d'IA de test, gardez « organisation par défaut ».</span>
-  </label>
-  <label>Approbation des commandes à risque (imposée dans toutes les cellules)
-    <select name="approbations" {% if not modifiable %}disabled{% endif %}>
-      <option value="manual" {% if reglages.approbations == "manual" %}selected{% endif %}>Manuelle : l'utilisateur confirme chaque commande à risque</option>
-      <option value="smart" {% if reglages.approbations == "smart" %}selected{% endif %}>Assistée : une IA laisse passer le sans-risque et demande pour le reste</option>
-      <option value="off" {% if reglages.approbations == "off" %}selected{% endif %}>Aucune : les commandes s'exécutent sans confirmation</option>
-    </select>
-    <span class="aide">Appliqué tout de suite. L'utilisateur ne peut ni le changer dans ses réglages ni passer en mode YOLO. Le terminal reste toujours celui du PC (les Mains).</span>
   </label>
   <label>Organisation par défaut
     <select name="organisation_defaut" {% if not modifiable %}disabled{% endif %}>{% for c in cellules %}<option value="{{ c.alias }}" {% if c.alias == reglages.organisation_defaut %}selected{% endif %}>{{ c.nom }} ({{ c.alias }})</option>{% endfor %}</select>

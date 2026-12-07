@@ -276,16 +276,39 @@ def test_les_reglages_sont_bornes(orch):
 
 
 def test_les_reglages_imposes_sont_ecrits_pour_chaque_cellule(orch, tmp_path):
-    client, *_ = orch
-    gere = tmp_path / "cellules" / "org-test" / "gere" / "config.yaml"
+    client, comptes, docker, _, app = orch
     import mbiling_yaml as yaml
-    assert yaml.safe_load(gere.read_text(encoding="utf-8")) == {
-        "terminal": {"backend": "mbiling_mains"}, "approvals": {"mode": "manual"}}
     entete = {"Authorization": f"Bearer {JETON}"}
-    assert client.put("/interne/reglages", json={"approbations": "yolo"}, headers=entete).status_code == 400
-    assert client.put("/interne/reglages", json={"approbations": "smart"}, headers=entete).status_code == 200
-    # Appliqué tout de suite, sans redémarrer la cellule.
-    assert yaml.safe_load(gere.read_text(encoding="utf-8"))["approvals"] == {"mode": "smart"}
+
+    def gere(alias):
+        return yaml.safe_load((tmp_path / "cellules" / alias / "gere" / "config.yaml").read_text(encoding="utf-8"))
+
+    # Valeurs de départ du catalogue, pour la cellule d'accueil comprise.
+    assert gere("org-test") == {"terminal": {"backend": "mbiling_mains"},
+                                "approvals": {"mode": "manual", "cron_mode": "deny"}}
+    # Une organisation personnelle hérite des valeurs communes.
+    mettre_en_personnel(client)
+    aiguiller(client, Authorization=f"Bearer {comptes.jeton('u-lea')}")
+    alias = app.state.stockage.organisation_de("u-lea")
+    assert gere(alias)["approvals"]["mode"] == "manual"
+    # Refus : valeur inconnue, nombre hors bornes, réglage toujours imposé laissé libre, réglage hors catalogue.
+    rep = client.put("/interne/imposes/toutes", json={"approvals.mode": None, "agent.max_turns": "2",
+                                                       "approvals.cron_mode": "peut-etre", "terminal.backend": "local"}, headers=entete)
+    assert rep.status_code == 400 and len(rep.json()["erreurs"]) == 4
+    # Commun : appliqué tout de suite à toutes les cellules, sans redémarrage.
+    rep = client.put("/interne/imposes/toutes", json={"approvals.mode": "smart", "approvals.cron_mode": None,
+                                                       "agent.max_turns": "60"}, headers=entete)
+    assert rep.status_code == 200
+    for a in ("org-test", alias):
+        assert gere(a)["approvals"] == {"mode": "smart"} and gere(a)["agent"] == {"max_turns": 60}
+    # Une organisation remplace la valeur commune, pour elle seule ; « vide » revient à la valeur commune.
+    rep = client.put(f"/interne/imposes/{alias}", json={"approvals.mode": "off", "memory.memory_enabled": "non"}, headers=entete)
+    assert rep.json()["effectifs"]["approvals.mode"] == "off"
+    assert gere(alias)["approvals"]["mode"] == "off" and gere(alias)["memory"] == {"memory_enabled": False}
+    assert gere("org-test")["approvals"]["mode"] == "smart"
+    client.put(f"/interne/imposes/{alias}", json={"approvals.mode": ""}, headers=entete)
+    assert gere(alias)["approvals"]["mode"] == "smart"
+    assert client.get("/interne/imposes/org-inconnue", headers=entete).status_code == 404
 
 
 def test_section_ia_sans_passerelle():

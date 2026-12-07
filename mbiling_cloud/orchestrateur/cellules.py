@@ -22,6 +22,7 @@ from typing import Any, Callable
 import httpx
 
 from .docker_client import Docker, ErreurDocker
+from .imposes import document
 from .stockage import Stockage
 
 journal = logging.getLogger("mbiling.orchestrateur.cellules")
@@ -72,8 +73,10 @@ def memoire_octets(texte: str) -> int:
 
 class Parc:
     def __init__(self, config: ConfigCellules, stockage: Stockage, docker: Docker, reglages: Callable[[], dict[str, Any]],
-                 *, http: httpx.Client | None = None, horloge: Callable[[], float] = time.time) -> None:
+                 *, imposes: Callable[[str], dict[str, Any]] = lambda alias: {}, http: httpx.Client | None = None,
+                 horloge: Callable[[], float] = time.time) -> None:
         self.config, self.stockage, self.docker, self.reglages = config, stockage, docker, reglages
+        self.imposes = imposes  # alias -> réglages imposés effectifs (clé pointée -> valeur)
         self._http = http or httpx.Client(timeout=3)
         self._horloge = horloge
         self._verrous: dict[str, threading.Lock] = {}
@@ -201,13 +204,10 @@ class Parc:
     def dossier(self, alias: str) -> Path:
         return self.config.cellules_locales / alias / "data"
 
-    def verrous(self) -> str:
-        """config.yaml des réglages imposés : le terminal des Mains et le mode d'approbation."""
+    def verrous(self, alias: str) -> str:
+        """config.yaml des réglages imposés : le terminal des Mains et le plan de configuration."""
         terminal = self.config.env_communs.get("MBILING_TERMINAL_IMPOSE") or "mbiling_mains"
-        mode = str(self.reglages().get("approbations", "manual"))
-        return ("# Réglages imposés par Mbiling (écrits par l'orchestrateur, réglés dans Management).\n"
-                "# La cellule les lit en lecture seule : l'utilisateur ne peut pas les changer.\n"
-                f"terminal:\n  backend: {terminal}\napprovals:\n  mode: {mode}\n")
+        return document(self.imposes(alias), terminal)
 
     def ecrire_verrous(self, alias: str) -> None:
         """Écrit (remplacement atomique) les réglages imposés d'une cellule ; une cellule allumée
@@ -217,7 +217,7 @@ class Parc:
         _chown(dossier.parent)
         _chown(dossier)
         provisoire = dossier / ".config.yaml.tmp"
-        self._ecrire(provisoire, self.verrous(), 0o644)
+        self._ecrire(provisoire, self.verrous(alias), 0o644)
         os.replace(provisoire, dossier / "config.yaml")
 
     def ecrire_tous_verrous(self) -> None:

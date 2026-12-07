@@ -46,6 +46,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from ..management.keycloak import ErreurComptes, Keycloak
 from .cellules import ALIAS, ConfigCellules, Parc, memoire_octets, nouvel_alias
+from .imposes import TOUTES, charger_catalogue, effectifs, initialiser, verifier
 from .docker_client import Docker
 from .stockage import Stockage
 
@@ -57,7 +58,6 @@ COOKIES_SESSION = ("__Host-mbiling_session_at", "__Secure-mbiling_session_at", "
 # la même cellule (état PKCE), et ces pages ne dépendent d'aucune organisation.
 CHEMINS_ACCUEIL = re.compile(r"^/(auth/|login(/|$))")
 AFFECTATIONS = ("defaut", "personnelle")
-APPROBATIONS = ("manual", "smart", "off")
 
 
 @dataclass
@@ -150,7 +150,17 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
         return {**defauts, **stockage.reglages()}
 
     vers_cellules = httpx.Client(timeout=5, transport=transport_cellules)
-    parc = Parc(config.cellules, stockage, Docker(config.docker, transport_docker), reglages, http=vers_cellules)
+    catalogue = charger_catalogue()
+    # Réglage « approbations » de la première version de 1a.9 : devenu la valeur commune du catalogue.
+    if "approbations" in stockage.reglages() and "approvals.mode" not in stockage.imposes(TOUTES):
+        stockage.poser_imposes(TOUTES, {"approvals.mode": stockage.reglages()["approbations"]})
+    initialiser(catalogue, stockage)
+
+    def imposes_de(alias: str) -> dict[str, Any]:
+        return effectifs(catalogue, stockage.imposes(TOUTES), stockage.imposes(alias))
+
+    parc = Parc(config.cellules, stockage, Docker(config.docker, transport_docker), reglages, imposes=imposes_de,
+                http=vers_cellules)
     # La cellule d'accueil (service « cellule » de compose) est l'organisation de départ.
     stockage.ajouter_organisation(config.accueil, "Organisation de test", config.accueil_hote, geree=False, jeton=None)
     parc.ecrire_tous_verrous()  # réglages imposés (1a.9) à jour, cellule d'accueil comprise
@@ -321,8 +331,43 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
         if erreurs:
             return JSONResponse({"erreurs": erreurs}, status_code=400)
         stockage.poser_reglages({k: corps[k] for k in defauts if k in corps})
-        parc.ecrire_tous_verrous()  # appliqué tout de suite, même aux cellules allumées
         return JSONResponse(reglages())
+
+    # Plan de configuration (1a.6) : portée « toutes » ou l'alias d'une organisation.
+    def portee_de(nom: str) -> str | None:
+        return TOUTES if nom == "toutes" else (nom if stockage.organisation(nom) else None)
+
+    def etat_imposes(portee: str) -> dict[str, Any]:
+        return {"catalogue": catalogue, "communs": stockage.imposes(TOUTES),
+                "valeurs": stockage.imposes(portee),
+                "effectifs": imposes_de(portee) if portee != TOUTES else stockage.imposes(TOUTES)}
+
+    @app.get("/interne/imposes/{nom}")
+    def lire_imposes(nom: str, request: Request) -> Response:
+        if not autorise(request):
+            return refus()
+        portee = portee_de(nom)
+        if portee is None:
+            return JSONResponse({"erreur": "organisation inconnue"}, status_code=404)
+        return JSONResponse(etat_imposes(portee))
+
+    @app.put("/interne/imposes/{nom}")
+    async def poser_imposes(nom: str, request: Request) -> Response:
+        if not autorise(request):
+            return refus()
+        portee = portee_de(nom)
+        if portee is None:
+            return JSONResponse({"erreur": "organisation inconnue"}, status_code=404)
+        propres, erreurs = verifier(catalogue, portee, await request.json())
+        if erreurs:
+            return JSONResponse({"erreurs": erreurs}, status_code=400)
+        stockage.poser_imposes(portee, propres)
+        # Appliqué tout de suite, même aux cellules allumées (elles relisent le fichier).
+        if portee == TOUTES:
+            parc.ecrire_tous_verrous()
+        else:
+            parc.ecrire_verrous(portee)
+        return JSONResponse(etat_imposes(portee))
 
     if config.taches:
         def boucle() -> None:
@@ -364,8 +409,6 @@ def verifier_reglages(corps: dict[str, Any], stockage: Stockage) -> list[str]:
                 raise ValueError
         except (TypeError, ValueError):
             erreurs.append("« CPU » doit être entre 0.25 et 4.")
-    if "approbations" in corps and corps["approbations"] not in APPROBATIONS:
-        erreurs.append("« approbations » doit valoir « manual », « smart » ou « off ».")
     if "affectation" in corps and corps["affectation"] not in AFFECTATIONS:
         erreurs.append("« affectation » doit valoir « defaut » ou « personnelle ».")
     if "organisation_defaut" in corps and stockage.organisation(str(corps["organisation_defaut"])) is None:
