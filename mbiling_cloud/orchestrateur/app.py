@@ -352,6 +352,20 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
             return JSONResponse({"erreur": str(erreur)[:300]}, status_code=502)
         return JSONResponse({"ok": True})
 
+    @app.post("/interne/organisations")
+    async def creer_organisation(request: Request) -> Response:
+        """Management crée une organisation ; sa cellule naît à son premier réveil."""
+        if not autorise(request):
+            return refus()
+        nom = str((await request.json()).get("nom", "")).strip()[:120]
+        if not nom:
+            return JSONResponse({"erreur": "nom manquant"}, status_code=400)
+        with verrou_affectation:
+            alias = nouvel_alias()
+            stockage.ajouter_organisation(alias, nom, Parc.conteneur(alias), geree=True, jeton=secrets.token_urlsafe(32))
+        journal.info("organisation %s créée par Management", alias)
+        return JSONResponse({"alias": alias, "nom": nom})
+
     @app.post("/interne/membres")
     async def rattacher(request: Request) -> Response:
         """Rattache un compte à une organisation existante (ex. faire entrer quelqu'un dans un espace)."""

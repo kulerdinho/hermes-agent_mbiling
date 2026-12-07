@@ -51,6 +51,8 @@ class FauxOrchestrateur:
                         self.imposes[nom][cle] = valeur
             return httpx.Response(200, json={"catalogue": charger_catalogue(), "communs": self.imposes["toutes"],
                                              "valeurs": self.imposes[nom], "effectifs": {}})
+        if requete.url.path == "/interne/organisations":
+            return httpx.Response(200, json={"alias": "org-nouv1234", "nom": corps["nom"]})
         if requete.url.path == "/interne/cellules/org-ab12cd34/supprimer":
             return httpx.Response(200, json={"archive": "/sauvegardes/org-ab12cd34.tar.gz"})
         if requete.url.path == "/interne/cellules/org-test/supprimer":
@@ -162,3 +164,17 @@ def test_reglages_imposes_communs_et_par_organisation(ecran):
             {"approvals.mode": "off", "agent.max_turns": None, "memory.memory_enabled": "non"}) in orch.appels
     assert journal(base)[-1] == "réglages imposés modifiés"
     assert client.get("/management/cellules/pas-une-org/imposes").status_code == 404
+
+
+def test_creer_une_organisation(ecran):
+    ouvrir, orch, base = ecran
+    client = ouvrir(["management-admin"])
+    jeton = csrf(client.get("/management/cellules").text)
+    assert client.post("/management/cellules/nouvelle", data={"csrf": jeton, "nom": " "}).status_code == 400
+    rep = client.post("/management/cellules/nouvelle", data={"csrf": jeton, "nom": "Cabinet Dupont"})
+    assert rep.status_code == 200 and "org-nouv1234" in rep.text
+    assert ("POST", "/interne/organisations", {"nom": "Cabinet Dupont"}) in orch.appels
+    assert journal(base)[-1] == "organisation créée"
+    support = ouvrir(["management-support"])
+    assert support.post("/management/cellules/nouvelle", data={"csrf": csrf(support.get("/management/cellules").text),
+                                                               "nom": "X"}).status_code == 403

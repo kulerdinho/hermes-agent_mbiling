@@ -45,6 +45,13 @@ prochaine requête de ses membres. La cellule d'accueil sert aussi la page de co
 ils reçoivent une nouvelle organisation à leur prochaine requête, selon l'affectation ci-dessous.</p>
 
 {% if modifiable %}
+<h2 class="section">Créer une organisation</h2>
+<form method="post" action="{{ P }}/cellules/nouvelle" class="formulaire">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <label>Nom de l'organisation <input name="nom" required maxlength="120" placeholder="ex. Cabinet Dupont"></label>
+  <button type="submit">Créer</button>
+</form>
+
 <h2 class="section">Rattacher un compte à une organisation</h2>
 <form method="post" action="{{ P }}/cellules/rattacher" class="formulaire">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">

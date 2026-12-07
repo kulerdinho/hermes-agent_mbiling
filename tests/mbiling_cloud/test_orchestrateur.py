@@ -391,3 +391,18 @@ def test_un_abonnement_suspendu_ferme_l_acces_et_le_bandeau_suit(orch):
     # Réactivé : l'accès revient.
     client.put(f"/interne/abonnement/{alias}", json={"etat": "actif"}, headers=entete)
     assert aiguiller(client, Authorization=f"Bearer {jeton}").status_code == 200
+
+
+def test_management_cree_une_organisation_que_l_on_reveille(orch):
+    client, comptes, docker, _, app = orch
+    entete = {"Authorization": f"Bearer {JETON}"}
+    assert client.post("/interne/organisations", json={"nom": ""}, headers=entete).status_code == 400
+    assert client.post("/interne/organisations", json={"nom": "Cabinet"}).status_code == 401
+    alias = client.post("/interne/organisations", json={"nom": "Cabinet Dupont"}, headers=entete).json()["alias"]
+    assert app.state.stockage.organisation(alias)["nom"] == "Cabinet Dupont"
+    assert client.post(f"/interne/cellules/{alias}/reveiller", headers=entete).status_code == 200
+    for _ in range(100):  # le réveil se fait en arrière-plan
+        if f"mbiling-cellule-{alias}" in docker.conteneurs:
+            break
+        time.sleep(0.05)
+    assert f"mbiling-cellule-{alias}" in docker.conteneurs

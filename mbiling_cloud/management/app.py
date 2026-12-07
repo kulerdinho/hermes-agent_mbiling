@@ -621,6 +621,24 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
         stockage.journaliser(session.email, "réglages des cellules modifiés", {"apres": nouveau}, _ip(request))
         return page_cellules(session, message="Réglages des cellules enregistrés.")
 
+    @app.post(f"{P}/cellules/nouvelle")
+    async def cellules_nouvelle(request: Request) -> Response:
+        """Crée une organisation (et sa cellule, au premier réveil) avant que ses membres ne se connectent."""
+        session, f, refus = await action_cellules(request)
+        if refus is not None:
+            return refus
+        nom = str(f.get("nom", "")).strip()[:120]
+        if not nom:
+            return page_cellules(session, 400, erreurs=["Le nom de l'organisation est obligatoire."])
+        try:
+            rep = orchestrateur.post("/interne/organisations", json={"nom": nom})
+            rep.raise_for_status()
+        except httpx.HTTPError as erreur:
+            return page_cellules(session, 502, erreurs=[f"Création impossible : {erreur}."])
+        alias = rep.json()["alias"]
+        stockage.journaliser(session.email, "organisation créée", {"organisation": alias, "nom": nom}, _ip(request))
+        return page_cellules(session, message=f"Organisation « {nom} » créée ({alias}). Rattachez-y des comptes ci-dessous.")
+
     @app.post(f"{P}/cellules/rattacher")
     async def cellules_rattacher(request: Request) -> Response:
         session, f, refus = await action_cellules(request)
