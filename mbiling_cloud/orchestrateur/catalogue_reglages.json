@@ -26,6 +26,13 @@
       "defaut": "risque"
     },
     {
+      "cle": "mains.vue_navigateur",
+      "libelle": "Vue en direct du navigateur du PC",
+      "aide": "Centre de contrôle : voir l'onglet que l'agent pilote sur le PC et en prendre la main. Non : la vue est coupée.",
+      "type": "booleen",
+      "defaut": null
+    },
+    {
       "cle": "approvals.cron_mode",
       "libelle": "Tâches planifiées : commandes à risque",
       "aide": "Personne n'est là pour confirmer pendant une tâche planifiée.",

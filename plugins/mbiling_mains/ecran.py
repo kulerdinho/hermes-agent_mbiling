@@ -128,11 +128,13 @@ async def agir(onglet: str, action: dict[str, Any]) -> None:
 
 
 def vue_permise(config: Optional[dict] = None) -> bool:
-    """La vue en direct est coupée si la Console l'impose (réglage ``mbiling.vue_navigateur_pc: false``)."""
+    """La vue en direct est coupée si l'organisation l'impose (Management → Cellules → Réglages imposés,
+    clé ``mains.vue_navigateur`` à faux)."""
     if config is None:
         try:
             from mbiling_cli.managed_scope import load_managed_config
             config = load_managed_config() or {}
         except Exception:
             config = {}
-    return (config.get("mbiling") or {}).get("vue_navigateur_pc", True) is not False
+    mains = config.get("mains")
+    return not (isinstance(mains, dict) and mains.get("vue_navigateur") is False)

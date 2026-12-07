@@ -107,4 +107,4 @@ def test_gestes_refuses():
 
 def test_vue_coupee_par_la_console():
     assert ecran.vue_permise({}) is True
-    assert ecran.vue_permise({"mbiling": {"vue_navigateur_pc": False}}) is False
+    assert ecran.vue_permise({"mains": {"vue_navigateur": False}}) is False
