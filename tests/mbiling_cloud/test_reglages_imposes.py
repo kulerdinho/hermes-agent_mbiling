@@ -114,3 +114,21 @@ def test_le_plugin_des_mains_enregistre_le_controle():
     ctx = Ctx()
     mains.register(ctx)
     assert ctx.hooks == ["pre_tool_call"]
+
+
+def test_les_messageries_coupees_par_le_plan_ne_se_rallument_pas(cellule, monkeypatch):
+    """1d.1 : droit « messageries » à non → plateformes coupées dans la couche imposée ; un jeton de
+    bot posé par l'utilisateur ne les rallume pas. Sans ce réglage, le même jeton allume Telegram."""
+    _, gere = cellule
+    from mbiling_cloud import plans_droits
+    from mbiling_cloud.orchestrateur.imposes import document
+    from gateway.config import Platform, load_gateway_config
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123456:AAEexempledejetonvalide_x1y2z3")
+    assert load_gateway_config().platforms[Platform.TELEGRAM].enabled
+    valeurs = plans_droits.configuration(plans_droits.charger_catalogue(), {"messageries": False})
+    assert valeurs["platforms.telegram.enabled"] is False
+    (gere / "config.yaml").write_text(document(valeurs, "mbiling_mains"), encoding="utf-8")
+    managed_scope.invalidate_managed_cache()
+    config = load_gateway_config()
+    assert Platform.TELEGRAM not in config.platforms or not config.platforms[Platform.TELEGRAM].enabled
+    assert plans_droits.configuration(plans_droits.charger_catalogue(), {"messageries": True}) == {}

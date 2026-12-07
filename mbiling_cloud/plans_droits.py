@@ -50,6 +50,11 @@ def verifier(catalogue: list[dict[str, Any]], valeurs: dict[str, Any]) -> tuple[
 
 
 def configuration(catalogue: list[dict[str, Any]], droits: dict[str, Any]) -> dict[str, Any]:
-    """Réglages du moteur imposés par des droits (clé pointée → valeur). Une limite vide n'impose rien."""
-    return {e["config"]: droits[e["cle"]] for e in catalogue
-            if e.get("config") and droits.get(e["cle"]) is not None}
+    """Réglages du moteur imposés par des droits (clé pointée → valeur). Une limite vide n'impose rien ;
+    un interrupteur à « non » impose en plus ses réglages « config_si_non » (ex. messageries coupées)."""
+    valeurs = {e["config"]: droits[e["cle"]] for e in catalogue
+               if e.get("config") and droits.get(e["cle"]) is not None}
+    for e in catalogue:
+        if e.get("config_si_non") and droits.get(e["cle"]) is False:
+            valeurs.update(e["config_si_non"])
+    return valeurs

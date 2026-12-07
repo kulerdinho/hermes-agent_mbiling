@@ -35,7 +35,13 @@
       "cle": "messageries",
       "libelle": "Messageries (Telegram, Slack, Discord, WhatsApp)",
       "type": "interrupteur",
-      "applique": "à venir (phase 1d)"
+      "applique": "Non : ces messageries sont coupées dans la cellule, l'utilisateur ne peut pas les rallumer",
+      "config_si_non": {
+        "platforms.telegram.enabled": false,
+        "platforms.slack.enabled": false,
+        "platforms.discord.enabled": false,
+        "platforms.whatsapp.enabled": false
+      }
     },
     {
       "cle": "credits_ia_mois",
