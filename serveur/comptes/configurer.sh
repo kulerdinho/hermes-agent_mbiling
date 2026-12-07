@@ -25,6 +25,22 @@ kc() {
 	compose exec -T comptes /opt/keycloak/bin/kcadm.sh "$@" --config /tmp/kcadm.config
 }
 
+# Alias des flux de connexion du royaume. Une lecture ratée (session admin expirée, serveur occupé)
+# ne doit pas passer pour « absent » : on se reconnecte et on réessaie.
+flux_existants() {
+	local liste essai
+	for essai in 1 2 3; do
+		if liste="$(kc get authentication/flows -r mbiling --fields alias --format csv --noquotes)"; then
+			printf '%s\n' "$liste" | tr -d '\r"'
+			return 0
+		fi
+		connecter_kc || true
+		sleep 2
+	done
+	echo "Lecture des flux de connexion impossible." >&2
+	return 1
+}
+
 # Attendre que le serveur de comptes réponde (premier démarrage : import du royaume, ~1 min).
 for essai in $(seq 1 60); do
 	if connecter_kc; then
@@ -118,7 +134,7 @@ kc add-roles -r mbiling --uusername service-account-compte --cclientid realm-man
 # Connexion à Management : double authentification TOUJOURS demandée (configurée au premier passage),
 # sans reprise d'une session ouverte ailleurs (cookie) ni connexion Google/Apple.
 flux=navigateur-management
-if ! kc get authentication/flows -r mbiling --fields alias --format csv --noquotes | tr -d '\r"' | grep -qx "$flux"; then
+if ! flux_existants | grep -qx "$flux"; then
 	kc create authentication/flows/browser/copy -r mbiling -s "newName=$flux" >/dev/null
 fi
 kc get "authentication/flows/$flux/executions" -r mbiling | python3 -c '
@@ -196,7 +212,7 @@ fi
 # Première connexion avec Google sans création de compte (inscription fermée) : seul un compte qui
 # existe déjà avec la même adresse est lié. Management choisit ce flux ou celui qui crée le compte.
 flux_google=premiere-connexion-mbiling
-if ! kc get authentication/flows -r mbiling --fields alias --format csv --noquotes | tr -d '\r"' | grep -qx "$flux_google"; then
+if ! flux_existants | grep -qx "$flux_google"; then
 	kc create authentication/flows -r mbiling -s "alias=$flux_google" -s providerId=basic-flow -s topLevel=true \
 		-s builtIn=false -s "description=Google : lier un compte Mbiling existant, sans en créer" >/dev/null
 	kc create "authentication/flows/$flux_google/executions/execution" -r mbiling -s provider=idp-detect-existing-broker-user >/dev/null
