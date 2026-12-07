@@ -9,28 +9,85 @@ from __future__ import annotations
 import csv
 import io
 import re
+import secrets
 import time
 from typing import Any, Callable
 
+import httpx
 from fastapi import FastAPI, Request
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
 
 from .registre import NATURES, ErreurRegistre, Registre
 
 P = "/management"
+CLE_FACTURATION = "facturation"
+NATURES_RECUS = ("paiement", "remboursement")
 _ALIAS = re.compile(r"^org-[a-z0-9-]{2,40}$")
+
+
+def numero_recu(ecriture: dict[str, Any]) -> str:
+    return f"R-{time.strftime('%Y', time.gmtime(ecriture['quand']))}-{ecriture['id']:06d}"
 
 
 def installer(app: FastAPI, *, droits: dict[str, Any], registre: Registre, page: Callable[..., Response],
               exiger: Callable[[Request, str], Any], csrf_valide: Callable[[Any, Any], bool], journaliser: Callable[..., None],
-              ip: Callable[[Request], str | None]) -> None:
+              ip: Callable[[Request], str | None], stockage: Any = None, jeton_interne: str = "",
+              orchestrateur: httpx.Client | None = None) -> None:
     lignes_max = int(droits.get("registre_lignes", 200))
     devise_defaut = str(droits.get("registre_devise_defaut", "XOF"))
+    facturation_defauts = dict(droits.get("facturation_defauts", {}))
+
+    def facturation() -> dict[str, str]:
+        propre = (stockage.lire(CLE_FACTURATION) if stockage else None) or {}
+        return {**facturation_defauts, **{k: v for k, v in propre.items() if not k.startswith("_")}}
 
     def ecran(session: Any, organisation: str = "", statut: int = 200, **contexte: Any) -> Response:
         return page("registre.html", session, statut, ecritures=registre.ecritures(organisation or None, lignes_max),
                     soldes=registre.soldes(), intact=registre.intact(), natures=NATURES, filtre=organisation,
-                    devise_defaut=devise_defaut, **contexte)
+                    devise_defaut=devise_defaut, facturation=facturation(), **contexte)
+
+    @app.post(f"{P}/registre/facturation")
+    async def poser_facturation(request: Request) -> Response:
+        session = exiger(request, "registre.ecrire")
+        if isinstance(session, Response):
+            return session
+        f = await request.form()
+        if not csrf_valide(session, f):
+            return page("message.html", session, 403, titre="Action refusée", texte="Jeton de formulaire invalide.")
+        nouveau = {cle: str(f.get(cle, "")).replace("\r\n", "\n").strip()[:1000] for cle in facturation_defauts}
+        if not nouveau.get("emetteur"):
+            return ecran(session, statut=400, erreurs=["Le nom de l'émetteur des reçus est obligatoire."])
+        avant = facturation()
+        stockage.ecrire(CLE_FACTURATION, nouveau, session.email)
+        journaliser(session.email, "mentions des reçus modifiées", {"avant": avant, "apres": nouveau}, ip(request))
+        return ecran(session, message="Mentions des reçus enregistrées.")
+
+    def organisation_de(sub: str) -> dict[str, str] | None:
+        if orchestrateur is None:
+            return None
+        rep = orchestrateur.get("/interne/cellules")
+        rep.raise_for_status()
+        for c in rep.json()["cellules"]:
+            if any(m.get("sub") == sub for m in c.get("membres_liste") or []):
+                return {"alias": c["alias"], "nom": c.get("nom") or c["alias"]}
+        return None
+
+    @app.get("/interne/recus")
+    def interne_recus(request: Request) -> Response:
+        """Reçus de l'organisation d'un compte, pour « Mon compte » (1b.8). Jeton : celui du journal."""
+        if not jeton_interne or not secrets.compare_digest(request.headers.get("authorization", ""),
+                                                           f"Bearer {jeton_interne}"):
+            return Response(status_code=401)
+        sub = request.query_params.get("utilisateur", "")
+        try:
+            org = organisation_de(sub) if sub else None
+        except (httpx.HTTPError, ValueError, KeyError):
+            return JSONResponse({"erreur": "orchestrateur injoignable"}, status_code=502)
+        recus = []
+        if org:
+            recus = [{**e, "numero": numero_recu(e), "nature_libelle": NATURES[e["nature"]]}
+                     for e in registre.ecritures(org["alias"], 1000) if e["nature"] in NATURES_RECUS]
+        return JSONResponse({"organisation": org, "recus": recus, "facturation": facturation()})
 
     @app.get(f"{P}/registre")
     def voir(request: Request) -> Response:

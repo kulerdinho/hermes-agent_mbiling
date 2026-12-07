@@ -65,3 +65,31 @@ def test_ecran_registre(ecran):
     csv = client.get("/management/registre.csv")
     assert csv.status_code == 200 and "attachment" in csv.headers["content-disposition"]
     assert "org-ab12cd34;paiement;5000;XOF;0;management;reçu 12" in csv.text
+
+
+def test_recus_et_mentions(ecran):
+    """1b.8 : les paiements deviennent des reçus, lus par « Mon compte » avec le jeton du journal."""
+    from tests.mbiling_cloud.test_management_cellules import MARIE
+    ouvrir, _, base = ecran
+    client = ouvrir(["management-admin"])
+    jeton = csrf(client.get("/management/registre").text)
+    for nature, montant in (("paiement", "5000"), ("recharge_credits", ""), ("remboursement", "-1000")):
+        assert client.post("/management/registre", data={
+            "csrf": jeton, "organisation": "org-test", "nature": nature, "montant": montant, "devise": "XOF",
+            "credits": "100" if nature == "recharge_credits" else "", "libelle": f"motif {nature}"}).status_code == 200
+    vide = client.post("/management/registre/facturation", data={"csrf": jeton, "emetteur": " "})
+    assert vide.status_code == 400 and "émetteur" in vide.text
+    ok = client.post("/management/registre/facturation", data={"csrf": jeton, "emetteur": "Mbiling SARL",
+                                                               "adresse": "Libreville\r\nGabon", "identifiants": "RCCM 1"})
+    assert ok.status_code == 200 and "Mentions des reçus enregistrées" in ok.text
+    assert journal(base)[-1] == "mentions des reçus modifiées"
+
+    assert client.get("/interne/recus", params={"utilisateur": MARIE}).status_code == 401
+    rep = client.get("/interne/recus", params={"utilisateur": MARIE}, headers={"Authorization": "Bearer jeton-journal"})
+    corps = rep.json()
+    assert corps["organisation"] == {"alias": "org-test", "nom": "Organisation de test"}
+    assert [(r["nature"], r["montant"]) for r in corps["recus"]] == [("remboursement", -1000), ("paiement", 5000)]
+    assert corps["recus"][1]["numero"].startswith("R-") and corps["recus"][1]["numero"].endswith("-000001")
+    assert corps["facturation"]["emetteur"] == "Mbiling SARL" and corps["facturation"]["adresse"] == "Libreville\nGabon"
+    autre = client.get("/interne/recus", params={"utilisateur": "inconnu"}, headers={"Authorization": "Bearer jeton-journal"})
+    assert autre.json()["organisation"] is None and autre.json()["recus"] == []

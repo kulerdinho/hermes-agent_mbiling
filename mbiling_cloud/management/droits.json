@@ -1,5 +1,5 @@
 {
-  "_note": "Rôles de Management et leurs permissions (valeurs de départ). Les rôles sont des rôles du royaume « mbiling » du serveur de comptes. « * » = toutes les permissions. « comptes.suspendre_management » (suspendre un compte qui a lui-même un rôle Management) n'est donné qu'au Super-admin. « securite_defauts » : valeurs de départ de l'écran « Sécurité » (ensuite réglées dans Management). « taches_secondes » : rythme de la copie du journal des comptes et des suppressions de comptes échues. « surveillance_defauts » : seuils et rappel de départ de l'écran « Surveillance » (ensuite réglés dans Management). « surveillance_services » : services vérifiés à chaque tour (adresse interne ; une réponse sous 500 = en marche), affichés sur la page d'état publique /etat. « surveillance_disques » : dossiers dont le disque est mesuré. « sauvegarde_defauts » : durées de conservation de départ des sauvegardes (jours pour les complètes, heures pour celles des bases), ensuite réglées dans Management → Surveillance. « abonnement_defauts » : durées de départ des états d'abonnement (essai, rappel, grâce, suspension ; en jours), ensuite réglées dans Management → Abonnements. « registre_lignes » : écritures montrées par l'écran Registre ; « registre_devise_defaut » : devise proposée pour une écriture manuelle.",
+  "_note": "Rôles de Management et leurs permissions (valeurs de départ). Les rôles sont des rôles du royaume « mbiling » du serveur de comptes. « * » = toutes les permissions. « comptes.suspendre_management » (suspendre un compte qui a lui-même un rôle Management) n'est donné qu'au Super-admin. « securite_defauts » : valeurs de départ de l'écran « Sécurité » (ensuite réglées dans Management). « taches_secondes » : rythme de la copie du journal des comptes et des suppressions de comptes échues. « surveillance_defauts » : seuils et rappel de départ de l'écran « Surveillance » (ensuite réglés dans Management). « surveillance_services » : services vérifiés à chaque tour (adresse interne ; une réponse sous 500 = en marche), affichés sur la page d'état publique /etat. « surveillance_disques » : dossiers dont le disque est mesuré. « sauvegarde_defauts » : durées de conservation de départ des sauvegardes (jours pour les complètes, heures pour celles des bases), ensuite réglées dans Management → Surveillance. « abonnement_defauts » : durées de départ des états d'abonnement (essai, rappel, grâce, suspension ; en jours), ensuite réglées dans Management → Abonnements. « registre_lignes » : écritures montrées par l'écran Registre ; « registre_devise_defaut » : devise proposée pour une écriture manuelle. « facturation_defauts » : mentions de départ des reçus (émetteur, adresse, identifiants légaux, mentions), ensuite réglées dans Management → Registre.",
   "session_minutes": 480,
   "journal_lignes": 200,
   "comptes_recherche_max": 50,
@@ -112,6 +112,12 @@
   },
   "registre_lignes": 200,
   "registre_devise_defaut": "XOF",
+  "facturation_defauts": {
+    "emetteur": "Mbiling",
+    "adresse": "",
+    "identifiants": "",
+    "mentions": "Reçu de paiement. Conservez-le : il vaut justificatif."
+  },
   "abonnement_defauts": {
     "essai_jours": 14,
     "rappel_jours": 3,

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block titre %}Mes reçus{% endblock %}
+{% block contenu %}
+<h1>Mes reçus</h1>
+{% if organisation %}
+<p class="aide">Paiements et remboursements de l'organisation <strong>{{ organisation.nom }}</strong>, du plus récent au plus
+ancien. Ouvrez un reçu pour l'imprimer ou l'enregistrer en PDF depuis votre navigateur.</p>
+<table>
+  <thead><tr><th>Reçu</th><th>Date</th><th>Nature</th><th>Montant</th><th>Motif</th></tr></thead>
+  <tbody>
+  {% for r in recus %}
+    <tr><td><a href="{{ P }}/recus/{{ r.id }}">{{ r.numero }}</a></td><td>{{ r.quand | date }}</td><td>{{ r.nature_libelle }}</td>
+        <td>{{ r.montant }} {{ r.devise }}</td><td>{{ r.libelle }}</td></tr>
+  {% else %}
+    <tr><td colspan="5">Aucun paiement enregistré pour l'instant.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="aide">Votre compte n'appartient à aucune organisation : il n'y a pas de reçu à afficher.</p>
+{% endif %}
+{% endblock %}

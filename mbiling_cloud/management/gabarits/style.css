@@ -41,3 +41,7 @@ ul { padding-left: 20px; }
 .en-ligne label { display: flex; gap: 4px; align-items: center; font-weight: 400; }
 fieldset { border: 1px solid var(--bord); border-radius: 8px; display: grid; gap: 10px; padding: 12px; }
 textarea { resize: vertical; }
+.recu { max-width: 42rem; border: 1px solid #ccc; padding: 1.5rem; background: #fff; }
+.recu .emetteur { margin-top: 0; }
+.recu th { text-align: left; width: 9rem; }
+@media print { .barre, .non-imprime, footer { display: none; } .recu { border: 0; padding: 0; } body { background: #fff; } }

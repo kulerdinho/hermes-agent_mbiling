@@ -51,5 +51,16 @@ reste au registre.</p>
   <label>Motif <input name="libelle" required maxlength="300"></label>
   <button type="submit">Inscrire</button>
 </form>
+
+<h2 class="section">Mentions des reçus</h2>
+<p class="aide">Ces informations figurent en tête et en pied de chaque reçu que les clients ouvrent dans « Mon compte ».</p>
+<form method="post" action="{{ P }}/registre/facturation" class="formulaire">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <label>Émetteur <input name="emetteur" required maxlength="1000" value="{{ facturation.emetteur }}"></label>
+  <label>Adresse <textarea name="adresse" rows="2" maxlength="1000">{{ facturation.adresse }}</textarea></label>
+  <label>Identifiants légaux (RCCM, NIF…) <input name="identifiants" maxlength="1000" value="{{ facturation.identifiants }}"></label>
+  <label>Mentions de bas de reçu <textarea name="mentions" rows="2" maxlength="1000">{{ facturation.mentions }}</textarea></label>
+  <button type="submit">Enregistrer les mentions</button>
+</form>
 {% endif %}
 {% endblock %}

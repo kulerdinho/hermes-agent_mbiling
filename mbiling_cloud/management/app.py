@@ -228,7 +228,9 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
     # Registre comptable (1b.4), dans sa propre base à côté de celle de Management.
     app.state.registre = Registre(config.base.parent / "registre.db")
     ecran_registre.installer(app, droits=droits, registre=app.state.registre, page=page, exiger=exiger,
-                             csrf_valide=csrf_valide, journaliser=stockage.journaliser, ip=_ip)
+                             csrf_valide=csrf_valide, journaliser=stockage.journaliser, ip=_ip, stockage=stockage,
+                             jeton_interne=config.journal_jeton,
+                             orchestrateur=orchestrateur if config.orchestrateur_jeton else None)
     # États d'abonnement (1b.2).
     app.state.tourner_abonnements = ecran_abonnements.installer(
         app, droits=droits, stockage=stockage, page=page, exiger=exiger, csrf_valide=csrf_valide, ip=_ip,

@@ -445,6 +445,43 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
         lignes = [l for l in (ligne_evenement(e) for e in evenements) if l is not None]
         return page("activite.html", session, lignes=lignes)
 
+    # --- Mes reçus (1b.8) ----------------------------------------------------------------------
+
+    def recus_de(session: Session) -> dict[str, Any] | Response:
+        try:
+            rep = vers_journal.get(f"{config.journal_url}/interne/recus", params={"utilisateur": session.sub})
+            rep.raise_for_status()
+            return rep.json()
+        except (httpx.HTTPError, ValueError) as erreur:
+            journal.error("reçus de %s illisibles : %s", session.sub, erreur)
+            return page("message.html", session, 502, titre="Reçus indisponibles",
+                        texte="Vos reçus sont momentanément indisponibles. Réessayez dans un instant.")
+
+    @app.get(f"{P}/recus")
+    def recus(request: Request) -> Response:
+        session = session_de(request)
+        if session is None:
+            return vers_connexion()
+        donnees_recus = recus_de(session)
+        if isinstance(donnees_recus, Response):
+            return donnees_recus
+        return page("recus.html", session, **donnees_recus)
+
+    @app.get(P + "/recus/{numero}")
+    def recu(request: Request, numero: int) -> Response:
+        session = session_de(request)
+        if session is None:
+            return vers_connexion()
+        donnees_recus = recus_de(session)
+        if isinstance(donnees_recus, Response):
+            return donnees_recus
+        trouve = next((r for r in donnees_recus.get("recus", []) if r.get("id") == numero), None)
+        if trouve is None:
+            return page("message.html", session, 404, titre="Reçu introuvable",
+                        texte="Ce reçu n'existe pas ou n'appartient pas à votre organisation.")
+        return page("recu.html", session, recu=trouve, organisation=donnees_recus["organisation"],
+                    facturation=donnees_recus["facturation"])
+
     # --- Mes données (C10) ---------------------------------------------------------------------
 
     def demande_suppression(compte: dict[str, Any]) -> dict[str, float] | None:
