@@ -32,6 +32,11 @@ CREATE TABLE IF NOT EXISTS reglages (
     cle TEXT PRIMARY KEY,
     valeur TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS droits (
+    portee TEXT PRIMARY KEY,         -- « * » : plan par défaut ; sinon l'alias d'une organisation
+    plan TEXT NOT NULL,
+    valeurs TEXT NOT NULL            -- droits du plan (JSON), poussés par Management
+);
 CREATE TABLE IF NOT EXISTS imposes (
     portee TEXT NOT NULL,            -- « * » : toutes les organisations ; sinon l'alias d'une organisation
     cle TEXT NOT NULL,
@@ -89,6 +94,7 @@ class Stockage:
         with self._verrou:
             self._db.execute("DELETE FROM membres WHERE organisation = ?", (alias,))
             self._db.execute("DELETE FROM imposes WHERE portee = ?", (alias,))
+            self._db.execute("DELETE FROM droits WHERE portee = ?", (alias,))
             self._db.execute("DELETE FROM organisations WHERE alias = ?", (alias,))
 
     # --- Membres ---------------------------------------------------------------------------------
@@ -129,3 +135,16 @@ class Stockage:
             else:
                 self._ecrire("INSERT INTO imposes (portee, cle, valeur) VALUES (?, ?, ?) "
                              "ON CONFLICT(portee, cle) DO UPDATE SET valeur = excluded.valeur", portee, cle, json.dumps(valeur))
+
+    # --- Droits du plan (1b.1) -------------------------------------------------------------------
+
+    def droits(self, portee: str) -> dict[str, Any] | None:
+        lignes = self._lire("SELECT plan, valeurs FROM droits WHERE portee = ?", portee)
+        return {"plan": lignes[0][0], "valeurs": json.loads(lignes[0][1])} if lignes else None
+
+    def poser_droits(self, portee: str, plan: str, valeurs: dict[str, Any]) -> None:
+        self._ecrire("INSERT INTO droits (portee, plan, valeurs) VALUES (?, ?, ?) ON CONFLICT(portee) DO UPDATE "
+                     "SET plan = excluded.plan, valeurs = excluded.valeurs", portee, plan, json.dumps(valeurs))
+
+    def supprimer_droits(self, portee: str) -> None:
+        self._ecrire("DELETE FROM droits WHERE portee = ?", portee)

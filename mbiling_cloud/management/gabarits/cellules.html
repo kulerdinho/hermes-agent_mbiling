@@ -13,7 +13,9 @@ prochaine requête de ses membres. La cellule d'accueil sert aussi la page de co
   {% for c in cellules %}
     <tr>
       <td><strong>{{ c.nom }}</strong><br><code>{{ c.alias }}</code>{% if c.accueil %} · accueil{% endif %}{% if c.toujours_active %} · toujours active{% endif %}
-        <br><a href="{{ P }}/cellules/{{ c.alias }}/imposes">Réglages imposés</a></td>
+        <br><a href="{{ P }}/cellules/{{ c.alias }}/imposes">Réglages imposés</a>
+        {% if c.plan is defined %}<br>Plan : <strong>{{ c.plan or "—" }}</strong>{% if not c.plan_propre %} (par défaut){% endif %}
+        {% if session.peut("plans.modifier") %}<a href="{{ P }}/plans#organisations">changer</a>{% endif %}{% endif %}</td>
       <td>{% if c.etat == "active" %}<span class="ok">{{ libelles[c.etat] }}</span>{% elif c.etat == "erreur" %}<span class="erreurs">{{ libelles[c.etat] }}</span>{% else %}{{ libelles.get(c.etat, c.etat) }}{% endif %}
         {% if c.erreur %}<br><small>{{ c.erreur }}</small>{% endif %}</td>
       <td>{{ c.activite | date }}</td>

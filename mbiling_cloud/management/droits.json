@@ -25,7 +25,9 @@
         "cellules.voir",
         "cellules.modifier",
         "surveillance.voir",
-        "surveillance.modifier"
+        "surveillance.modifier",
+        "plans.voir",
+        "plans.modifier"
       ]
     },
     "management-support": {
@@ -37,7 +39,8 @@
         "comptes.voir",
         "securite.voir",
         "cellules.voir",
-        "surveillance.voir"
+        "surveillance.voir",
+        "plans.voir"
       ]
     },
     "management-lecteur": {

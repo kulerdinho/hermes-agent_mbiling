@@ -1,0 +1,21 @@
+{
+  "_note": "Plans de départ (1b.1), chargés une seule fois dans Management ; ensuite modifiés dans Management → Plans. Les droits viennent de mbiling_cloud/catalogue_droits.json ; une limite ou un quota null = illimité. « defaut » : plan d'une organisation à qui aucun plan n'a été donné. Les prix viendront avec la facturation (1b.2, 1b.3).",
+  "defaut": "essai",
+  "plans": {
+    "essai": {
+      "libelle": "Essai",
+      "droits": {"utilisateurs_max": null, "etapes_max": null, "sous_agents_paralleles": null, "memoire_agent": true,
+                 "messageries": false, "credits_ia_mois": null}
+    },
+    "solo": {
+      "libelle": "Solo",
+      "droits": {"utilisateurs_max": 1, "etapes_max": 150, "sous_agents_paralleles": 4, "memoire_agent": true,
+                 "messageries": true, "credits_ia_mois": 5000}
+    },
+    "equipe": {
+      "libelle": "Équipe",
+      "droits": {"utilisateurs_max": 25, "etapes_max": 250, "sous_agents_paralleles": 10, "memoire_agent": true,
+                 "messageries": true, "credits_ia_mois": 50000}
+    }
+  }
+}

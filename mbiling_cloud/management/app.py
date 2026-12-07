@@ -50,7 +50,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from . import ecran_surveillance, securite, taches
+from . import ecran_plans, ecran_surveillance, securite, taches
 from .emails import envoyer, envoyer_essai
 from .keycloak import ErreurComptes, Keycloak
 from .relais_client import Relais
@@ -216,10 +216,14 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
         app, droits=droits, stockage=stockage, page=page, exiger=exiger, csrf_valide=csrf_valide, ip=_ip,
         envoyeur=envoyeur_alertes, client=httpx.Client(timeout=5, transport=transport_sondes),
         dossier=config.base.parent)
+    # Plans et droits (1b.1).
+    app.state.synchroniser_plans = ecran_plans.installer(
+        app, stockage=stockage, page=page, exiger=exiger, csrf_valide=csrf_valide, ip=_ip, orchestrateur=orchestrateur,
+        actif=bool(config.orchestrateur_jeton), depart=ICI / "plans.json")
     if config.taches:
         app.state.arret_taches = taches.demarrer(float(droits.get("taches_secondes", 60)),
                                                  [app.state.importer_evenements, app.state.executer_suppressions,
-                                                  app.state.surveiller])
+                                                  app.state.surveiller, app.state.synchroniser_plans])
 
     # --- Connexion -----------------------------------------------------------------------------
 

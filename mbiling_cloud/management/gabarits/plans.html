@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block titre %}Plans{% endblock %}
+{% block contenu %}
+<h1>Plans</h1>
+<p class="aide">Un plan est une liste de droits. Chaque organisation a un plan (sinon le plan par défaut). Les droits qui portent sur
+l'agent (étapes, sous-agents, mémoire) sont imposés tout de suite aux cellules de l'organisation, sans redémarrage ; les
+« Réglages imposés » d'une organisation (écran Cellules) passent avant. Les prix viendront avec la facturation.</p>
+{% set modifiable = session.peut("plans.modifier") %}
+{% set oui_non = {True: "Oui", False: "Non"} %}
+
+<table>
+  <thead><tr><th>Droit</th>{% for id, p in plans.plans.items() %}<th>{{ p.libelle }}{% if id == plans.defaut %}<br><small>par défaut</small>{% endif %}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for e in catalogue %}
+    <tr><td>{{ e.libelle }}{% if e.applique %}<br><small>{{ e.applique }}</small>{% endif %}</td>
+    {% for id, p in plans.plans.items() %}{% set v = p.droits.get(e.cle) %}
+      <td>{% if e.type == "interrupteur" %}{{ oui_non.get(v, "Non") }}{% elif v is none %}illimité{% else %}{{ v }}{% if e.unite %} {{ e.unite }}{% endif %}{% endif %}</td>
+    {% endfor %}</tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+{% for id, p in plans.plans.items() %}
+<h2 class="section">Plan « {{ p.libelle }} » <small><code>{{ id }}</code></small></h2>
+<form method="post" action="{{ P }}/plans/{{ id }}" class="formulaire">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <label>Nom du plan <input name="libelle" required value="{{ p.libelle }}" {% if not modifiable %}disabled{% endif %}></label>
+  {% for e in catalogue %}{% set v = p.droits.get(e.cle) %}
+  <label>{{ e.libelle }}
+    {% if e.type == "interrupteur" %}
+    <select name="d:{{ e.cle }}" {% if not modifiable %}disabled{% endif %}>
+      <option value="oui" {% if v %}selected{% endif %}>Oui</option>
+      <option value="non" {% if not v %}selected{% endif %}>Non</option>
+    </select>
+    {% else %}
+    <input name="d:{{ e.cle }}" inputmode="numeric" value="{{ v if v is not none else '' }}" placeholder="vide : illimité" {% if not modifiable %}disabled{% endif %}>
+    {% endif %}
+  </label>
+  {% endfor %}
+  {% if modifiable %}<button type="submit">Enregistrer ce plan</button>{% endif %}
+</form>
+{% endfor %}
+
+{% if modifiable %}
+<h2 class="section">Plan par défaut</h2>
+<form method="post" action="{{ P }}/plans/defaut" class="formulaire">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <label>Plan des organisations à qui aucun plan n'a été donné
+    <select name="plan">{% for id, p in plans.plans.items() %}<option value="{{ id }}" {% if id == plans.defaut %}selected{% endif %}>{{ p.libelle }}</option>{% endfor %}</select>
+  </label>
+  <button type="submit">Enregistrer</button>
+</form>
+
+<h2 class="section" id="organisations">Plan de chaque organisation</h2>
+{% if organisations is none %}
+<p class="aide">La liste des organisations n'est pas disponible (orchestrateur injoignable).</p>
+{% else %}
+{% for o in organisations %}
+<form method="post" action="{{ P }}/cellules/{{ o.alias }}/plan" class="formulaire">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <label>{{ o.nom }} <code>{{ o.alias }}</code>
+    <select name="plan">
+      <option value="" {% if o.alias not in abonnements %}selected{% endif %}>Plan par défaut ({{ plans.plans[plans.defaut].libelle }})</option>
+      {% for id, p in plans.plans.items() %}<option value="{{ id }}" {% if abonnements.get(o.alias) == id %}selected{% endif %}>{{ p.libelle }}</option>{% endfor %}
+    </select>
+  </label>
+  <button type="submit" class="secondaire">Appliquer</button>
+</form>
+{% endfor %}
+{% endif %}
+
+<h2 class="section">Nouveau plan</h2>
+<form method="post" action="{{ P }}/plans/nouveau" class="formulaire">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <label>Identifiant <input name="id" required pattern="[a-z0-9-]{2,30}" placeholder="ex. pro"></label>
+  <label>Nom <input name="libelle" required placeholder="ex. Pro"></label>
+  <label>Copier les droits de
+    <select name="copie_de">{% for id, p in plans.plans.items() %}<option value="{{ id }}">{{ p.libelle }}</option>{% endfor %}</select>
+  </label>
+  <button type="submit">Créer</button>
+</form>
+{% endif %}
+{% endblock %}

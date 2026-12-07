@@ -1,0 +1,50 @@
+{
+  "_note": "Droits nommés dont sont faits les plans (1b.1). type : interrupteur (oui/non), limite (nombre ; vide = illimité), quota (quantité par période ; vide = illimité). « config » : réglage du moteur que ce droit impose aux cellules de l'organisation (plan de configuration, 1a.6). « applique » : où le droit est appliqué quand il ne passe pas par la configuration. Lu par Management (écran Plans) et par l'orchestrateur.",
+  "droits": [
+    {
+      "cle": "utilisateurs_max",
+      "libelle": "Membres au plus dans l'organisation",
+      "type": "limite",
+      "min": 1,
+      "max": 100000,
+      "applique": "au rattachement d'un compte"
+    },
+    {
+      "cle": "etapes_max",
+      "libelle": "Étapes au plus par demande",
+      "type": "limite",
+      "min": 5,
+      "max": 1000,
+      "config": "agent.max_turns"
+    },
+    {
+      "cle": "sous_agents_paralleles",
+      "libelle": "Sous-agents en parallèle",
+      "type": "limite",
+      "min": 1,
+      "max": 50,
+      "config": "delegation.max_concurrent_children"
+    },
+    {
+      "cle": "memoire_agent",
+      "libelle": "Mémoire de l'agent entre les conversations",
+      "type": "interrupteur",
+      "config": "memory.memory_enabled"
+    },
+    {
+      "cle": "messageries",
+      "libelle": "Messageries (Telegram, Slack, Discord, WhatsApp)",
+      "type": "interrupteur",
+      "applique": "à venir (phase 1d)"
+    },
+    {
+      "cle": "credits_ia_mois",
+      "libelle": "Crédits d'IA inclus par mois",
+      "type": "quota",
+      "unite": "crédits",
+      "min": 0,
+      "max": 100000000,
+      "applique": "à venir (quotas, 1b.7)"
+    }
+  ]
+}

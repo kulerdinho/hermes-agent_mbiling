@@ -322,3 +322,40 @@ def test_le_ticket_websocket_porte_l_organisation(monkeypatch):
     assert ticket.startswith("org-abc.") and ws_tickets.consume_ticket(ticket)["user_id"] == "u"
     monkeypatch.delenv("MBILING_ORGANISATION")
     assert "." not in ws_tickets.mint_ticket(user_id="u", provider="p")
+
+
+def test_les_droits_du_plan_deviennent_des_reglages_imposes_et_limitent_les_membres(orch, tmp_path):
+    client, comptes, docker, _, app = orch
+    import mbiling_yaml as yaml
+    entete = {"Authorization": f"Bearer {JETON}"}
+
+    def gere(alias):
+        return yaml.safe_load((tmp_path / "cellules" / alias / "gere" / "config.yaml").read_text(encoding="utf-8"))
+
+    tous_droits = {"utilisateurs_max": 2, "etapes_max": 100, "sous_agents_paralleles": None, "memoire_agent": False,
+                   "messageries": False, "credits_ia_mois": None}
+    refus = client.put("/interne/droits/toutes", json={"plan": "essai", "droits": {**tous_droits, "etapes_max": 1}},
+                       headers=entete)
+    assert refus.status_code == 400
+    assert client.put("/interne/droits/toutes", json={"plan": "essai", "droits": tous_droits}, headers=entete).status_code == 200
+    g = gere("org-test")
+    assert g["agent"] == {"max_turns": 100} and g["memory"] == {"memory_enabled": False}
+    assert "delegation" not in g  # limite vide : rien d'imposé
+    # Les réglages imposés propres à l'organisation passent avant le plan.
+    client.put("/interne/imposes/org-test", json={"agent.max_turns": "40"}, headers=entete)
+    assert gere("org-test")["agent"] == {"max_turns": 40}
+    client.put("/interne/imposes/org-test", json={"agent.max_turns": None}, headers=entete)
+    # Plan propre à l'organisation, visible dans la liste.
+    client.put("/interne/droits/org-test", json={"plan": "equipe", "droits": {**tous_droits, "etapes_max": 250}}, headers=entete)
+    assert gere("org-test")["agent"] == {"max_turns": 250}
+    ligne = next(c for c in client.get("/interne/cellules", headers=entete).json()["cellules"] if c["alias"] == "org-test")
+    assert ligne["plan"] == "equipe" and ligne["plan_propre"] is True
+    # Limite de membres : 2 au plus.
+    for sub in ("u-1", "u-2"):
+        assert client.post("/interne/membres", json={"sub": sub, "organisation": "org-test"}, headers=entete).status_code == 200
+    plein = client.post("/interne/membres", json={"sub": "u-3", "organisation": "org-test"}, headers=entete)
+    assert plein.status_code == 409 and "maximum" in plein.json()["erreur"]
+    assert client.post("/interne/membres", json={"sub": "u-1", "organisation": "org-test"}, headers=entete).status_code == 200
+    # Retour au plan par défaut.
+    assert client.delete("/interne/droits/org-test", headers=entete).status_code == 200
+    assert gere("org-test")["agent"] == {"max_turns": 100}

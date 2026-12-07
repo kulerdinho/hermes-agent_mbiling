@@ -46,6 +46,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from ..management.keycloak import ErreurComptes, Keycloak
 from .cellules import ALIAS, ConfigCellules, Parc, memoire_octets, nouvel_alias
+from .. import plans_droits
 from .imposes import TOUTES, charger_catalogue, effectifs, initialiser, verifier
 from .docker_client import Docker
 from .stockage import Stockage
@@ -156,8 +157,17 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
         stockage.poser_imposes(TOUTES, {"approvals.mode": stockage.reglages()["approbations"]})
     initialiser(catalogue, stockage)
 
+    catalogue_droits = plans_droits.charger_catalogue()
+
+    def droits_de(alias: str) -> dict[str, Any]:
+        """Droits du plan de l'organisation (ou du plan par défaut) ; vides tant que Management n'a rien poussé."""
+        return stockage.droits(alias) or stockage.droits(TOUTES) or {"plan": None, "valeurs": {}}
+
     def imposes_de(alias: str) -> dict[str, Any]:
-        return effectifs(catalogue, stockage.imposes(TOUTES), stockage.imposes(alias))
+        # Valeurs communes ← droits du plan ← réglages imposés propres à l'organisation (Management).
+        du_plan = plans_droits.configuration(catalogue_droits, droits_de(alias)["valeurs"])
+        return {**effectifs(catalogue, stockage.imposes(TOUTES), {}), **du_plan,
+                **effectifs(catalogue, {}, stockage.imposes(alias))}
 
     parc = Parc(config.cellules, stockage, Docker(config.docker, transport_docker), reglages, imposes=imposes_de,
                 http=vers_cellules)
@@ -276,7 +286,8 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
         lignes = []
         for org in stockage.organisations():
             lignes.append({**org, "accueil": not org["geree"], "etat": parc.etat(org), "activite": parc.activite(org["alias"]),
-                           "erreur": parc.derniere_erreur(org["alias"]), "membres_liste": stockage.membres(org["alias"])})
+                           "erreur": parc.derniere_erreur(org["alias"]), "membres_liste": stockage.membres(org["alias"]),
+                           "plan": droits_de(org["alias"])["plan"], "plan_propre": stockage.droits(org["alias"]) is not None})
         return JSONResponse({"cellules": lignes, "reglages": reglages()})
 
     @app.post("/interne/cellules/{alias}/{action}")
@@ -315,6 +326,12 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
         sub, alias = str(corps.get("sub", "")).strip(), str(corps.get("organisation", "")).strip()
         if not sub or stockage.organisation(alias) is None:
             return JSONResponse({"erreur": "compte ou organisation inconnu"}, status_code=400)
+        droits = droits_de(alias)
+        plafond = droits["valeurs"].get("utilisateurs_max")
+        deja = {m["sub"] for m in stockage.membres(alias)}
+        if plafond is not None and sub not in deja and len(deja) >= int(plafond):
+            return JSONResponse({"erreur": f"L'organisation a déjà {len(deja)} membre(s) : c'est le maximum de son "
+                                          f"plan ({droits['plan']}). Changez de plan pour en ajouter."}, status_code=409)
         stockage.rattacher(sub, alias, str(corps.get("nom", ""))[:120])
         return JSONResponse({"ok": True})
 
@@ -341,6 +358,39 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
         return {"catalogue": catalogue, "communs": stockage.imposes(TOUTES),
                 "valeurs": stockage.imposes(portee),
                 "effectifs": imposes_de(portee) if portee != TOUTES else stockage.imposes(TOUTES)}
+
+    @app.put("/interne/droits/{nom}")
+    async def poser_droits(nom: str, request: Request) -> Response:
+        """Management pousse le plan d'une organisation (« toutes » : le plan par défaut) et ses droits."""
+        if not autorise(request):
+            return refus()
+        portee = portee_de(nom)
+        if portee is None:
+            return JSONResponse({"erreur": "organisation inconnue"}, status_code=404)
+        corps = await request.json()
+        plan = str(corps.get("plan", "")).strip()
+        valeurs, erreurs = plans_droits.verifier(catalogue_droits, corps.get("droits") or {})
+        if not plan:
+            erreurs.append("plan manquant")
+        if erreurs:
+            return JSONResponse({"erreurs": erreurs}, status_code=400)
+        stockage.poser_droits(portee, plan, valeurs)
+        if portee == TOUTES:
+            parc.ecrire_tous_verrous()
+        else:
+            parc.ecrire_verrous(portee)
+        return JSONResponse({"plan": plan, "droits": valeurs})
+
+    @app.delete("/interne/droits/{nom}")
+    def retirer_droits(nom: str, request: Request) -> Response:
+        """L'organisation revient au plan par défaut."""
+        if not autorise(request):
+            return refus()
+        if nom == "toutes" or stockage.organisation(nom) is None:
+            return JSONResponse({"erreur": "organisation inconnue"}, status_code=404)
+        stockage.supprimer_droits(nom)
+        parc.ecrire_verrous(nom)
+        return JSONResponse({"ok": True})
 
     @app.get("/interne/imposes/{nom}")
     def lire_imposes(nom: str, request: Request) -> Response:
