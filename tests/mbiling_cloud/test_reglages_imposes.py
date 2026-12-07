@@ -74,3 +74,43 @@ def test_le_terminal_impose_ne_se_change_pas(cellule):
     assert rep.status_code == 403 and "imposé" in rep.json()["detail"]
     from mbiling_cli.config import load_config
     assert load_config()["terminal"]["backend"] == "mbiling_mains"
+
+
+def test_niveau_toute_action_sur_le_pc(cellule):
+    """1c.5 : au niveau « ecritures », toute commande et toute écriture sur le PC passent par
+    l'approbation ; les lectures restent libres ; « toujours » ne vaut que pour la même action."""
+    _, gere = cellule
+    from plugins.mbiling_mains.approbation import avant_outil
+    assert avant_outil("terminal", {"command": "ls"}) is None  # par défaut : règle commune
+    (gere / "config.yaml").write_text("terminal:\n  backend: mbiling_mains\nmains:\n  approbation: ecritures\n",
+                                      encoding="utf-8")
+    managed_scope.invalidate_managed_cache()
+    d = avant_outil("terminal", {"command": "ls -la"})
+    assert d["action"] == "approve" and "ls -la" in d["message"] and d["rule_key"].startswith("mains:terminal:")
+    assert avant_outil("terminal", {"command": "rm x"})["rule_key"] != d["rule_key"]
+    assert avant_outil("write_file", {"path": "/c/a.txt", "content": "x"})["action"] == "approve"
+    assert avant_outil("patch", {"path": "/c/a.txt"})["action"] == "approve"
+    assert avant_outil("read_file", {"path": "/c/a.txt"}) is None
+    assert avant_outil("search_files", {"pattern": "x"}) is None
+    # Sans les Mains (terminal non imposé), le niveau ne s'applique pas.
+    (gere / "config.yaml").write_text("mains:\n  approbation: ecritures\n", encoding="utf-8")
+    managed_scope.invalidate_managed_cache()
+    assert avant_outil("terminal", {"command": "ls"}) is None
+
+
+def test_le_plugin_des_mains_enregistre_le_controle():
+    import plugins.mbiling_mains as mains
+
+    class Ctx:
+        def __init__(self):
+            self.hooks = []
+
+        def register_terminal_environment_provider(self, _):
+            pass
+
+        def register_hook(self, nom, fn, **_):
+            self.hooks.append(nom)
+
+    ctx = Ctx()
+    mains.register(ctx)
+    assert ctx.hooks == ["pre_tool_call"]

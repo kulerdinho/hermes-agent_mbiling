@@ -15,6 +15,17 @@
       "toujours_impose": true
     },
     {
+      "cle": "mains.approbation",
+      "libelle": "Approbation des actions sur le PC",
+      "aide": "Concerne ce que l'agent fait sur l'ordinateur de l'utilisateur (les Mains). Les lectures restent libres.",
+      "type": "choix",
+      "options": {
+        "risque": "Actions risquées seulement : la règle d'approbation ci-dessus s'applique",
+        "ecritures": "Toute action : chaque commande et chaque écriture de fichier sur le PC est confirmée"
+      },
+      "defaut": "risque"
+    },
+    {
       "cle": "approvals.cron_mode",
       "libelle": "Tâches planifiées : commandes à risque",
       "aide": "Personne n'est là pour confirmer pendant une tâche planifiée.",
