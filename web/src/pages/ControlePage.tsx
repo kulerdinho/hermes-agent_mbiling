@@ -9,6 +9,7 @@ import { Activity, CirclePause, CirclePlay, Coins, Hand, Loader2, MessageCircle,
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 
+import { EcranNavigateurPC } from "@/components/EcranNavigateurPC";
 import { GatewayClient } from "@/lib/gatewayClient";
 import { ilYa, useActivite } from "@/lib/mbiling-activite";
 import { cn } from "@/lib/utils";
@@ -263,6 +264,8 @@ export default function ControlePage() {
           </ul>
         </Panneau>
       )}
+
+      <EcranNavigateurPC />
 
       <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
         <Panneau
