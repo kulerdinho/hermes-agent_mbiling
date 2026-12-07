@@ -79,6 +79,87 @@ services:
     networks:
       - interne
 
+  # Orchestrateur des cellules (1a.4) : une cellule par organisation. La passerelle lui demande, pour
+  # chaque requête, la cellule du compte (forward_auth) ; il crée, réveille et met en veille les
+  # cellules par le mandataire Docker ci-dessous. Réglages dans Management (écran « Cellules »).
+  # Conception : docs/mbiling/orchestrateur-cellules.md.
+  orchestrateur:
+    image: ${MBILING_IMAGE_MOTEUR:?voir .env.exemple}
+    restart: unless-stopped
+    command: ["/opt/mbiling/.venv/bin/python", "-m", "uvicorn", "mbiling_cloud.orchestrateur.app:creer_app",
+              "--factory", "--host", "0.0.0.0", "--port", "8120", "--log-level", "warning"]
+    environment:
+      MBILING_ORCH_JETON: ${MBILING_ORCH_JETON:?généré par installer.sh}
+      MBILING_ORCH_CLE: ${MBILING_ORCH_CLE:?généré par installer.sh}
+      MBILING_ORCH_BASE: /opt/data/orchestrateur.db
+      MBILING_ORCH_DOCKER: http://docker:2375
+      MBILING_ORCH_COMPTES_INTERNE: http://comptes:8080/comptes
+      MBILING_ORCH_EMETTEUR: https://${MBILING_DOMAINE}/comptes/realms/mbiling
+      MBILING_ORCH_ROYAUME: mbiling
+      MBILING_ORCH_ACCUEIL: ${MBILING_ORGANISATION:?voir .env.exemple}
+      MBILING_ORCH_ACCUEIL_HOTE: cellule
+      MBILING_ORCH_IMAGE: ${MBILING_IMAGE_MOTEUR:?voir .env.exemple}
+      MBILING_ORCH_RESEAU: mbiling_interne
+      MBILING_ORCH_DONNEES_HOTE: ${MBILING_DONNEES:?voir .env.exemple}
+      MBILING_ORCH_DEPOT_HOTE: ${MBILING_DEPOT:?posé par installer.sh}
+      MBILING_DOMAINE: ${MBILING_DOMAINE:?voir .env.exemple}
+      MBILING_PROFILS: ${MBILING_PROFILS:-}
+      MBILING_MODELE: ${MBILING_MODELE:-}
+      MBILING_IA_URL: ${MBILING_IA_URL:-}
+      MBILING_MODELE_SECOURS: ${MBILING_MODELE_SECOURS:-}
+      MBILING_MODELE_VISION: ${MBILING_MODELE_VISION:-}
+      MBILING_CLE_IA_VARIABLE: ${MBILING_CLE_IA_VARIABLE:-}
+      MBILING_CLE_IA: ${MBILING_CLE_IA:-}
+      MBILING_RELAIS_JETON_INTERNE: ${MBILING_RELAIS_JETON_INTERNE:?généré par installer.sh}
+      # Variables transmises telles quelles à chaque nouvelle cellule (mêmes valeurs que le service « cellule »).
+      MBILING_ORCH_ENV_CELLULE: >-
+        MBILING_DASHBOARD_BASIC_AUTH_USERNAME MBILING_DASHBOARD_BASIC_AUTH_PASSWORD_HASH
+        MBILING_DASHBOARD_BASIC_AUTH_SECRET MBILING_DASHBOARD_OIDC_ISSUER MBILING_DASHBOARD_OIDC_CLIENT_ID
+        MBILING_DASHBOARD_OIDC_CLIENT_SECRET MBILING_RELAIS_URL MBILING_RELAIS_JETON MBILING_RELAIS_URL_PUBLIQUE
+        MBILING_TERMINAL_IMPOSE MBILING_WRITE_SAFE_ROOT
+      MBILING_DASHBOARD_BASIC_AUTH_USERNAME: ${MBILING_CELLULE_BASIC_IDENTIFIANT:-}
+      MBILING_DASHBOARD_BASIC_AUTH_PASSWORD_HASH: ${MBILING_CELLULE_BASIC_EMPREINTE:-}
+      MBILING_DASHBOARD_BASIC_AUTH_SECRET: ${MBILING_CONNEXION_SECRET:?généré par installer.sh}
+      MBILING_DASHBOARD_OIDC_ISSUER: ${MBILING_CELLULE_OIDC_EMETTEUR:-}
+      MBILING_DASHBOARD_OIDC_CLIENT_ID: ${MBILING_CELLULE_OIDC_CLIENT:-}
+      MBILING_DASHBOARD_OIDC_CLIENT_SECRET: ${MBILING_CELLULE_OIDC_SECRET:-}
+      MBILING_RELAIS_URL: http://relais:8000
+      MBILING_RELAIS_JETON: ${MBILING_RELAIS_JETON_INTERNE:?généré par installer.sh}
+      MBILING_RELAIS_URL_PUBLIQUE: wss://${MBILING_DOMAINE}/mains
+      MBILING_TERMINAL_IMPOSE: ${MBILING_TERMINAL_CELLULE:-mbiling_mains}
+      MBILING_WRITE_SAFE_ROOT: ""
+    volumes:
+      - ../mbiling_cloud:/opt/mbiling/mbiling_cloud:ro
+      - ./cellule:/opt/mbiling-serveur/cellule:ro
+      - ${MBILING_DONNEES}/orchestrateur:/opt/data
+      - ${MBILING_DONNEES}/cellules:/cellules
+      - ${MBILING_SAUVEGARDES:?voir .env.exemple}/cellules-supprimees:/sauvegardes/cellules-supprimees
+    mem_limit: 256m
+    depends_on:
+      - docker
+    networks:
+      - interne
+      - pilotage
+
+  # Mandataire du socket Docker : seul l'orchestrateur le joint (réseau « pilotage », jamais les
+  # cellules) ; il n'ouvre que les conteneurs et leur exécution, pas les images, volumes ni le système.
+  docker:
+    image: ${MBILING_IMAGE_PROXY_DOCKER:-tecnativa/docker-socket-proxy:v0.4.1}
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      POST: 1
+      EXEC: 1
+      ALLOW_START: 1
+      ALLOW_STOP: 1
+      ALLOW_RESTARTS: 1
+      LOG_LEVEL: warning
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    mem_limit: 64m
+    networks:
+      - pilotage
+
   # Mbiling Comptes, partie identité (phase 1, lot 1) : Keycloak, servi par la passerelle sous
   # /comptes. Inscription, connexion (email, puis Google et Apple), double authentification,
   # mot de passe oublié. Démarré par installer.sh seulement si MBILING_COMPTES=1.
@@ -136,6 +217,9 @@ services:
       # Écran Comptes : PC d'un compte, et leur révocation quand on le suspend.
       MBILING_RELAIS_URL: http://relais:8000
       MBILING_RELAIS_JETON: ${MBILING_RELAIS_JETON_INTERNE:?généré par installer.sh}
+      # Écran Cellules : pilotage de l'orchestrateur.
+      MBILING_ORCHESTRATEUR_URL: http://orchestrateur:8120
+      MBILING_ORCHESTRATEUR_JETON: ${MBILING_ORCH_JETON:?généré par installer.sh}
       # Importés une seule fois, à la création de la base de Management (puis vidés dans .env).
       MBILING_EMAIL_SERVEUR: ${MBILING_EMAIL_SERVEUR:-}
       MBILING_EMAIL_PORT: ${MBILING_EMAIL_PORT:-}
@@ -210,3 +294,6 @@ volumes:
 
 networks:
   interne:
+  # Orchestrateur <-> mandataire Docker seulement.
+  pilotage:
+    internal: true

@@ -46,7 +46,7 @@ kc update "clients/$id_cellule" -r mbiling \
 	-s "redirectUris=[\"https://$MBILING_DOMAINE/auth/callback\"]" \
 	-s "webOrigins=[\"https://$MBILING_DOMAINE\"]" \
 	-s "frontchannelLogout=false" \
-	-s "attributes.\"backchannel.logout.url\"=http://cellule:9119/auth/backchannel-logout" \
+	-s "attributes.\"backchannel.logout.url\"=http://orchestrateur:8120/interne/backchannel-logout" \
 	-s "attributes.\"backchannel.logout.session.required\"=true"
 
 # Inscription libre : se règle dans Management (écran « Sécurité ») ; fermée à la création du royaume

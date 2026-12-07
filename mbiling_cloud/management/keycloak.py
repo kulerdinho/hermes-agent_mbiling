@@ -63,13 +63,14 @@ class Keycloak:
             raise ErreurComptes("clé de signature inconnue")
         return self._cles[kid].key
 
-    def verifier(self, jeton: str, *, audience: str | None) -> dict[str, Any]:
-        """Vérifie signature, émetteur, dates (et audience si donnée) ; rend le contenu du jeton."""
+    def verifier(self, jeton: str, *, audience: str | None, expiration: bool = True) -> dict[str, Any]:
+        """Vérifie signature, émetteur, dates (et audience si donnée) ; rend le contenu du jeton.
+        ``expiration=False`` accepte un jeton expiré (aiguillage : la cellule le rafraîchit ou le refuse)."""
         try:
             entete = jwt.get_unverified_header(jeton)
             return jwt.decode(jeton, self._cle(entete.get("kid", "")), algorithms=["RS256", "ES256"],
                               issuer=self.emetteur, audience=audience, leeway=60,
-                              options={"verify_aud": audience is not None})
+                              options={"verify_aud": audience is not None, "verify_exp": expiration})
         except jwt.PyJWTError as erreur:
             raise ErreurComptes(f"jeton refusé : {erreur}") from erreur
 

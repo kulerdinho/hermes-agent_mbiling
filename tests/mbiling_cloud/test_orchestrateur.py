@@ -1,0 +1,285 @@
+"""Orchestrateur des cellules (1a.4) : aiguillage par compte, création d'une cellule par organisation,
+réveil, veille, plafond, déconnexion poussée, pilotage par Management. Docker, le serveur de comptes
+et les cellules sont simulés (httpx.MockTransport), avec de vrais jetons signés RSA."""
+from __future__ import annotations
+
+import json
+import re
+import time
+from pathlib import Path
+
+import httpx
+import jwt
+import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi.testclient import TestClient
+
+from mbiling_cloud.orchestrateur.app import Config, creer_app
+from mbiling_cloud.orchestrateur.cellules import ConfigCellules, section_ia
+
+EMETTEUR = "https://exemple.test/comptes/realms/mbiling"
+JETON = "jeton-management"
+
+
+class FauxComptes:
+    def __init__(self) -> None:
+        self.cle = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+    def jeton(self, sub: str, **plus) -> str:
+        base = {"iss": EMETTEUR, "sub": sub, "iat": int(time.time()), "exp": int(time.time()) + 300, "name": sub.title()}
+        return jwt.encode({**base, **plus}, self.cle, algorithm="RS256", headers={"kid": "k1"})
+
+    def __call__(self, requete: httpx.Request) -> httpx.Response:
+        if requete.url.path.endswith("/protocol/openid-connect/certs"):
+            jwk = json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(self.cle.public_key()))
+            return httpx.Response(200, json={"keys": [{**jwk, "kid": "k1", "use": "sig", "alg": "RS256"}]})
+        return httpx.Response(404)
+
+
+class FauxDocker:
+    def __init__(self, cellules: Path) -> None:
+        self.conteneurs: dict[str, dict] = {}
+        self.commandes: list[list[str]] = []
+        self.arrets: list[str] = []
+        self.cellules = cellules
+
+    def __call__(self, requete: httpx.Request) -> httpx.Response:
+        chemin, methode = requete.url.path.removeprefix("/v1.43"), requete.method
+        if chemin == "/containers/create":
+            nom = requete.url.params["name"]
+            self.conteneurs[nom] = {"etat": "created", "spec": json.loads(requete.content)}
+            return httpx.Response(201, json={"Id": nom})
+        if m := re.fullmatch(r"/containers/([^/]+)/json", chemin):
+            c = self.conteneurs.get(m[1])
+            return httpx.Response(200, json={"State": {"Status": c["etat"]}}) if c else httpx.Response(404)
+        if m := re.fullmatch(r"/containers/([^/]+)/(start|stop|restart)", chemin):
+            if m[1] not in self.conteneurs:
+                return httpx.Response(404)
+            self.conteneurs[m[1]]["etat"] = "exited" if m[2] == "stop" else "running"
+            if m[2] == "stop":
+                self.arrets.append(m[1])
+            return httpx.Response(204)
+        if (m := re.fullmatch(r"/containers/([^/]+)", chemin)) and methode == "DELETE":
+            self.conteneurs.pop(m[1], None)
+            return httpx.Response(204)
+        if m := re.fullmatch(r"/containers/([^/]+)/exec", chemin):
+            commande = json.loads(requete.content)["Cmd"]
+            self.commandes.append(commande)
+            if commande[1:3] == ["profile", "create"]:
+                org = m[1].removeprefix("mbiling-cellule-")
+                (self.cellules / org / "data" / "profiles" / commande[3]).mkdir(parents=True)
+            return httpx.Response(201, json={"Id": "e1"})
+        if chemin == "/exec/e1/start":
+            return httpx.Response(200, content=b"\x01\x00\x00\x00\x00\x00\x00\x02ok")
+        if chemin == "/exec/e1/json":
+            return httpx.Response(200, json={"ExitCode": 0})
+        return httpx.Response(404)
+
+
+class FaussesCellules:
+    def __init__(self, docker: FauxDocker) -> None:
+        self.docker = docker
+        self.deconnexions: list[str] = []
+
+    def __call__(self, requete: httpx.Request) -> httpx.Response:
+        hote = requete.url.host
+        allumee = hote == "cellule" or self.docker.conteneurs.get(hote, {}).get("etat") == "running"
+        if not allumee:
+            raise httpx.ConnectError("injoignable")
+        if requete.url.path == "/api/status":
+            return httpx.Response(200, json={})
+        if requete.url.path == "/auth/backchannel-logout":
+            self.deconnexions.append(hote)
+            return httpx.Response(200)
+        return httpx.Response(404)
+
+
+@pytest.fixture
+def orch(tmp_path):
+    cellules = tmp_path / "cellules"
+    modele = tmp_path / "modele"
+    (modele / "skins").mkdir(parents=True)
+    (modele / "modele-config.yaml").write_text("# modèle\n@IA@\n\nterminal:\n  backend: mbiling_mains\n", encoding="utf-8")
+    (modele / "skins" / "mbiling.yaml").write_text("name: mbiling\n", encoding="utf-8")
+    comptes, docker = FauxComptes(), FauxDocker(cellules)
+    reseau_cellules = FaussesCellules(docker)
+    config = Config(
+        jeton=JETON, cle="o" * 40, base=tmp_path / "orch.db", docker="http://docker:2375",
+        comptes_interne="http://comptes:8080/comptes", emetteur=EMETTEUR, royaume="mbiling",
+        accueil="org-test", accueil_hote="cellule", taches=False,
+        cellules=ConfigCellules(
+            image="mbiling-moteur:test", reseau="mbiling_interne", domaine="exemple.test",
+            donnees_hote="/srv/donnees", cellules_locales=cellules, depot_hote="/srv/depot", modele=modele,
+            sauvegardes=tmp_path / "archives", env_communs={"MBILING_DASHBOARD_OIDC_ISSUER": EMETTEUR},
+            profils=["assistant"], ia={"modele": "gpt-test", "url": "https://ia.exemple/v1"},
+            cle_ia=("OPENAI_API_KEY", "cle-de-test"), relais_jeton="jeton-relais"))
+    app = creer_app(config, transport_comptes=httpx.MockTransport(comptes), transport_docker=httpx.MockTransport(docker),
+                    transport_cellules=httpx.MockTransport(reseau_cellules))
+    return TestClient(app), comptes, docker, reseau_cellules, app
+
+
+def aiguiller(client, uri="/api/status", **entetes):
+    return client.get("/aiguiller", headers={"X-Forwarded-Uri": uri, **entetes})
+
+
+def mettre_en_personnel(client):
+    rep = client.put("/interne/reglages", json={"affectation": "personnelle"}, headers={"Authorization": f"Bearer {JETON}"})
+    assert rep.status_code == 200
+
+
+def test_sans_identite_on_va_a_la_cellule_d_accueil(orch):
+    client, *_ = orch
+    rep = aiguiller(client, "/")
+    assert rep.status_code == 200 and rep.headers["X-Mbiling-Cellule"] == "cellule"
+
+
+def test_par_defaut_un_compte_rejoint_l_organisation_de_test(orch):
+    client, comptes, docker, _, app = orch
+    rep = aiguiller(client, Authorization=f"Bearer {comptes.jeton('u-marie')}")
+    assert rep.headers["X-Mbiling-Cellule"] == "cellule"
+    assert app.state.stockage.organisation_de("u-marie") == "org-test"
+    assert docker.conteneurs == {}
+
+
+def test_en_mode_personnel_un_compte_recoit_sa_cellule(orch):
+    client, comptes, docker, _, app = orch
+    mettre_en_personnel(client)
+    rep = aiguiller(client, Authorization=f"Bearer {comptes.jeton('u-paul')}")
+    alias = app.state.stockage.organisation_de("u-paul")
+    assert alias.startswith("org-") and alias != "org-test"
+    assert rep.status_code == 200 and rep.headers["X-Mbiling-Cellule"] == f"mbiling-cellule-{alias}"
+    spec = docker.conteneurs[f"mbiling-cellule-{alias}"]["spec"]
+    env = dict(e.split("=", 1) for e in spec["Env"])
+    assert env["MBILING_ORGANISATION"] == alias and env["MBILING_DASHBOARD_PUBLIC_URL"] == "https://exemple.test"
+    assert len(env["MBILING_DASHBOARD_SESSION_TOKEN"]) > 20
+    assert f"/srv/donnees/cellules/{alias}/data:/opt/data" in spec["HostConfig"]["Binds"]
+    assert spec["HostConfig"]["RestartPolicy"] == {"Name": "no"} and spec["HostConfig"]["Memory"] == 1024 ** 3
+    donnees = app.state.parc.dossier(alias)
+    config = (donnees / "config.yaml").read_text(encoding="utf-8")
+    assert 'base_url: "https://ia.exemple/v1"' in config and "@IA@" not in config
+    for env_fichier in (donnees / ".env", donnees / "profiles" / "assistant" / ".env"):
+        texte = env_fichier.read_text(encoding="utf-8")
+        assert "OPENAI_API_KEY=cle-de-test" in texte and f"/cdp/jeton-relais/{alias}" in texte
+    assert (donnees / "profiles" / "assistant" / "skins" / "mbiling.yaml").exists()
+    assert ["mbiling", "profile", "create", "assistant", "--clone"] in docker.commandes
+    assert ["mbiling", "-p", "assistant", "config", "set", "display.language", "fr"] in docker.commandes
+    assert app.state.stockage.organisation(alias)["prete"] == 1
+    # La fois suivante, la cellule est prête : rien n'est recréé.
+    avant = len(docker.commandes)
+    assert aiguiller(client, Authorization=f"Bearer {comptes.jeton('u-paul')}").headers["X-Mbiling-Cellule"].endswith(alias)
+    assert len(docker.commandes) == avant
+
+
+def test_un_jeton_expire_aiguille_encore_mais_un_faux_jeton_non(orch):
+    client, comptes, docker, _, app = orch
+    mettre_en_personnel(client)
+    expire = comptes.jeton("u-paul", exp=int(time.time()) - 3600)
+    assert aiguiller(client, Authorization=f"Bearer {expire}").headers["X-Mbiling-Cellule"].startswith("mbiling-cellule-")
+    autre_cle = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    faux = jwt.encode({"iss": EMETTEUR, "sub": "u-paul"}, autre_cle, algorithm="RS256", headers={"kid": "k1"})
+    assert aiguiller(client, Authorization=f"Bearer {faux}").headers["X-Mbiling-Cellule"] == "cellule"
+
+
+def test_le_cookie_et_le_ticket_websocket_aiguillent_aussi(orch):
+    client, comptes, _, _, app = orch
+    mettre_en_personnel(client)
+    client.cookies.set("__Host-mbiling_session_at", comptes.jeton("u-paul"))
+    cible = aiguiller(client).headers["X-Mbiling-Cellule"]
+    client.cookies.clear()
+    alias = app.state.stockage.organisation_de("u-paul")
+    assert cible == f"mbiling-cellule-{alias}"
+    assert aiguiller(client, f"/api/ws?ticket={alias}.aleatoire").headers["X-Mbiling-Cellule"] == cible
+    assert aiguiller(client, "/api/ws?ticket=org-inconnue.x").headers["X-Mbiling-Cellule"] == "cellule"
+
+
+def test_la_connexion_reste_toujours_sur_l_accueil(orch):
+    client, comptes, docker, _, _ = orch
+    mettre_en_personnel(client)
+    rep = aiguiller(client, "/auth/native/token", Authorization=f"Bearer {comptes.jeton('u-paul')}")
+    assert rep.headers["X-Mbiling-Cellule"] == "cellule" and docker.conteneurs == {}
+
+
+def test_veille_puis_reveil(orch):
+    client, comptes, docker, _, app = orch
+    mettre_en_personnel(client)
+    jeton = comptes.jeton("u-paul")
+    aiguiller(client, Authorization=f"Bearer {jeton}")
+    alias = app.state.stockage.organisation_de("u-paul")
+    parc = app.state.parc
+    assert parc.veiller() == []  # activité récente
+    parc._activite[alias] = time.time() - 31 * 60
+    assert parc.veiller() == [alias]
+    assert docker.conteneurs[f"mbiling-cellule-{alias}"]["etat"] == "exited"
+    rep = aiguiller(client, Authorization=f"Bearer {jeton}")
+    assert rep.status_code == 200 and docker.conteneurs[f"mbiling-cellule-{alias}"]["etat"] == "running"
+
+
+def test_toujours_active_ne_dort_jamais(orch):
+    client, comptes, docker, _, app = orch
+    mettre_en_personnel(client)
+    aiguiller(client, Authorization=f"Bearer {comptes.jeton('u-paul')}")
+    alias = app.state.stockage.organisation_de("u-paul")
+    assert client.post(f"/interne/cellules/{alias}/toujours", json={"active": True},
+                       headers={"Authorization": f"Bearer {JETON}"}).status_code == 200
+    app.state.parc._activite[alias] = 0
+    app.state.stockage.marquer(alias, activite=0)
+    assert app.state.parc.veiller() == []
+
+
+def test_le_plafond_endort_la_moins_recente(orch):
+    client, comptes, docker, _, app = orch
+    mettre_en_personnel(client)
+    client.put("/interne/reglages", json={"cellules_actives_max": 1}, headers={"Authorization": f"Bearer {JETON}"})
+    aiguiller(client, Authorization=f"Bearer {comptes.jeton('u-a')}")
+    premiere = app.state.stockage.organisation_de("u-a")
+    aiguiller(client, Authorization=f"Bearer {comptes.jeton('u-b')}")
+    assert docker.arrets == [f"mbiling-cellule-{premiere}"]
+
+
+def test_la_deconnexion_poussee_va_a_toutes_les_cellules_allumees(orch):
+    client, comptes, docker, cellules, app = orch
+    mettre_en_personnel(client)
+    aiguiller(client, Authorization=f"Bearer {comptes.jeton('u-paul')}")
+    alias = app.state.stockage.organisation_de("u-paul")
+    rep = client.post("/interne/backchannel-logout", data={"logout_token": "x.y.z"})
+    assert rep.status_code == 200
+    assert sorted(cellules.deconnexions) == sorted(["cellule", f"mbiling-cellule-{alias}"])
+
+
+def test_management_pilote_et_supprime_avec_archive(orch, tmp_path):
+    client, comptes, docker, _, app = orch
+    mettre_en_personnel(client)
+    aiguiller(client, Authorization=f"Bearer {comptes.jeton('u-paul')}")
+    alias = app.state.stockage.organisation_de("u-paul")
+    entete = {"Authorization": f"Bearer {JETON}"}
+    assert client.get("/interne/cellules").status_code == 401
+    liste = client.get("/interne/cellules", headers=entete).json()
+    lignes = {c["alias"]: c for c in liste["cellules"]}
+    assert lignes["org-test"]["accueil"] and lignes[alias]["etat"] == "active" and lignes[alias]["membres"] == 1
+    assert client.post("/interne/cellules/org-test/supprimer", headers=entete).status_code == 409
+    rep = client.post(f"/interne/cellules/{alias}/supprimer", headers=entete)
+    assert rep.status_code == 200 and Path(rep.json()["archive"]).exists()
+    assert f"mbiling-cellule-{alias}" not in docker.conteneurs
+    assert not (tmp_path / "cellules" / alias).exists()
+    assert app.state.stockage.organisation_de("u-paul") is None
+
+
+def test_les_reglages_sont_bornes(orch):
+    client, *_ = orch
+    entete = {"Authorization": f"Bearer {JETON}"}
+    rep = client.put("/interne/reglages", json={"veille_minutes": 1, "memoire": "64g", "affectation": "tous"}, headers=entete)
+    assert rep.status_code == 400 and len(rep.json()["erreurs"]) == 3
+    assert client.put("/interne/reglages", json={"veille_minutes": 10}, headers=entete).json()["veille_minutes"] == 10
+
+
+def test_section_ia_sans_passerelle():
+    assert section_ia({"modele": "anthropic:claude"}) == 'model: "anthropic:claude"\n'
+
+
+def test_le_ticket_websocket_porte_l_organisation(monkeypatch):
+    from mbiling_cli.dashboard_auth import ws_tickets
+    monkeypatch.setenv("MBILING_ORGANISATION", "org-abc")
+    ticket = ws_tickets.mint_ticket(user_id="u", provider="p")
+    assert ticket.startswith("org-abc.") and ws_tickets.consume_ticket(ticket)["user_id"] == "u"
+    monkeypatch.delenv("MBILING_ORGANISATION")
+    assert "." not in ws_tickets.mint_ticket(user_id="u", provider="p")

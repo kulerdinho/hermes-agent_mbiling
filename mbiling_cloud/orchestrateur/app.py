@@ -1,0 +1,368 @@
+"""Service orchestrateur (réseau interne seulement, port 8120).
+
+- ``GET /aiguiller`` : appelé par la passerelle (Caddy ``forward_auth``) pour chaque requête des
+  clients ; répond l'en-tête ``X-Mbiling-Cellule`` (conteneur de la cellule de l'organisation du
+  compte), après avoir créé ou réveillé la cellule si besoin ; sinon 503 « Votre espace démarre ».
+- ``POST /interne/backchannel-logout`` : déconnexion poussée du serveur de comptes, renvoyée à
+  toutes les cellules allumées.
+- ``/interne/cellules…``, ``/interne/reglages`` : pilotage par Management (jeton interne).
+
+Configuration (variables d'environnement, posées par ``serveur/compose.yaml``) :
+  MBILING_ORCH_JETON          jeton des routes /interne/* (Management)
+  MBILING_ORCH_CLE            clé maîtresse (≥ 32 caractères) : chiffre les jetons des cellules
+  MBILING_ORCH_BASE           fichier SQLite
+  MBILING_ORCH_DOCKER         mandataire du socket Docker, ex. http://docker:2375
+  MBILING_ORCH_COMPTES_INTERNE, MBILING_ORCH_EMETTEUR, MBILING_ORCH_ROYAUME   serveur de comptes
+  MBILING_ORCH_ACCUEIL        organisation de la cellule d'accueil (service « cellule »), ex. org-test
+  MBILING_ORCH_ACCUEIL_HOTE   nom réseau de la cellule d'accueil, ex. cellule
+  MBILING_ORCH_IMAGE, MBILING_ORCH_RESEAU, MBILING_DOMAINE
+  MBILING_ORCH_DONNEES_HOTE, MBILING_ORCH_DEPOT_HOTE   chemins sur l'hôte (montages des cellules)
+  MBILING_ORCH_ENV_CELLULE    noms des variables transmises telles quelles aux cellules (séparés par des espaces)
+  MBILING_PROFILS, MBILING_MODELE, MBILING_IA_URL, MBILING_MODELE_SECOURS, MBILING_MODELE_VISION,
+  MBILING_CLE_IA_VARIABLE, MBILING_CLE_IA, MBILING_RELAIS_JETON_INTERNE   comme installer.sh
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import logging
+import os
+import re
+import secrets
+import threading
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs, urlparse
+
+import httpx
+from cryptography.fernet import Fernet
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse, JSONResponse, Response
+
+from ..management.keycloak import ErreurComptes, Keycloak
+from .cellules import ALIAS, ConfigCellules, Parc, memoire_octets, nouvel_alias
+from .docker_client import Docker
+from .stockage import Stockage
+
+journal = logging.getLogger("mbiling.orchestrateur")
+ICI = Path(__file__).resolve().parent
+EN_TETE = "X-Mbiling-Cellule"
+COOKIES_SESSION = ("__Host-mbiling_session_at", "__Secure-mbiling_session_at", "mbiling_session_at")
+# Toujours servis par la cellule d'accueil : le début et la fin d'une connexion doivent tomber dans
+# la même cellule (état PKCE), et ces pages ne dépendent d'aucune organisation.
+CHEMINS_ACCUEIL = re.compile(r"^/(auth/|login(/|$))")
+AFFECTATIONS = ("defaut", "personnelle")
+
+
+@dataclass
+class Config:
+    jeton: str
+    cle: str
+    base: Path
+    docker: str
+    comptes_interne: str
+    emetteur: str
+    royaume: str
+    accueil: str
+    accueil_hote: str
+    cellules: ConfigCellules
+    taches: bool = True
+
+    @classmethod
+    def depuis_env(cls) -> "Config":
+        def lire(nom: str, defaut: str | None = None) -> str:
+            valeur = os.environ.get(nom, "").strip() or (defaut or "")
+            if not valeur and defaut is None:
+                raise RuntimeError(f"variable {nom} manquante")
+            return valeur
+        transmises = lire("MBILING_ORCH_ENV_CELLULE", "").split()
+        cle_ia = (lire("MBILING_CLE_IA_VARIABLE", ""), lire("MBILING_CLE_IA", ""))
+        return cls(
+            jeton=lire("MBILING_ORCH_JETON"), cle=lire("MBILING_ORCH_CLE"), base=Path(lire("MBILING_ORCH_BASE")),
+            docker=lire("MBILING_ORCH_DOCKER"), comptes_interne=lire("MBILING_ORCH_COMPTES_INTERNE"),
+            emetteur=lire("MBILING_ORCH_EMETTEUR"), royaume=lire("MBILING_ORCH_ROYAUME", "mbiling"),
+            accueil=lire("MBILING_ORCH_ACCUEIL"), accueil_hote=lire("MBILING_ORCH_ACCUEIL_HOTE", "cellule"),
+            cellules=ConfigCellules(
+                image=lire("MBILING_ORCH_IMAGE"), reseau=lire("MBILING_ORCH_RESEAU"), domaine=lire("MBILING_DOMAINE"),
+                donnees_hote=lire("MBILING_ORCH_DONNEES_HOTE"), cellules_locales=Path(lire("MBILING_ORCH_CELLULES", "/cellules")),
+                depot_hote=lire("MBILING_ORCH_DEPOT_HOTE"), modele=Path(lire("MBILING_ORCH_MODELE", "/opt/mbiling-serveur/cellule")),
+                sauvegardes=Path(lire("MBILING_ORCH_SAUVEGARDES", "/sauvegardes/cellules-supprimees")),
+                env_communs={n: os.environ.get(n, "") for n in transmises},
+                profils=lire("MBILING_PROFILS", "").split(),
+                ia={"modele": lire("MBILING_MODELE", ""), "url": lire("MBILING_IA_URL", ""),
+                    "secours": lire("MBILING_MODELE_SECOURS", ""), "vision": lire("MBILING_MODELE_VISION", "")},
+                cle_ia=cle_ia if all(cle_ia) else None, relais_jeton=lire("MBILING_RELAIS_JETON_INTERNE", "")))
+
+
+def _fernet(cle: str) -> Fernet:
+    if len(cle) < 32:
+        raise RuntimeError("MBILING_ORCH_CLE trop courte (32 caractères au moins)")
+    derivee = HKDF(algorithm=hashes.SHA256(), length=32, salt=b"mbiling-orchestrateur", info=b"cellules").derive(cle.encode())
+    return Fernet(base64.urlsafe_b64encode(derivee))
+
+
+def _jeton_de(request: Request) -> tuple[str | None, str | None]:
+    """(JWT, organisation lue sur un ticket WebSocket) de la requête d'origine."""
+    entete = request.headers.get("authorization", "")
+    if entete.lower().startswith("bearer ") and entete.count(".") >= 2:
+        return entete[7:].strip(), None
+    for nom in COOKIES_SESSION:
+        if request.cookies.get(nom):
+            return request.cookies[nom], None
+    requete = parse_qs(urlparse(request.headers.get("x-forwarded-uri", "/")).query)
+    if requete.get("token") and requete["token"][0].count(".") == 2:
+        return requete["token"][0], None
+    if requete.get("ticket") and "." in requete["ticket"][0]:
+        return None, requete["ticket"][0].split(".", 1)[0]
+    return None, None
+
+
+def page_attente(request: Request, message: str) -> Response:
+    if "text/html" in request.headers.get("accept", ""):
+        return HTMLResponse(
+            '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta http-equiv="refresh" content="3">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1"><title>Mbiling</title>'
+            '<style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;'
+            'background:#0f1115;color:#e8eaf0}main{text-align:center}p{color:#9aa3b2}</style></head>'
+            f'<body><main><h1>Votre espace démarre…</h1><p>{message}</p></main></body></html>',
+            status_code=503, headers={"Retry-After": "3", "Cache-Control": "no-store"})
+    return JSONResponse({"erreur": "cellule_en_demarrage", "message": message}, status_code=503,
+                        headers={"Retry-After": "3", "Cache-Control": "no-store"})
+
+
+def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTransport | None = None,
+              transport_docker: httpx.BaseTransport | None = None,
+              transport_cellules: httpx.BaseTransport | None = None) -> FastAPI:
+    config = config or Config.depuis_env()
+    stockage = Stockage(config.base, _fernet(config.cle))
+    comptes = Keycloak(interne=config.comptes_interne, royaume=config.royaume, emetteur=config.emetteur,
+                       client_id="", client_secret="", api_client_id="", api_client_secret="", transport=transport_comptes)
+    defauts = json.loads((ICI / "defauts.json").read_text(encoding="utf-8"))
+    defauts.pop("_note", None)
+
+    def reglages() -> dict[str, Any]:
+        return {**defauts, **stockage.reglages()}
+
+    vers_cellules = httpx.Client(timeout=5, transport=transport_cellules)
+    parc = Parc(config.cellules, stockage, Docker(config.docker, transport_docker), reglages, http=vers_cellules)
+    # La cellule d'accueil (service « cellule » de compose) est l'organisation de départ.
+    stockage.ajouter_organisation(config.accueil, "Organisation de test", config.accueil_hote, geree=False, jeton=None)
+    identites: dict[str, tuple[str, str, float]] = {}  # empreinte du jeton -> (sub, nom, lu le)
+
+    app = FastAPI(title="Mbiling Orchestrateur", docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.parc = parc
+    app.state.stockage = stockage
+
+    def identite(jeton: str) -> tuple[str, str] | None:
+        empreinte = hashlib.sha256(jeton.encode()).hexdigest()
+        connu = identites.get(empreinte)
+        if connu and time.time() - connu[2] < 300:
+            return connu[0], connu[1]
+        try:
+            contenu = comptes.verifier(jeton, audience=None, expiration=False)
+        except (ErreurComptes, httpx.HTTPError) as erreur:
+            journal.info("jeton non reconnu pour l'aiguillage : %s", erreur)
+            return None
+        if len(identites) > 5000:
+            identites.clear()
+        nom = str(contenu.get("name") or contenu.get("email") or contenu.get("preferred_username") or "")
+        identites[empreinte] = (str(contenu["sub"]), nom, time.time())
+        return str(contenu["sub"]), nom
+
+    verrou_affectation = threading.Lock()
+
+    def organisation_pour(sub: str, nom: str) -> str:
+        with verrou_affectation:
+            alias = stockage.organisation_de(sub)
+            if alias and stockage.organisation(alias):
+                return alias
+            r = reglages()
+            if r.get("affectation") == "personnelle":
+                alias = nouvel_alias()
+                stockage.ajouter_organisation(alias, f"Espace de {nom or 'compte'}"[:120], Parc.conteneur(alias),
+                                              geree=True, jeton=secrets.token_urlsafe(32))
+                journal.info("nouvelle organisation %s pour %s", alias, sub)
+            else:
+                alias = r.get("organisation_defaut") or config.accueil
+                if stockage.organisation(alias) is None:
+                    alias = config.accueil
+            stockage.rattacher(sub, alias, nom)
+            return alias
+
+    def hote(alias: str) -> str:
+        org = stockage.organisation(alias)
+        return org["conteneur"] if org else config.accueil_hote
+
+    @app.get("/sante")
+    def sante() -> Response:
+        return Response("ok", media_type="text/plain")
+
+    @app.get("/aiguiller")
+    def aiguiller(request: Request) -> Response:
+        chemin = urlparse(request.headers.get("x-forwarded-uri", "/")).path
+        accueil = Response(status_code=200, headers={EN_TETE: config.accueil_hote})
+        if CHEMINS_ACCUEIL.match(chemin):
+            return accueil
+        jeton, org_ticket = _jeton_de(request)
+        alias = None
+        if jeton:
+            qui = identite(jeton)
+            if qui is not None:
+                alias = organisation_pour(*qui)
+        elif org_ticket and ALIAS.match(org_ticket) and stockage.organisation(org_ticket):
+            alias = org_ticket
+        if alias is None or alias == config.accueil:
+            if alias:
+                parc.noter_activite(alias)
+            return accueil
+        parc.noter_activite(alias)
+        try:
+            pret = parc.assurer(alias, float(reglages().get("demarrage_secondes", 40)))
+        except KeyError:
+            return accueil
+        if not pret:
+            erreur = parc.derniere_erreur(alias)
+            if erreur:
+                return page_attente(request, "Le démarrage a rencontré un problème ; l'équipe Mbiling est prévenue. "
+                                             "Nouvel essai automatique…")
+            return page_attente(request, "Cela prend quelques secondes. La page se recharge toute seule.")
+        return Response(status_code=200, headers={EN_TETE: hote(alias)})
+
+    @app.post("/interne/backchannel-logout")
+    async def deconnexion_poussee(request: Request) -> Response:
+        """Le serveur de comptes prévient d'une déconnexion : toutes les cellules allumées l'apprennent."""
+        corps = await request.body()
+        cibles = [o["conteneur"] for o in stockage.organisations() if parc.etat(o) == "active"]
+        reussies = 0
+        for conteneur in cibles:
+            try:
+                rep = vers_cellules.post(f"http://{conteneur}:{config.cellules.port}/auth/backchannel-logout", content=corps,
+                                         headers={"Content-Type": request.headers.get("content-type",
+                                                                                      "application/x-www-form-urlencoded")})
+                reussies += rep.status_code < 300
+            except httpx.HTTPError as erreur:
+                journal.warning("déconnexion poussée non transmise à %s : %s", conteneur, erreur)
+        return Response(status_code=200 if reussies or not cibles else 502)
+
+    # --- Pilotage par Management -------------------------------------------------------------------
+
+    def autorise(request: Request) -> bool:
+        return secrets.compare_digest(request.headers.get("authorization", ""), f"Bearer {config.jeton}")
+
+    def refus() -> Response:
+        return JSONResponse({"erreur": "non autorisé"}, status_code=401)
+
+    @app.get("/interne/cellules")
+    def lister(request: Request) -> Response:
+        if not autorise(request):
+            return refus()
+        lignes = []
+        for org in stockage.organisations():
+            lignes.append({**org, "accueil": not org["geree"], "etat": parc.etat(org), "activite": parc.activite(org["alias"]),
+                           "erreur": parc.derniere_erreur(org["alias"]), "membres_liste": stockage.membres(org["alias"])})
+        return JSONResponse({"cellules": lignes, "reglages": reglages()})
+
+    @app.post("/interne/cellules/{alias}/{action}")
+    async def agir(alias: str, action: str, request: Request) -> Response:
+        if not autorise(request):
+            return refus()
+        org = stockage.organisation(alias)
+        if org is None:
+            return JSONResponse({"erreur": "organisation inconnue"}, status_code=404)
+        try:
+            if action == "reveiller":
+                parc.reveiller(alias)
+            elif action == "endormir":
+                parc.endormir(alias)
+            elif action == "supprimer":
+                archive = parc.supprimer(alias)
+                return JSONResponse({"archive": str(archive) if archive else None})
+            elif action == "toujours":
+                corps = await request.json()
+                stockage.marquer(alias, toujours_active=int(bool(corps.get("active"))))
+            else:
+                return JSONResponse({"erreur": "action inconnue"}, status_code=404)
+        except ValueError as erreur:
+            return JSONResponse({"erreur": str(erreur)}, status_code=409)
+        except Exception as erreur:  # noqa: BLE001 — rendu à Management, qui l'affiche
+            journal.exception("action %s sur %s", action, alias)
+            return JSONResponse({"erreur": str(erreur)[:300]}, status_code=502)
+        return JSONResponse({"ok": True})
+
+    @app.post("/interne/membres")
+    async def rattacher(request: Request) -> Response:
+        """Rattache un compte à une organisation existante (ex. faire entrer quelqu'un dans un espace)."""
+        if not autorise(request):
+            return refus()
+        corps = await request.json()
+        sub, alias = str(corps.get("sub", "")).strip(), str(corps.get("organisation", "")).strip()
+        if not sub or stockage.organisation(alias) is None:
+            return JSONResponse({"erreur": "compte ou organisation inconnu"}, status_code=400)
+        stockage.rattacher(sub, alias, str(corps.get("nom", ""))[:120])
+        return JSONResponse({"ok": True})
+
+    @app.get("/interne/reglages")
+    def lire_reglages(request: Request) -> Response:
+        return JSONResponse(reglages()) if autorise(request) else refus()
+
+    @app.put("/interne/reglages")
+    async def poser_reglages(request: Request) -> Response:
+        if not autorise(request):
+            return refus()
+        corps = await request.json()
+        erreurs = verifier_reglages(corps, stockage)
+        if erreurs:
+            return JSONResponse({"erreurs": erreurs}, status_code=400)
+        stockage.poser_reglages({k: corps[k] for k in defauts if k in corps})
+        return JSONResponse(reglages())
+
+    if config.taches:
+        def boucle() -> None:
+            while True:
+                time.sleep(float(reglages().get("intervalle_secondes", 60)))
+                try:
+                    endormies = parc.veiller()
+                    if endormies:
+                        journal.info("mises en veille : %s", ", ".join(endormies))
+                except Exception:  # noqa: BLE001 — la veille ne doit jamais arrêter le service
+                    journal.exception("veille des cellules en échec")
+        threading.Thread(target=boucle, name="orchestrateur-veille", daemon=True).start()
+
+    return app
+
+
+_BORNES = {"veille_minutes": (5, 1440), "cellules_actives_max": (1, 50), "demarrage_secondes": (5, 120),
+           "intervalle_secondes": (15, 600)}
+
+
+def verifier_reglages(corps: dict[str, Any], stockage: Stockage) -> list[str]:
+    erreurs = []
+    for cle, (bas, haut) in _BORNES.items():
+        if cle in corps:
+            try:
+                if not bas <= int(corps[cle]) <= haut:
+                    raise ValueError
+            except (TypeError, ValueError):
+                erreurs.append(f"« {cle.replace('_', ' ')} » doit être un nombre entre {bas} et {haut}.")
+    if "memoire" in corps:
+        try:
+            if not 256 * 1024 ** 2 <= memoire_octets(corps["memoire"]) <= 8 * 1024 ** 3:
+                raise ValueError
+        except ValueError:
+            erreurs.append("« mémoire » doit être entre 256m et 8g (ex. 1g, 768m).")
+    if "cpu" in corps:
+        try:
+            if not 0.25 <= float(corps["cpu"]) <= 4:
+                raise ValueError
+        except (TypeError, ValueError):
+            erreurs.append("« CPU » doit être entre 0.25 et 4.")
+    if "affectation" in corps and corps["affectation"] not in AFFECTATIONS:
+        erreurs.append("« affectation » doit valoir « defaut » ou « personnelle ».")
+    if "organisation_defaut" in corps and stockage.organisation(str(corps["organisation_defaut"])) is None:
+        erreurs.append("« organisation par défaut » : organisation inconnue.")
+    return erreurs

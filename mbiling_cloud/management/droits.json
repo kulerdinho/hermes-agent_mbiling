@@ -21,7 +21,9 @@
         "comptes.voir",
         "comptes.suspendre",
         "securite.voir",
-        "securite.modifier"
+        "securite.modifier",
+        "cellules.voir",
+        "cellules.modifier"
       ]
     },
     "management-support": {
@@ -31,7 +33,8 @@
         "email.voir",
         "journal.voir",
         "comptes.voir",
-        "securite.voir"
+        "securite.voir",
+        "cellules.voir"
       ]
     },
     "management-lecteur": {

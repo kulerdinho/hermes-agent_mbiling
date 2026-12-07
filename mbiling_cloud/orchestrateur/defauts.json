@@ -1,0 +1,11 @@
+{
+  "_note": "Valeurs de départ des réglages de l'orchestrateur ; ensuite réglées dans Management (écran « Cellules »). veille_minutes : une cellule sans requête depuis ce délai est mise en veille. cellules_actives_max : nombre de cellules allumées en même temps (hors cellule d'accueil). memoire / cpu : limites d'une nouvelle cellule. demarrage_secondes : attente d'un réveil avant la page « Votre espace démarre ». affectation : « defaut » (un nouveau compte rejoint organisation_defaut) ou « personnelle » (un espace par compte).",
+  "veille_minutes": 30,
+  "cellules_actives_max": 4,
+  "memoire": "1g",
+  "cpu": 1.0,
+  "demarrage_secondes": 40,
+  "affectation": "defaut",
+  "organisation_defaut": "org-test",
+  "intervalle_secondes": 60
+}

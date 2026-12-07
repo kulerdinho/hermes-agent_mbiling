@@ -24,6 +24,8 @@ Configuration (variables d'environnement, posées par ``serveur/compose.yaml``) 
   MBILING_RELAIS_URL                   Relais des Mains sur le réseau interne, ex. http://relais:8000
   MBILING_RELAIS_JETON                 jeton interne du Relais
   MBILING_JOURNAL_JETON                jeton de la route interne /interne/journal (« Mon compte »)
+  MBILING_ORCHESTRATEUR_URL            orchestrateur des cellules, ex. http://orchestrateur:8120
+  MBILING_ORCHESTRATEUR_JETON          jeton de ses routes /interne/* (écran « Cellules »)
   MBILING_EMAIL_*                      réglages d'emails de .env, importés une seule fois (base vide)
 """
 from __future__ import annotations
@@ -82,6 +84,8 @@ class Config:
     droits: Path = ICI / "droits.json"
     # Tâches de fond (journal du serveur de comptes, suppressions échues) ; coupées dans les tests.
     taches: bool = True
+    orchestrateur_url: str = "http://orchestrateur:8120"
+    orchestrateur_jeton: str = ""
 
     @classmethod
     def depuis_env(cls) -> "Config":
@@ -99,7 +103,9 @@ class Config:
                    cle=lire("MBILING_MANAGEMENT_CLE"),
                    base=Path(lire("MBILING_MANAGEMENT_BASE")),
                    relais_url=lire("MBILING_RELAIS_URL"), relais_jeton=lire("MBILING_RELAIS_JETON"),
-                   journal_jeton=lire("MBILING_JOURNAL_JETON"))
+                   journal_jeton=lire("MBILING_JOURNAL_JETON"),
+                   orchestrateur_url=os.environ.get("MBILING_ORCHESTRATEUR_URL", "").strip() or "http://orchestrateur:8120",
+                   orchestrateur_jeton=os.environ.get("MBILING_ORCHESTRATEUR_JETON", "").strip())
 
 
 def _fernet(cle: str, usage: bytes) -> Fernet:
@@ -131,6 +137,7 @@ def _ip(request: Request) -> str | None:
 
 def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | None = None,
               transport_relais: httpx.BaseTransport | None = None,
+              transport_orchestrateur: httpx.BaseTransport | None = None,
               envoyeur: Callable[[dict[str, Any], str | None, str], None] = envoyer_essai) -> FastAPI:
     config = config or Config.depuis_env()
     droits = json.loads(config.droits.read_text(encoding="utf-8"))
@@ -143,6 +150,8 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
                        client_id=config.client_id, client_secret=config.client_secret,
                        api_client_id=config.api_client_id, api_client_secret=config.api_secret, transport=transport)
     relais = Relais(config.relais_url, config.relais_jeton, transport_relais)
+    orchestrateur = httpx.Client(base_url=config.orchestrateur_url, timeout=120, transport=transport_orchestrateur,
+                                 headers={"Authorization": f"Bearer {config.orchestrateur_jeton}"})
     gabarits = Environment(loader=FileSystemLoader(ICI / "gabarits"), autoescape=select_autoescape(["html"]))
     gabarits.filters["date"] = lambda t: time.strftime("%d/%m/%Y %H:%M:%S", time.gmtime(t)) + " UTC" if t else "—"
     retour = f"{config.url_publique}/retour"
@@ -521,6 +530,123 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
             "secret_google": "remplacé" if secret_google is not None else "inchangé"}, _ip(request))
         return page_securite(session, erreurs=remarques or None,
                              message="Réglages enregistrés et appliqués au serveur de comptes.")
+
+    # --- Cellules (1a.4) ------------------------------------------------------------------------
+
+    def page_cellules(session: Session, statut: int = 200, **contexte: Any) -> Response:
+        if not config.orchestrateur_jeton:
+            return page("message.html", session, 503, titre="Cellules",
+                        texte="L'orchestrateur des cellules n'est pas configuré sur ce serveur.")
+        try:
+            rep = orchestrateur.get("/interne/cellules")
+            rep.raise_for_status()
+            donnees = rep.json()
+        except httpx.HTTPError as erreur:
+            return page("message.html", session, 502, titre="Cellules indisponibles",
+                        texte=f"L'orchestrateur ne répond pas ({erreur}). Réessayez dans un instant.")
+        emails: dict[str, str] = {}
+        for cellule in donnees["cellules"]:
+            for membre in cellule.get("membres_liste", [])[:50]:
+                try:
+                    compte = comptes.utilisateur(membre["sub"]) or {}
+                except (ErreurComptes, httpx.HTTPError):
+                    compte = {}
+                emails[membre["sub"]] = compte.get("email") or membre.get("nom") or membre["sub"]
+        contexte.setdefault("reglages", donnees["reglages"])
+        return page("cellules.html", session, statut, cellules=donnees["cellules"], emails=emails, **contexte)
+
+    async def action_cellules(request: Request) -> tuple[Session | None, Any, Response | None]:
+        session = exiger(request, "cellules.modifier")
+        if not isinstance(session, Session):
+            return None, None, session
+        f = await request.form()
+        if not csrf_valide(session, f):
+            return session, f, page("message.html", session, 403, titre="Action refusée", texte="Jeton de formulaire invalide.")
+        return session, f, None
+
+    @app.get(f"{P}/cellules")
+    def cellules_voir(request: Request) -> Response:
+        session = exiger(request, "cellules.voir")
+        if not isinstance(session, Session):
+            return session
+        return page_cellules(session)
+
+    @app.post(f"{P}/cellules/reglages")
+    async def cellules_reglages(request: Request) -> Response:
+        session, f, refus = await action_cellules(request)
+        if refus is not None:
+            return refus
+        nouveau = {
+            "veille_minutes": str(f.get("veille_minutes", "")).strip(),
+            "cellules_actives_max": str(f.get("cellules_actives_max", "")).strip(),
+            "demarrage_secondes": str(f.get("demarrage_secondes", "")).strip(),
+            "memoire": str(f.get("memoire", "")).strip(), "cpu": str(f.get("cpu", "")).strip(),
+            "affectation": str(f.get("affectation", "")).strip(),
+            "organisation_defaut": str(f.get("organisation_defaut", "")).strip()}
+        try:
+            rep = orchestrateur.put("/interne/reglages", json=nouveau)
+        except httpx.HTTPError as erreur:
+            return page_cellules(session, 502, erreurs=[f"Réglages non appliqués : {erreur}."])
+        if rep.status_code == 400:
+            return page_cellules(session, 400, reglages=nouveau, erreurs=rep.json().get("erreurs"))
+        if rep.status_code != 200:
+            return page_cellules(session, 502, erreurs=[f"Réglages refusés ({rep.status_code})."])
+        stockage.journaliser(session.email, "réglages des cellules modifiés", {"apres": nouveau}, _ip(request))
+        return page_cellules(session, message="Réglages des cellules enregistrés.")
+
+    @app.post(f"{P}/cellules/rattacher")
+    async def cellules_rattacher(request: Request) -> Response:
+        session, f, refus = await action_cellules(request)
+        if refus is not None:
+            return refus
+        email = str(f.get("email", "")).strip().lower()
+        alias = str(f.get("organisation", "")).strip()
+        try:
+            trouves = [c for c in comptes.chercher(email, 20) if (c.get("email") or "").lower() == email]
+        except (ErreurComptes, httpx.HTTPError) as erreur:
+            return page_cellules(session, 502, erreurs=[f"Recherche du compte impossible : {erreur}."])
+        if len(trouves) != 1:
+            return page_cellules(session, 400, erreurs=[f"Aucun compte avec l'adresse {email}."])
+        try:
+            rep = orchestrateur.post("/interne/membres", json={"sub": trouves[0]["id"], "organisation": alias, "nom": email})
+        except httpx.HTTPError as erreur:
+            return page_cellules(session, 502, erreurs=[f"Rattachement impossible : {erreur}."])
+        if rep.status_code != 200:
+            return page_cellules(session, 400, erreurs=[rep.json().get("erreur", "Rattachement refusé.")])
+        stockage.journaliser(session.email, "compte rattaché à une organisation",
+                             {"utilisateur": trouves[0]["id"], "email": email, "organisation": alias}, _ip(request))
+        return page_cellules(session, message=f"{email} utilise désormais l'organisation {alias} (à sa prochaine requête).")
+
+    LIBELLES_CELLULES = {"reveiller": "cellule réveillée", "endormir": "cellule mise en veille",
+                         "supprimer": "cellule supprimée", "toujours": "cellule « toujours active » modifiée"}
+
+    @app.post(f"{P}/cellules/{{alias}}/{{action_cellule}}")
+    async def cellules_action(request: Request, alias: str, action_cellule: str) -> Response:
+        session, f, refus = await action_cellules(request)
+        if refus is not None:
+            return refus
+        if action_cellule not in LIBELLES_CELLULES or not re.fullmatch(r"org-[a-z0-9-]{2,40}", alias):
+            return page_cellules(session, 404, erreurs=["Action inconnue."])
+        corps: dict[str, Any] | None = None
+        if action_cellule == "supprimer" and str(f.get("confirmation", "")).strip() != alias:
+            return page_cellules(session, 400, erreurs=[f"Écrivez {alias} pour confirmer la suppression."])
+        if action_cellule == "toujours":
+            corps = {"active": f.get("active") == "oui"}
+        try:
+            rep = orchestrateur.post(f"/interne/cellules/{alias}/{action_cellule}", json=corps)
+        except httpx.HTTPError as erreur:
+            return page_cellules(session, 502, erreurs=[f"Action impossible : {erreur}."])
+        if rep.status_code != 200:
+            return page_cellules(session, rep.status_code if rep.status_code in (404, 409) else 502,
+                                 erreurs=[rep.json().get("erreur", f"Action refusée ({rep.status_code}).")])
+        detail = {"organisation": alias, **(corps or {}), **rep.json()}
+        detail.pop("ok", None)
+        stockage.journaliser(session.email, LIBELLES_CELLULES[action_cellule], detail, _ip(request))
+        messages = {"reveiller": "Réveil demandé : la cellule sera prête dans quelques secondes.",
+                    "endormir": "Cellule mise en veille : elle se réveillera à la prochaine requête.",
+                    "supprimer": "Cellule supprimée ; ses données sont archivées.",
+                    "toujours": "Réglage enregistré."}
+        return page_cellules(session, message=messages[action_cellule])
 
     # --- Route interne : actions faites dans « Mon compte » -------------------------------------
 

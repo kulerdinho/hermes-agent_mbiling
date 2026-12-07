@@ -18,11 +18,15 @@ grep -E '^[A-Z_]+=' "$dossier/.env.exemple" | while IFS= read -r ligne; do
 	fi
 done
 
+# Chemin du dépôt sur l'hôte : l'orchestrateur y prend le module des Mains de chaque cellule qu'il crée.
+sed -i "/^MBILING_DEPOT=/d" "$env_fichier"
+echo "MBILING_DEPOT=$(cd "$dossier/.." && pwd)" >>"$env_fichier"
+
 # Jetons internes : générés une seule fois, longs et aléatoires, conservés dans .env.
 for nom in MBILING_JETON_CELLULE MBILING_RELAIS_JETON_INTERNE MBILING_JETON_APPAREIL_PC_TEST_1 \
 	MBILING_COMPTES_ADMIN_MOT_DE_PASSE MBILING_COMPTES_DB_MOT_DE_PASSE MBILING_COMPTES_SECRET_CELLULE \
 	MBILING_MANAGEMENT_CLIENT_SECRET MBILING_MANAGEMENT_API_SECRET MBILING_MANAGEMENT_CLE \
-	MBILING_COMPTE_CLIENT_SECRET MBILING_COMPTE_CLE MBILING_JOURNAL_JETON; do
+	MBILING_COMPTE_CLIENT_SECRET MBILING_COMPTE_CLE MBILING_JOURNAL_JETON MBILING_ORCH_JETON MBILING_ORCH_CLE; do
 	if ! grep -qE "^$nom=.+" "$env_fichier"; then
 		sed -i "/^$nom=/d" "$env_fichier"
 		echo "$nom=$(openssl rand -base64 48 | tr -d '\n/+=' | cut -c1-48)" >>"$env_fichier"
@@ -95,6 +99,9 @@ compose() { sudo docker compose --project-directory "$dossier" "${profils[@]}" "
 cellule_donnees="$MBILING_DONNEES/cellules/$MBILING_ORGANISATION/data"
 sudo install -d -m 750 "$MBILING_DONNEES" "$MBILING_DONNEES/cellules" "$MBILING_DONNEES/relais" "$cellule_donnees"
 sudo install -d -m 700 "$MBILING_SAUVEGARDES"
+# Orchestrateur (1a.4) : il crée les cellules des organisations sous l'utilisateur du moteur (10000).
+sudo install -d -m 750 -o 10000 -g 10000 "$MBILING_DONNEES/cellules"
+sudo install -d -m 700 -o 10000 -g 10000 "$MBILING_DONNEES/orchestrateur" "$MBILING_SAUVEGARDES/cellules-supprimees"
 if [ "${MBILING_COMPTES:-0}" = "1" ]; then
 	sudo install -d -m 700 "$MBILING_DONNEES/comptes"
 	sudo install -d -m 700 "$MBILING_DONNEES/management"

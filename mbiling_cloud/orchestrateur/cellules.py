@@ -1,0 +1,337 @@
+"""Vie des cellules : création (données de départ, conteneur, profils), réveil, veille, suppression.
+
+Une cellule = un conteneur ``mbiling-cellule-<organisation>`` de l'image du moteur, avec les mêmes
+réglages que le service ``cellule`` de compose (serveur/compose.yaml) sauf son organisation et son
+jeton de session. Ses données vivent dans ``<données>/cellules/<organisation>/data`` (sauvegarde
+nocturne). La cellule d'accueil (service ``cellule`` de compose) n'est jamais arrêtée ni supprimée.
+"""
+from __future__ import annotations
+
+import logging
+import os
+import re
+import secrets
+import shutil
+import tarfile
+import threading
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable
+
+import httpx
+
+from .docker_client import Docker, ErreurDocker
+from .stockage import Stockage
+
+journal = logging.getLogger("mbiling.orchestrateur.cellules")
+
+ALIAS = re.compile(r"^org-[a-z0-9-]{2,40}$")
+UID_MOTEUR = 10000
+
+
+@dataclass
+class ConfigCellules:
+    image: str
+    reseau: str
+    domaine: str
+    donnees_hote: str            # MBILING_DONNEES vu de l'hôte (chemins des montages des cellules)
+    cellules_locales: Path       # le même dossier « cellules », monté dans l'orchestrateur
+    depot_hote: str              # le dépôt Mbiling vu de l'hôte (module des Mains)
+    modele: Path                 # serveur/cellule (modèle de configuration et thèmes), monté en lecture
+    sauvegardes: Path            # archives des cellules supprimées
+    env_communs: dict[str, str]  # connexion (OIDC / basique), Relais, terminal imposé…
+    profils: list[str] = field(default_factory=list)
+    ia: dict[str, str] = field(default_factory=dict)       # modele, url, secours, vision
+    cle_ia: tuple[str, str] | None = None                  # (variable, valeur)
+    relais_jeton: str = ""
+    port: int = 9119
+
+
+def section_ia(ia: dict[str, str]) -> str:
+    """Même résultat que section_ia() d'installer.sh."""
+    if not ia.get("url"):
+        return f'model: "{ia.get("modele", "")}"\n'
+    texte = f'model:\n  provider: custom\n  base_url: "{ia["url"]}"\n  default: "{ia.get("modele", "")}"\n'
+    if ia.get("secours"):
+        texte += f'fallback_providers:\n  - provider: custom\n    base_url: "{ia["url"]}"\n    model: "{ia["secours"]}"\n'
+    if ia.get("vision"):
+        texte += f'auxiliary:\n  vision:\n    provider: custom\n    base_url: "{ia["url"]}"\n    model: "{ia["vision"]}"\n'
+    return texte
+
+
+def memoire_octets(texte: str) -> int:
+    m = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*([kmg]?)b?\s*", str(texte).lower())
+    if not m:
+        raise ValueError(f"mémoire invalide : {texte}")
+    return int(float(m[1]) * {"": 1, "k": 1024, "m": 1024 ** 2, "g": 1024 ** 3}[m[2]])
+
+
+class Parc:
+    def __init__(self, config: ConfigCellules, stockage: Stockage, docker: Docker, reglages: Callable[[], dict[str, Any]],
+                 *, http: httpx.Client | None = None, horloge: Callable[[], float] = time.time) -> None:
+        self.config, self.stockage, self.docker, self.reglages = config, stockage, docker, reglages
+        self._http = http or httpx.Client(timeout=3)
+        self._horloge = horloge
+        self._verrous: dict[str, threading.Lock] = {}
+        self._en_cours: dict[str, threading.Thread] = {}
+        self._erreurs: dict[str, str] = {}
+        self._activite: dict[str, float] = {}
+        self._garde = threading.Lock()
+
+    # --- Activité ----------------------------------------------------------------------------------
+
+    def noter_activite(self, alias: str) -> None:
+        self._activite[alias] = self._horloge()
+
+    def activite(self, alias: str) -> float:
+        org = self.stockage.organisation(alias)
+        return max(self._activite.get(alias, 0.0), (org or {}).get("activite", 0.0))
+
+    def enregistrer_activite(self) -> None:
+        for alias, quand in list(self._activite.items()):
+            self.stockage.marquer(alias, activite=quand)
+
+    # --- État --------------------------------------------------------------------------------------
+
+    def repond(self, conteneur: str) -> bool:
+        try:
+            return self._http.get(f"http://{conteneur}:{self.config.port}/api/status").status_code < 500
+        except httpx.HTTPError:
+            return False
+
+    def etat(self, org: dict[str, Any]) -> str:
+        """« active », « veille », « creation », « erreur » ou « absente »."""
+        if org["alias"] in self._en_cours and self._en_cours[org["alias"]].is_alive():
+            return "creation" if not org["prete"] else "reveil"
+        if org["alias"] in self._erreurs:
+            return "erreur"
+        try:
+            etat = self.docker.etat(org["conteneur"]) if org["geree"] else "running"
+        except (ErreurDocker, httpx.HTTPError):
+            return "erreur"
+        if etat is None:
+            return "absente"
+        return "active" if etat == "running" else "veille"
+
+    def derniere_erreur(self, alias: str) -> str | None:
+        return self._erreurs.get(alias)
+
+    # --- Allumer --------------------------------------------------------------------------------
+
+    def assurer(self, alias: str, attente: float) -> bool:
+        """La cellule de ``alias`` est-elle prête à servir ? Sinon, la crée ou la réveille en fond et
+        attend au plus ``attente`` secondes."""
+        org = self.stockage.organisation(alias)
+        if org is None:
+            raise KeyError(alias)
+        if not org["geree"]:
+            return True
+        if org["prete"] and self._en_cours.get(alias) is None:
+            try:
+                if self.docker.etat(org["conteneur"]) == "running":
+                    return True
+            except (ErreurDocker, httpx.HTTPError) as erreur:
+                journal.error("état de %s illisible : %s", alias, erreur)
+                return False
+        fil = self._lancer(alias)
+        fil.join(attente)
+        return not fil.is_alive() and alias not in self._erreurs
+
+    def _lancer(self, alias: str) -> threading.Thread:
+        with self._garde:
+            fil = self._en_cours.get(alias)
+            if fil is None or not fil.is_alive():
+                self._erreurs.pop(alias, None)
+                fil = threading.Thread(target=self._allumer, args=(alias,), name=f"cellule-{alias}", daemon=True)
+                self._en_cours[alias] = fil
+                fil.start()
+            return fil
+
+    def _allumer(self, alias: str) -> None:
+        try:
+            org = self.stockage.organisation(alias)
+            assert org is not None
+            self._faire_place(alias)
+            etat = self.docker.etat(org["conteneur"])
+            if etat is None:
+                self._preparer_donnees(alias)
+                self.docker.creer(org["conteneur"], self.spec(alias))
+            if etat != "running":
+                self.docker.demarrer(org["conteneur"])
+            self._attendre(org["conteneur"])
+            if not org["prete"]:
+                self._installer(alias, org["conteneur"])
+                self.docker.redemarrer(org["conteneur"])  # relit ses .env
+                self._attendre(org["conteneur"])
+                self.stockage.marquer(alias, prete=1)
+            self.noter_activite(alias)
+        except Exception as erreur:  # noqa: BLE001 — l'erreur est montrée dans Management
+            journal.exception("cellule %s : démarrage impossible", alias)
+            self._erreurs[alias] = str(erreur)[:300]
+        finally:
+            with self._garde:
+                self._en_cours.pop(alias, None)
+
+    def _attendre(self, conteneur: str, limite: float = 180) -> None:
+        fin = time.monotonic() + limite
+        while time.monotonic() < fin:
+            if self.repond(conteneur):
+                return
+            time.sleep(1)
+        raise TimeoutError(f"{conteneur} ne répond pas après {int(limite)} s")
+
+    def _faire_place(self, alias: str) -> None:
+        """Respecte le plafond de cellules allumées : endort les moins récemment utilisées."""
+        maximum = int(self.reglages().get("cellules_actives_max", 4))
+        allumees = [o for o in self.stockage.organisations()
+                    if o["geree"] and o["alias"] != alias and self.docker.etat(o["conteneur"]) == "running"]
+        candidates = sorted((o for o in allumees if not o["toujours_active"]), key=lambda o: self.activite(o["alias"]))
+        while len(allumees) >= maximum and candidates:
+            org = candidates.pop(0)
+            journal.info("plafond atteint : %s mise en veille pour %s", org["alias"], alias)
+            self.docker.arreter(org["conteneur"])
+            allumees.remove(org)
+
+    # --- Création --------------------------------------------------------------------------------
+
+    def dossier(self, alias: str) -> Path:
+        return self.config.cellules_locales / alias / "data"
+
+    def spec(self, alias: str) -> dict[str, Any]:
+        r = self.reglages()
+        jeton = self.stockage.jeton(alias) or ""
+        env = {**self.config.env_communs, "MBILING_ORGANISATION": alias, "MBILING_DASHBOARD": "1",
+               "MBILING_DASHBOARD_SESSION_TOKEN": jeton, "MBILING_DASHBOARD_PUBLIC_URL": f"https://{self.config.domaine}"}
+        return {
+            "Image": self.config.image, "Cmd": ["sleep", "infinity"],
+            "Env": [f"{k}={v}" for k, v in env.items()],
+            "Labels": {"mbiling.orchestrateur": "1", "mbiling.organisation": alias},
+            "HostConfig": {
+                "Binds": [f"{self.config.donnees_hote}/cellules/{alias}/data:/opt/data",
+                          f"{self.config.depot_hote}/plugins/mbiling_mains:/opt/mbiling/plugins/mbiling_mains:ro"],
+                "Memory": memoire_octets(r.get("memoire", "1g")), "NanoCpus": int(float(r.get("cpu", 1)) * 1e9),
+                # Pas de redémarrage automatique : après un redémarrage du serveur, une cellule se réveille à la demande.
+                "RestartPolicy": {"Name": "no"}},
+            "NetworkingConfig": {"EndpointsConfig": {self.config.reseau: {"Aliases": [self.conteneur(alias)]}}},
+        }
+
+    @staticmethod
+    def conteneur(alias: str) -> str:
+        return f"mbiling-cellule-{alias}"
+
+    def _ecrire(self, chemin: Path, texte: str, mode: int) -> None:
+        chemin.parent.mkdir(parents=True, exist_ok=True)
+        chemin.write_text(texte, encoding="utf-8")
+        os.chmod(chemin, mode)
+        _chown(chemin)
+
+    def _preparer_donnees(self, alias: str) -> None:
+        dossier = self.dossier(alias)
+        dossier.mkdir(parents=True, exist_ok=True)
+        _chown(dossier.parent)
+        _chown(dossier)
+        config = dossier / "config.yaml"
+        if not config.exists():
+            modele = (self.config.modele / "modele-config.yaml").read_text(encoding="utf-8")
+            self._ecrire(config, modele.replace("@IA@\n", section_ia(self.config.ia)).replace("@IA@", section_ia(self.config.ia)), 0o644)
+        self._ecrire_secrets(alias)
+
+    def _secrets(self, alias: str) -> dict[str, str]:
+        valeurs = {"BROWSER_CDP_URL": f"http://relais:8000/cdp/{self.config.relais_jeton}/{alias}"}
+        if self.config.cle_ia and self.config.cle_ia[0] and self.config.cle_ia[1]:
+            valeurs[self.config.cle_ia[0]] = self.config.cle_ia[1]
+        return valeurs
+
+    def _ecrire_secrets(self, alias: str) -> None:
+        """Comme ecrire_secret_cellule d'installer.sh : .env de la cellule et de chacun de ses profils."""
+        dossier = self.dossier(alias)
+        fichiers = [dossier / ".env"] + [p / ".env" for p in sorted((dossier / "profiles").glob("*")) if p.is_dir()]
+        for fichier in fichiers:
+            lignes = fichier.read_text(encoding="utf-8").splitlines() if fichier.exists() else []
+            secrets_ = self._secrets(alias)
+            lignes = [l for l in lignes if l.split("=", 1)[0] not in secrets_] + [f"{k}={v}" for k, v in secrets_.items()]
+            self._ecrire(fichier, "\n".join(lignes) + "\n", 0o600)
+
+    def _installer(self, alias: str, conteneur: str) -> None:
+        """Premier démarrage, comme installer.sh : profils, secrets des profils, thème et langue."""
+        moteur = dict(utilisateur="mbiling", env=["HOME=/opt/data"])
+        for profil in self.config.profils:
+            if not (self.dossier(alias) / "profiles" / profil).exists():
+                self._exiger(conteneur, ["mbiling", "profile", "create", profil, "--clone"], **moteur)
+        self._ecrire_secrets(alias)
+        destinations = [self.dossier(alias)] + [p for p in sorted((self.dossier(alias) / "profiles").glob("*")) if p.is_dir()]
+        for theme in sorted((self.config.modele / "skins").glob("*.yaml")):
+            for dest in destinations:
+                cible = dest / "skins" / theme.name
+                self._ecrire(cible, theme.read_text(encoding="utf-8"), 0o644)
+                _chown(cible.parent)
+        for profil in [""] + self.config.profils:
+            option = ["-p", profil] if profil else []
+            for reglage, valeur in (("display.skin", "mbiling"), ("display.language", "fr")):
+                self._exiger(conteneur, ["mbiling", *option, "config", "set", reglage, valeur], **moteur)
+        if self.config.env_communs.get("MBILING_DASHBOARD_OIDC_ISSUER"):
+            self._exiger(conteneur, ["mbiling", "config", "set", "dashboard.oauth.idp_hint.param", "kc_idp_hint"], **moteur)
+
+    def _exiger(self, conteneur: str, commande: list[str], *, utilisateur: str, env: list[str]) -> None:
+        code, sortie = self.docker.executer(conteneur, commande, utilisateur=utilisateur, env=env)
+        if code != 0:
+            raise RuntimeError(f"« {' '.join(commande)} » a échoué ({code}) : {sortie.strip()[-200:]}")
+
+    # --- Veille, suppression -----------------------------------------------------------------------
+
+    def endormir(self, alias: str) -> None:
+        org = self.stockage.organisation(alias)
+        if org is None or not org["geree"]:
+            raise ValueError("la cellule d'accueil ne se met pas en veille")
+        self.enregistrer_activite()
+        self.docker.arreter(org["conteneur"])
+
+    def reveiller(self, alias: str) -> None:
+        self._lancer(alias)
+
+    def veiller(self) -> list[str]:
+        """Met en veille les cellules inactives ; rend leurs alias."""
+        self.enregistrer_activite()
+        delai = float(self.reglages().get("veille_minutes", 30)) * 60
+        endormies = []
+        for org in self.stockage.organisations():
+            if not org["geree"] or org["toujours_active"] or org["alias"] in self._en_cours:
+                continue
+            if self._horloge() - self.activite(org["alias"]) < delai:
+                continue
+            if self.docker.etat(org["conteneur"]) == "running":
+                self.docker.arreter(org["conteneur"])
+                endormies.append(org["alias"])
+        return endormies
+
+    def supprimer(self, alias: str) -> Path | None:
+        """Supprime le conteneur, archive puis efface les données ; rend le chemin de l'archive."""
+        org = self.stockage.organisation(alias)
+        if org is None:
+            raise KeyError(alias)
+        if not org["geree"]:
+            raise ValueError("la cellule d'accueil ne se supprime pas")
+        self.docker.supprimer(org["conteneur"])
+        archive = None
+        racine = self.config.cellules_locales / alias
+        if racine.exists():
+            self.config.sauvegardes.mkdir(parents=True, exist_ok=True)
+            archive = self.config.sauvegardes / f"{alias}-{time.strftime('%Y%m%d-%H%M%S')}.tar.gz"
+            with tarfile.open(archive, "w:gz") as tar:
+                tar.add(racine, arcname=alias)
+            shutil.rmtree(racine)
+        self.stockage.supprimer_organisation(alias)
+        self._activite.pop(alias, None)
+        return archive
+
+
+def nouvel_alias() -> str:
+    return f"org-{secrets.token_hex(4)}"
+
+
+def _chown(chemin: Path) -> None:
+    try:
+        os.chown(chemin, UID_MOTEUR, UID_MOTEUR)
+    except (PermissionError, AttributeError, OSError):
+        pass  # hors du serveur (tests, poste Windows) : sans objet

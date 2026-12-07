@@ -1,0 +1,128 @@
+"""Management, écran Cellules (1a.4) : liste des cellules, réglages, veille, suppression confirmée,
+rattachement d'un compte ; chaque changement passe par l'orchestrateur et s'inscrit au journal."""
+from __future__ import annotations
+
+import json
+import sqlite3
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from mbiling_cloud.management.app import Config, creer_app
+from tests.mbiling_cloud.test_management import EMETTEUR, INTERNE, URL, connecter, csrf
+from tests.mbiling_cloud.test_management_comptes import MARIE, FauxComptesAvecUtilisateurs, FauxRelais
+
+
+class FauxOrchestrateur:
+    def __init__(self) -> None:
+        self.reglages = {"veille_minutes": 30, "cellules_actives_max": 4, "demarrage_secondes": 40, "memoire": "1g",
+                         "cpu": 1.0, "affectation": "defaut", "organisation_defaut": "org-test", "intervalle_secondes": 60}
+        self.appels: list[tuple[str, str, object]] = []
+
+    def __call__(self, requete: httpx.Request) -> httpx.Response:
+        assert requete.headers["authorization"] == "Bearer jeton-orch"
+        corps = json.loads(requete.content) if requete.content else None
+        self.appels.append((requete.method, requete.url.path, corps))
+        if requete.url.path == "/interne/cellules":
+            return httpx.Response(200, json={"reglages": self.reglages, "cellules": [
+                {"alias": "org-test", "nom": "Organisation de test", "accueil": True, "etat": "active", "activite": 0,
+                 "membres": 1, "membres_liste": [{"sub": MARIE, "nom": ""}], "toujours_active": 0, "erreur": None},
+                {"alias": "org-ab12cd34", "nom": "Espace de Paul", "accueil": False, "etat": "veille", "activite": 1,
+                 "membres": 0, "membres_liste": [], "toujours_active": 0, "erreur": None}]})
+        if requete.url.path == "/interne/reglages":
+            if corps.get("veille_minutes") == "1":
+                return httpx.Response(400, json={"erreurs": ["« veille minutes » doit être un nombre entre 5 et 1440."]})
+            self.reglages.update(corps)
+            return httpx.Response(200, json=self.reglages)
+        if requete.url.path == "/interne/cellules/org-ab12cd34/supprimer":
+            return httpx.Response(200, json={"archive": "/sauvegardes/org-ab12cd34.tar.gz"})
+        if requete.url.path == "/interne/cellules/org-test/supprimer":
+            return httpx.Response(409, json={"erreur": "la cellule d'accueil ne se supprime pas"})
+        return httpx.Response(200, json={"ok": True})
+
+
+@pytest.fixture
+def ecran(tmp_path, monkeypatch):
+    for nom in ("MBILING_EMAIL_SERVEUR", "MBILING_EMAIL_MOT_DE_PASSE"):
+        monkeypatch.delenv(nom, raising=False)
+    comptes, relais, orch = FauxComptesAvecUtilisateurs(), FauxRelais(), FauxOrchestrateur()
+    config = Config(url_publique=URL, emetteur=EMETTEUR, comptes_interne=INTERNE, royaume="mbiling",
+                    client_secret="s-client", api_secret="s-api", cle="c" * 40, base=tmp_path / "m.db",
+                    relais_url="http://relais:8000", relais_jeton="jeton-relais", journal_jeton="jeton-journal",
+                    taches=False, orchestrateur_jeton="jeton-orch")
+
+    def ouvrir(roles: list[str]) -> TestClient:
+        comptes.roles = roles
+        client = TestClient(creer_app(config, transport=httpx.MockTransport(comptes),
+                                      transport_relais=httpx.MockTransport(relais),
+                                      transport_orchestrateur=httpx.MockTransport(orch)),
+                            base_url="https://exemple.test", follow_redirects=False)
+        assert connecter(client, comptes).status_code == 303
+        return client
+
+    return ouvrir, orch, tmp_path / "m.db"
+
+
+def journal(base):
+    return [l[0] for l in sqlite3.connect(base).execute("SELECT action FROM journal ORDER BY id")]
+
+
+def test_l_admin_voit_les_cellules_et_leurs_membres(ecran):
+    ouvrir, _, _ = ecran
+    page = ouvrir(["management-admin"]).get("/management/cellules")
+    assert page.status_code == 200
+    assert "Espace de Paul" in page.text and "En veille" in page.text and "marie@exemple.test" in page.text
+    assert "Réveiller" in page.text
+
+
+def test_le_support_voit_sans_pouvoir_agir(ecran):
+    ouvrir, orch, _ = ecran
+    client = ouvrir(["management-support"])
+    page = client.get("/management/cellules")
+    assert page.status_code == 200 and "Réveiller" not in page.text
+    assert client.post("/management/cellules/org-ab12cd34/reveiller", data={"csrf": csrf(page.text)}).status_code == 403
+    assert ouvrir(["management-lecteur"]).get("/management/cellules").status_code == 403
+
+
+def test_reveiller_et_regler_s_inscrivent_au_journal(ecran):
+    ouvrir, orch, base = ecran
+    client = ouvrir(["management-admin"])
+    jeton = csrf(client.get("/management/cellules").text)
+    assert "Réveil demandé" in client.post("/management/cellules/org-ab12cd34/reveiller", data={"csrf": jeton}).text
+    refus = client.post("/management/cellules/reglages", data={"csrf": jeton, "veille_minutes": "1", "cellules_actives_max": "4",
+                                                               "demarrage_secondes": "40", "memoire": "1g", "cpu": "1",
+                                                               "affectation": "defaut", "organisation_defaut": "org-test"})
+    assert refus.status_code == 400 and "entre 5 et 1440" in refus.text
+    ok = client.post("/management/cellules/reglages", data={"csrf": jeton, "veille_minutes": "15", "cellules_actives_max": "3",
+                                                            "demarrage_secondes": "40", "memoire": "768m", "cpu": "1",
+                                                            "affectation": "personnelle", "organisation_defaut": "org-test"})
+    assert ok.status_code == 200 and orch.reglages["affectation"] == "personnelle"
+    assert journal(base)[-2:] == ["cellule réveillée", "réglages des cellules modifiés"]
+
+
+def test_supprimer_demande_le_nom_de_la_cellule(ecran):
+    ouvrir, orch, base = ecran
+    client = ouvrir(["management-admin"])
+    jeton = csrf(client.get("/management/cellules").text)
+    refus = client.post("/management/cellules/org-ab12cd34/supprimer", data={"csrf": jeton, "confirmation": "oui"})
+    assert refus.status_code == 400 and not any(a[1].endswith("/supprimer") for a in orch.appels)
+    rep = client.post("/management/cellules/org-ab12cd34/supprimer", data={"csrf": jeton, "confirmation": "org-ab12cd34"})
+    assert rep.status_code == 200 and "archivées" in rep.text
+    assert journal(base)[-1] == "cellule supprimée"
+    accueil = client.post("/management/cellules/org-test/supprimer", data={"csrf": jeton, "confirmation": "org-test"})
+    assert accueil.status_code == 409 and "accueil" in accueil.text
+
+
+def test_rattacher_un_compte_par_son_email(ecran):
+    ouvrir, orch, base = ecran
+    client = ouvrir(["management-admin"])
+    jeton = csrf(client.get("/management/cellules").text)
+    rep = client.post("/management/cellules/rattacher", data={"csrf": jeton, "email": "marie@exemple.test",
+                                                               "organisation": "org-ab12cd34"})
+    assert rep.status_code == 200
+    assert ("POST", "/interne/membres", {"sub": MARIE, "organisation": "org-ab12cd34", "nom": "marie@exemple.test"}) in orch.appels
+    assert journal(base)[-1] == "compte rattaché à une organisation"
+    inconnu = client.post("/management/cellules/rattacher", data={"csrf": jeton, "email": "personne@exemple.test",
+                                                                   "organisation": "org-test"})
+    assert inconnu.status_code == 400
