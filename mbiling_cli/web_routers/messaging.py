@@ -142,6 +142,18 @@ def _assistants_messageries() -> dict[str, Any]:
     return json.loads((Path(__file__).with_name("assistants_messageries.json")).read_text(encoding="utf-8"))
 
 
+def _assistant_messagerie(platform_id: str) -> dict[str, Any] | None:
+    """The platform's guide with ``{adresse_publique}`` filled: the inbound address vendors call back
+    (``platforms.webhook.extra.public_url`` behind a reverse proxy, else a placeholder to adapt)."""
+    guide = _assistants_messageries().get(platform_id)
+    if guide is None:
+        return None
+    from mbiling_cli.webhook import _get_webhook_config
+    adresse = str((_get_webhook_config().get("extra") or {}).get("public_url") or "").strip().rstrip("/")
+    adresse = adresse or "https://<adresse publique de ce serveur>"
+    return json.loads(json.dumps(guide).replace("{adresse_publique}", adresse))
+
+
 def _messaging_env_info(key: str) -> dict[str, Any]:
     info = OPTIONAL_ENV_VARS.get(key) or _MESSAGING_ENV_FALLBACKS.get(key) or {}
     is_password = bool(info.get("password", False))
@@ -296,7 +308,7 @@ def _messaging_platform_payload(
 
     payload = {
         "id": platform_id, "name": entry["name"], "description": entry["description"],
-        "docs_url": entry["docs_url"], "assistant": _assistants_messageries().get(platform_id),
+        "docs_url": entry["docs_url"], "assistant": _assistant_messagerie(platform_id),
         "enabled": enabled, "configured": configured,
         "gateway_running": gateway_running, "state": state, "error_code": error_code,
         "error_message": error_message, "updated_at": runtime_platform.get("updated_at"),

@@ -68,6 +68,9 @@
 				copy_headers X-Mbiling-Cellule
 			}
 			uri path_regexp ^/[^/]+ ""
+			# WhatsApp officiel (API Cloud de Meta, 1d.2) a son propre récepteur dans la cellule.
+			@whatsapp path /whatsapp/*
+			reverse_proxy @whatsapp {http.request.header.X-Mbiling-Cellule}:8090
 			reverse_proxy {http.request.header.X-Mbiling-Cellule}:8644
 		}
 	}

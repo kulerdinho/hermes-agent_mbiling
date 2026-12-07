@@ -25,6 +25,15 @@ def test_main_platforms_carry_a_setup_guide(client):
         assert all(e["texte"] for e in guide["etapes"]), pid
         assert all(e["lien"].startswith("https://") for e in guide["etapes"] if "lien" in e), pid
     assert any(e.get("lien") == "https://t.me/BotFather" for e in platforms["telegram"]["assistant"]["etapes"])
-    other = next((p for pid, p in platforms.items() if pid not in ("telegram", "discord", "slack", "whatsapp")), None)
+    other = next((p for pid, p in platforms.items() if pid not in ("telegram", "discord", "slack", "whatsapp", "whatsapp_cloud")), None)
     if other is not None:
         assert other["assistant"] is None
+
+
+def test_official_whatsapp_guide_shows_the_organisation_address(client, monkeypatch):
+    from mbiling_cli import webhook
+    monkeypatch.setattr(webhook, "_get_webhook_config",
+                        lambda: {"extra": {"public_url": "https://exemple.test/entrant/org-ab12"}})
+    platforms = {p["id"]: p for p in client.get("/api/messaging/platforms").json()["platforms"]}
+    textes = " ".join(e["texte"] for e in platforms["whatsapp_cloud"]["assistant"]["etapes"])
+    assert "https://exemple.test/entrant/org-ab12/whatsapp/webhook" in textes and "{adresse_publique}" not in textes

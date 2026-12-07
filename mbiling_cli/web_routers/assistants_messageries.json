@@ -36,8 +36,20 @@
     ],
     "note": "Après l'installation, écrivez au bot en message direct ou mentionnez-le dans un canal où il a été ajouté."
   },
+  "whatsapp_cloud": {
+    "titre": "Brancher WhatsApp officiel (API Cloud de Meta)",
+    "intro": "Le mode officiel de WhatsApp pour les entreprises : aucun risque de blocage du numéro, mais il faut un compte Meta Business et un numéro dédié.",
+    "etapes": [
+      {"texte": "Ouvrez le portail des développeurs Meta, créez une application de type « Business » et ajoutez-lui le produit WhatsApp.", "lien": "https://developers.facebook.com/apps", "libelle_lien": "Ouvrir le portail Meta"},
+      {"texte": "Dans WhatsApp → « API Setup », copiez l'identifiant du numéro (Phone number ID) et un jeton d'accès permanent (créé pour un utilisateur système dans les paramètres Business) : collez-les ci-dessous."},
+      {"texte": "Choisissez un jeton de vérification (un mot de passe de votre choix), saisissez-le ci-dessous, puis copiez le secret de l'application (App Secret, dans « Paramètres → Général »)."},
+      {"texte": "Dans WhatsApp → « Configuration » → Webhook, indiquez l'URL de rappel {adresse_publique}/whatsapp/webhook et le même jeton de vérification, puis abonnez-vous au champ « messages »."},
+      {"texte": "Enregistrez ici, puis envoyez un message WhatsApp au numéro : l'agent répond."}
+    ],
+    "note": "Meta n'autorise l'agent à écrire le premier qu'avec des modèles de message approuvés ; il répond librement pendant 24 heures après chaque message reçu."
+  },
   "whatsapp": {
-    "titre": "Brancher WhatsApp",
+    "titre": "Brancher WhatsApp par code QR",
     "intro": "Mbiling relie un numéro WhatsApp par code QR, comme WhatsApp Web. Utilisez de préférence un numéro dédié : WhatsApp peut restreindre les comptes pilotés par un programme.",
     "etapes": [
       {"texte": "Choisissez le numéro à relier (un téléphone avec WhatsApp installé)."},

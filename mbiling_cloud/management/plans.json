@@ -5,17 +5,17 @@
     "essai": {
       "libelle": "Essai",
       "droits": {"utilisateurs_max": null, "etapes_max": null, "sous_agents_paralleles": null, "memoire_agent": true,
-                 "messageries": false, "credits_ia_mois": null}
+                 "messageries": false, "whatsapp_qr": true, "credits_ia_mois": null}
     },
     "solo": {
       "libelle": "Solo",
       "droits": {"utilisateurs_max": 1, "etapes_max": 150, "sous_agents_paralleles": 4, "memoire_agent": true,
-                 "messageries": true, "credits_ia_mois": 5000}
+                 "messageries": true, "whatsapp_qr": true, "credits_ia_mois": 5000}
     },
     "equipe": {
       "libelle": "Équipe",
       "droits": {"utilisateurs_max": 25, "etapes_max": 250, "sous_agents_paralleles": 10, "memoire_agent": true,
-                 "messageries": true, "credits_ia_mois": 50000}
+                 "messageries": true, "whatsapp_qr": true, "credits_ia_mois": 50000}
     }
   }
 }

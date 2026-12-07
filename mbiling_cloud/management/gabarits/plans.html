@@ -13,7 +13,7 @@ l'agent (étapes, sous-agents, mémoire) sont imposés tout de suite aux cellule
   <tbody>
   {% for e in catalogue %}
     <tr><td>{{ e.libelle }}{% if e.applique %}<br><small>{{ e.applique }}</small>{% endif %}</td>
-    {% for id, p in plans.plans.items() %}{% set v = p.droits.get(e.cle) %}
+    {% for id, p in plans.plans.items() %}{% set v = p.droits.get(e.cle, e.get("defaut")) %}
       <td>{% if e.type == "interrupteur" %}{{ oui_non.get(v, "Non") }}{% elif v is none %}illimité{% else %}{{ v }}{% if e.unite %} {{ e.unite }}{% endif %}{% endif %}</td>
     {% endfor %}</tr>
   {% endfor %}
@@ -25,7 +25,7 @@ l'agent (étapes, sous-agents, mémoire) sont imposés tout de suite aux cellule
 <form method="post" action="{{ P }}/plans/{{ id }}" class="formulaire">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
   <label>Nom du plan <input name="libelle" required value="{{ p.libelle }}" {% if not modifiable %}disabled{% endif %}></label>
-  {% for e in catalogue %}{% set v = p.droits.get(e.cle) %}
+  {% for e in catalogue %}{% set v = p.droits.get(e.cle, e.get("defaut")) %}
   <label>{{ e.libelle }}
     {% if e.type == "interrupteur" %}
     <select name="d:{{ e.cle }}" {% if not modifiable %}disabled{% endif %}>

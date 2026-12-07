@@ -16,7 +16,10 @@ def charger_catalogue(chemin: Path | None = None) -> list[dict[str, Any]]:
 
 
 def normaliser(entree: dict[str, Any], valeur: Any) -> Any:
-    """Valeur saisie → valeur du droit ; ValueError si refusée. Vide → None (illimité / non accordé)."""
+    """Valeur saisie → valeur du droit ; ValueError si refusée. Vide → None (illimité / non accordé).
+    Absent (None) d'un plan enregistré avant la création du droit → sa valeur « defaut » s'il en a une."""
+    if valeur is None and "defaut" in entree:
+        return entree["defaut"]
     if valeur is None or (isinstance(valeur, str) and not valeur.strip()):
         return False if entree["type"] == "interrupteur" else None
     if entree["type"] == "interrupteur":

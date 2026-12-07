@@ -37,3 +37,18 @@ def test_appel_entrant_aiguille_vers_la_cellule(orch, tmp_path):
     gere = yaml.safe_load((tmp_path / "cellules" / alias / "gere" / "config.yaml").read_text(encoding="utf-8"))
     assert gere["platforms"]["webhook"]["extra"]["public_url"] == f"https://exemple.test/entrant/{alias}"
     assert "enabled" not in gere["platforms"]["webhook"]
+
+
+def test_whatsapp_par_code_qr_se_coupe_par_plan():
+    """1d.2 : deux modes WhatsApp ; le mode QR (non officiel) est un droit du plan, « oui » pour les
+    plans enregistrés avant sa création ; les messageries à « non » coupent aussi WhatsApp officiel."""
+    from mbiling_cloud import plans_droits
+    catalogue = plans_droits.charger_catalogue()
+    ancien = {"messageries": True}  # plan enregistré avant le droit whatsapp_qr
+    valeurs, erreurs = plans_droits.verifier(catalogue, ancien)
+    assert not erreurs and valeurs["whatsapp_qr"] is True
+    assert "platforms.whatsapp.enabled" not in plans_droits.configuration(catalogue, valeurs)
+    sans_qr, _ = plans_droits.verifier(catalogue, {**ancien, "whatsapp_qr": "non"})
+    assert plans_droits.configuration(catalogue, sans_qr)["platforms.whatsapp.enabled"] is False
+    coupe, _ = plans_droits.verifier(catalogue, {"messageries": "non", "whatsapp_qr": "oui"})
+    assert plans_droits.configuration(catalogue, coupe)["platforms.whatsapp_cloud.enabled"] is False
