@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block titre %}Surveillance{% endblock %}
+{% block contenu %}
+<h1>Surveillance du serveur</h1>
+<p class="aide">Mesurée chaque minute : mémoire de la machine, remplissage du disque, réponse des services.
+Au-delà d'un seuil, ou si un service ne répond plus, un email part aux destinataires ci-dessous, avec un rappel tant que le
+problème dure et un email de retour à la normale. Chaque alerte est inscrite au journal.
+La <a href="/etat">page d'état publique</a> ne montre que l'état des services.</p>
+{% set modifiable = session.peut("surveillance.modifier") %}
+
+<h2 class="section">Dernière mesure</h2>
+{% if etat %}
+<p>{{ etat.quand | date }}</p>
+<table>
+  <tbody>
+    <tr><td>Mémoire utilisée</td><td>{% if etat.memoire is none %}illisible{% else %}<span class="{{ 'erreurs' if etat.memoire >= reglages.memoire_pct else 'ok' }}">{{ etat.memoire }} %</span>{% endif %}</td></tr>
+    {% for d in etat.disques %}
+    <tr><td>Disque « {{ d.nom }} »</td><td>{% if d.pct is none %}illisible{% else %}<span class="{{ 'erreurs' if d.pct >= reglages.disque_pct else 'ok' }}">{{ d.pct }} %</span>{% endif %}</td></tr>
+    {% endfor %}
+    {% for s in etat.services %}
+    <tr><td>{{ s.nom }}</td><td>{% if s.ok %}<span class="ok">En marche</span>{% else %}<span class="erreurs">En panne</span>{% endif %} <small>{{ s.detail }}, {{ s.ms }} ms</small></td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>Pas encore de mesure : la première arrive dans la minute.</p>
+{% endif %}
+
+<h2 class="section">Alertes en cours</h2>
+{% if alertes %}
+<ul>{% for cle, a in alertes.items() %}<li>{{ a.texte }} <small>depuis le {{ a.depuis | date }}{% if not a.dernier_envoi %} — email non envoyé (voir les réglages){% endif %}</small></li>{% endfor %}</ul>
+{% else %}
+<p class="ok">Aucune.</p>
+{% endif %}
+
+<h2 class="section">Réglages</h2>
+<form method="post" action="{{ P }}/surveillance" class="formulaire">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <label>Seuil d'alerte mémoire (%)
+    <input name="memoire_pct" inputmode="numeric" required value="{{ reglages.memoire_pct }}" {% if not modifiable %}disabled{% endif %}>
+  </label>
+  <label>Seuil d'alerte disque (%)
+    <input name="disque_pct" inputmode="numeric" required value="{{ reglages.disque_pct }}" {% if not modifiable %}disabled{% endif %}>
+  </label>
+  <label>Rappel tant que l'alerte dure (minutes)
+    <input name="rappel_minutes" inputmode="numeric" required value="{{ reglages.rappel_minutes }}" {% if not modifiable %}disabled{% endif %}>
+  </label>
+  <label>Destinataires des alertes
+    <input name="destinataires" value="{{ reglages.destinataires }}" placeholder="equipe@exemple.com, astreinte@exemple.com" {% if not modifiable %}disabled{% endif %}>
+    <span class="aide">Adresses séparées par des virgules. Les emails partent avec les réglages de l'écran « Emails ».</span>
+  </label>
+  {% if modifiable %}<button type="submit">Enregistrer</button>{% endif %}
+</form>
+{% if modifiable and reglages.destinataires %}
+<form method="post" action="{{ P }}/surveillance/essai" class="formulaire">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <button type="submit" class="secondaire">Envoyer une alerte de test</button>
+</form>
+{% endif %}
+{% endblock %}

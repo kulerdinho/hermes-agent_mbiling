@@ -36,6 +36,10 @@
 	handle @management {
 		reverse_proxy management:8100
 	}
+	# Page d'état publique des services (1e.4), servie par Management sans connexion.
+	handle /etat {
+		reverse_proxy management:8100
+	}
 	@compte path /compte /compte/*
 	handle @compte {
 		reverse_proxy compte:8110

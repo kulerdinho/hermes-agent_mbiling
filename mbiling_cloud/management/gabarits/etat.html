@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="60">
+  <title>État des services — Mbiling</title>
+  <link rel="stylesheet" href="{{ P }}/style.css">
+</head>
+<body>
+  <header class="barre"><span class="marque">Mbiling <span>État des services</span></span></header>
+  <main>
+    {% set en_panne = services | rejectattr("ok") | list %}
+    {% if not recente %}
+    <h1>État inconnu</h1>
+    <p class="aide">La surveillance n'a pas fait de mesure récente.</p>
+    {% elif en_panne %}
+    <h1>Service perturbé</h1>
+    <p class="erreurs">{{ en_panne | length }} service(s) ne répond(ent) pas. L'équipe Mbiling est prévenue.</p>
+    {% else %}
+    <h1>Tous les services fonctionnent</h1>
+    {% endif %}
+    {% if services %}
+    <table>
+      <tbody>
+      {% for s in services %}
+        <tr><td>{{ s.nom }}</td><td>{% if s.ok %}<span class="ok">En marche</span>{% else %}<span class="erreurs">En panne</span>{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+    {% if quand %}<p class="aide">Dernière vérification : {{ quand | date }}. Cette page se met à jour toute seule.</p>{% endif %}
+  </main>
+</body>
+</html>

@@ -50,8 +50,8 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from . import securite, taches
-from .emails import envoyer_essai
+from . import ecran_surveillance, securite, taches
+from .emails import envoyer, envoyer_essai
 from .keycloak import ErreurComptes, Keycloak
 from .relais_client import Relais
 from .stockage import Stockage
@@ -138,7 +138,9 @@ def _ip(request: Request) -> str | None:
 def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | None = None,
               transport_relais: httpx.BaseTransport | None = None,
               transport_orchestrateur: httpx.BaseTransport | None = None,
-              envoyeur: Callable[[dict[str, Any], str | None, str], None] = envoyer_essai) -> FastAPI:
+              envoyeur: Callable[[dict[str, Any], str | None, str], None] = envoyer_essai,
+              envoyeur_alertes: Callable[..., None] = envoyer,
+              transport_sondes: httpx.BaseTransport | None = None) -> FastAPI:
     config = config or Config.depuis_env()
     droits = json.loads(config.droits.read_text(encoding="utf-8"))
     roles_connus: dict[str, dict[str, Any]] = droits["roles"]
@@ -165,9 +167,6 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.state.importer_evenements = lambda: taches.importer_evenements(comptes, stockage)
     app.state.executer_suppressions = lambda maintenant=None: taches.executer_suppressions(comptes, relais, stockage, maintenant)
-    if config.taches:
-        app.state.arret_taches = taches.demarrer(float(droits.get("taches_secondes", 60)),
-                                                 [app.state.importer_evenements, app.state.executer_suppressions])
 
     @app.middleware("http")
     async def entetes_de_securite(request: Request, suivant):
@@ -211,6 +210,15 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
 
     def csrf_valide(session: Session, formulaire: Any) -> bool:
         return secrets.compare_digest(str(formulaire.get("csrf", "")), session.csrf)
+
+    # Surveillance (1e.4) : écran, page d'état publique et tâche de mesure.
+    app.state.surveiller = ecran_surveillance.installer(
+        app, droits=droits, stockage=stockage, page=page, exiger=exiger, csrf_valide=csrf_valide, ip=_ip,
+        envoyeur=envoyeur_alertes, client=httpx.Client(timeout=5, transport=transport_sondes))
+    if config.taches:
+        app.state.arret_taches = taches.demarrer(float(droits.get("taches_secondes", 60)),
+                                                 [app.state.importer_evenements, app.state.executer_suppressions,
+                                                  app.state.surveiller])
 
     # --- Connexion -----------------------------------------------------------------------------
 
