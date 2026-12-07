@@ -50,10 +50,11 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from . import ecran_abonnements, ecran_plans, ecran_surveillance, securite, taches
+from . import ecran_abonnements, ecran_plans, ecran_registre, ecran_surveillance, securite, taches
 from .emails import envoyer, envoyer_essai
 from .keycloak import ErreurComptes, Keycloak
 from .relais_client import Relais
+from .registre import Registre
 from .stockage import Stockage
 
 ICI = Path(__file__).parent
@@ -220,6 +221,10 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
     app.state.synchroniser_plans = ecran_plans.installer(
         app, stockage=stockage, page=page, exiger=exiger, csrf_valide=csrf_valide, ip=_ip, orchestrateur=orchestrateur,
         actif=bool(config.orchestrateur_jeton), depart=ICI / "plans.json")
+    # Registre comptable (1b.4), dans sa propre base à côté de celle de Management.
+    app.state.registre = Registre(config.base.parent / "registre.db")
+    ecran_registre.installer(app, droits=droits, registre=app.state.registre, page=page, exiger=exiger,
+                             csrf_valide=csrf_valide, journaliser=stockage.journaliser, ip=_ip)
     # États d'abonnement (1b.2).
     app.state.tourner_abonnements = ecran_abonnements.installer(
         app, droits=droits, stockage=stockage, page=page, exiger=exiger, csrf_valide=csrf_valide, ip=_ip,

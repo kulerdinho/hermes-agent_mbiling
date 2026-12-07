@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block titre %}Registre{% endblock %}
+{% block contenu %}
+<h1>Registre comptable</h1>
+<p class="aide">Chaque paiement, remboursement, recharge et débit de crédits. Le registre ne peut qu'être complété : une erreur
+se corrige par une écriture de correction. Montants en unités de la devise (pour XOF : francs ; pour EUR : centimes).</p>
+{% if intact %}<p class="ok">Chaîne d'empreintes intacte : aucune écriture n'a été retouchée.</p>
+{% else %}<ul class="erreurs"><li>Chaîne d'empreintes rompue : une écriture a été modifiée hors de Mbiling. Prévenez l'équipe.</li></ul>{% endif %}
+
+<h2 class="section">Soldes par organisation</h2>
+{% if soldes %}
+<table>
+  <thead><tr><th>Organisation</th><th>Encaissé</th><th>Crédits</th><th></th></tr></thead>
+  <tbody>
+  {% for org, s in soldes.items() %}
+    <tr><td><code>{{ org }}</code></td>
+      <td>{% for devise, m in s.montants.items() %}{{ m }} {{ devise }}{% if not loop.last %}<br>{% endif %}{% else %}—{% endfor %}</td>
+      <td>{{ s.credits }}</td><td><a href="{{ P }}/registre?organisation={{ org }}">écritures</a></td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="aide">Aucune écriture pour l'instant.</p>{% endif %}
+
+<h2 class="section">Écritures{% if filtre %} de <code>{{ filtre }}</code> <small><a href="{{ P }}/registre">toutes</a></small>{% endif %}</h2>
+<p><a href="{{ P }}/registre.csv">Exporter tout le registre (CSV)</a></p>
+{% if ecritures %}
+<table>
+  <thead><tr><th>N°</th><th>Date</th><th>Organisation</th><th>Nature</th><th>Montant</th><th>Crédits</th><th>Source / référence</th><th>Auteur</th><th>Motif</th></tr></thead>
+  <tbody>
+  {% for e in ecritures %}
+    <tr><td>{{ e.id }}</td><td>{{ e.quand | date }}</td><td><code>{{ e.organisation }}</code></td><td>{{ natures[e.nature] }}</td>
+      <td>{% if e.montant %}{{ e.montant }} {{ e.devise }}{% else %}—{% endif %}</td><td>{{ e.credits or "—" }}</td>
+      <td>{{ e.source }}{% if e.reference %}<br><small>{{ e.reference }}</small>{% endif %}</td><td>{{ e.qui }}</td><td>{{ e.libelle }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+{% if session.peut("registre.ecrire") %}
+<h2 class="section">Écriture manuelle</h2>
+<p class="aide">Pour un paiement reçu hors ligne, un geste commercial ou une correction. Elle est signée de votre adresse et
+reste au registre.</p>
+<form method="post" action="{{ P }}/registre" class="formulaire">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <label>Organisation <input name="organisation" required pattern="org-[a-z0-9-]{2,40}" value="{{ filtre }}" placeholder="org-…"></label>
+  <label>Nature <select name="nature">{% for cle, libelle in natures.items() %}<option value="{{ cle }}">{{ libelle }}</option>{% endfor %}</select></label>
+  <label>Montant (vide : aucun ; négatif pour une correction à la baisse) <input name="montant" inputmode="numeric"></label>
+  <label>Devise <input name="devise" value="{{ devise_defaut }}" maxlength="3"></label>
+  <label>Crédits (négatif pour un débit ou une correction à la baisse) <input name="credits" inputmode="numeric"></label>
+  <label>Référence (facultative : n° de reçu, de virement…) <input name="reference" maxlength="120"></label>
+  <label>Motif <input name="libelle" required maxlength="300"></label>
+  <button type="submit">Inscrire</button>
+</form>
+{% endif %}
+{% endblock %}
