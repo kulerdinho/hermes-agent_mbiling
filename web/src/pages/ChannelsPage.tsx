@@ -441,9 +441,7 @@ export default function ChannelsPage() {
                 id="channel-config-title"
                 className="font-mondwest text-display text-base tracking-wider"
               >
-                {editing.id === "telegram"
-                  ? "Utiliser votre propre bot Telegram"
-                  : `Configurer ${editing.name}`}
+                {editing.assistant?.titre ?? `Configurer ${editing.name}`}
               </h2>
               {editing.docs_url && (
                 <a
@@ -452,55 +450,34 @@ export default function ChannelsPage() {
                   rel="noopener noreferrer"
                   className="mt-1 inline-flex items-center gap-1 text-xs text-primary hover:underline"
                 >
-                  {editing.id === "telegram" ? "Guide BotFather" : "Guide de configuration"}
+                  Guide de configuration
                   <ExternalLink className="h-3 w-3" />
                 </a>
               )}
             </header>
 
             <div className="grid gap-4 overflow-y-auto overscroll-contain p-4 sm:p-5">
-              {editing.id === "telegram" && (
+              {editing.assistant && editing.assistant.etapes.length > 0 && (
                 <div className="grid gap-3 text-sm text-muted-foreground">
-                  <p>
-                    Connectez un bot qui vous appartient déjà, ou créez-en un dans
-                    Telegram avant de remplir ce formulaire.
-                  </p>
+                  {editing.assistant.intro && <p>{editing.assistant.intro}</p>}
                   <ol className="grid list-decimal gap-1.5 pl-5">
-                    <li>
-                      Ouvrez <span className="text-foreground">@BotFather</span>, envoyez
-                      <code className="mx-1 font-courier text-xs">/newbot</code> et
-                      suivez ses instructions.
-                    </li>
-                    <li>Copiez le jeton complet que BotFather vous donne.</li>
-                    <li>
-                      Écrivez à <span className="text-foreground">@userinfobot</span> pour
-                      connaître votre identifiant Telegram numérique, puis ajoutez-le
-                      ci-dessous pour un accès immédiat.
-                    </li>
+                    {editing.assistant.etapes.map((etape, i) => (
+                      <li key={i}>
+                        {etape.texte}
+                        {etape.lien && (
+                          <a
+                            href={etape.lien}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="ml-1 inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                          >
+                            {etape.libelle_lien ?? "Ouvrir"} <ExternalLink className="h-3 w-3" />
+                          </a>
+                        )}
+                      </li>
+                    ))}
                   </ol>
-                  <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs">
-                    <a
-                      href="https://t.me/BotFather"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-primary hover:underline"
-                    >
-                      Ouvrir @BotFather <ExternalLink className="h-3 w-3" />
-                    </a>
-                    <a
-                      href="https://t.me/userinfobot"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-primary hover:underline"
-                    >
-                      Trouver mon identifiant <ExternalLink className="h-3 w-3" />
-                    </a>
-                  </div>
-                  <p className="text-xs">
-                    Vous pouvez laisser la liste des utilisateurs autorisés vide. Mbiling
-                    enverra alors à chaque nouvel interlocuteur en message privé un code
-                    à approuver depuis la page Appareils.
-                  </p>
+                  {editing.assistant.note && <p className="text-xs">{editing.assistant.note}</p>}
                 </div>
               )}
               <p className="text-xs text-muted-foreground">
