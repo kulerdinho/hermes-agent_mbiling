@@ -17,6 +17,7 @@ services:
       - passerelle_donnees:/data
     networks:
       - interne
+      - cellules
 
   # La cellule de l'organisation de test : le moteur en mode serveur, joignable
   # seulement par la passerelle (réseau interne, aucun port publié).
@@ -62,7 +63,7 @@ services:
     depends_on:
       - relais
     networks:
-      - interne
+      - cellules
 
   # Le Relais des Mains : relie la cellule au PC de l'utilisateur. Même image que le moteur.
   relais:
@@ -81,6 +82,7 @@ services:
       - ${MBILING_DONNEES}/relais:/opt/data
     networks:
       - interne
+      - cellules
 
   # Orchestrateur des cellules (1a.4) : une cellule par organisation. La passerelle lui demande, pour
   # chaque requête, la cellule du compte (forward_auth) ; il crée, réveille et met en veille les
@@ -102,7 +104,7 @@ services:
       MBILING_ORCH_ACCUEIL: ${MBILING_ORGANISATION:?voir .env.exemple}
       MBILING_ORCH_ACCUEIL_HOTE: cellule
       MBILING_ORCH_IMAGE: ${MBILING_IMAGE_MOTEUR:?voir .env.exemple}
-      MBILING_ORCH_RESEAU: mbiling_interne
+      MBILING_ORCH_RESEAU: mbiling_cellules
       MBILING_ORCH_DONNEES_HOTE: ${MBILING_DONNEES:?voir .env.exemple}
       MBILING_ORCH_DEPOT_HOTE: ${MBILING_DEPOT:?posé par installer.sh}
       MBILING_DOMAINE: ${MBILING_DOMAINE:?voir .env.exemple}
@@ -143,6 +145,7 @@ services:
     networks:
       - interne
       - pilotage
+      - cellules
 
   # Mandataire du socket Docker : seul l'orchestrateur le joint (réseau « pilotage », jamais les
   # cellules) ; il n'ouvre que les conteneurs et leur exécution, pas les images, volumes ni le système.
@@ -297,6 +300,9 @@ volumes:
 
 networks:
   interne:
+  # Les cellules (1e.2) : elles ne joignent que le Relais (et Internet) ; la passerelle et
+  # l'orchestrateur les joignent. Ni la base des comptes, ni le serveur de comptes, ni Management.
+  cellules:
   # Orchestrateur <-> mandataire Docker seulement.
   pilotage:
     internal: true
