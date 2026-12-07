@@ -234,7 +234,8 @@ class Parc:
         config = dossier / "config.yaml"
         if not config.exists():
             modele = (self.config.modele / "modele-config.yaml").read_text(encoding="utf-8")
-            self._ecrire(config, modele.replace("@IA@\n", section_ia(self.config.ia)).replace("@IA@", section_ia(self.config.ia)), 0o644)
+            # Seule la ligne « @IA@ » est remplacée (comme le sed d'installer.sh) : le commentaire du modèle la cite aussi.
+            self._ecrire(config, re.sub(r"(?m)^@IA@\n?", lambda _: section_ia(self.config.ia), modele), 0o644)
         self._ecrire_secrets(alias)
 
     def _secrets(self, alias: str) -> dict[str, str]:

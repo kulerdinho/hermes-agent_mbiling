@@ -99,7 +99,7 @@ def orch(tmp_path):
     cellules = tmp_path / "cellules"
     modele = tmp_path / "modele"
     (modele / "skins").mkdir(parents=True)
-    (modele / "modele-config.yaml").write_text("# modèle\n@IA@\n\nterminal:\n  backend: mbiling_mains\n", encoding="utf-8")
+    (modele / "modele-config.yaml").write_text("# remplace la ligne @IA@ par le modèle\n@IA@\n\nterminal:\n  backend: mbiling_mains\n", encoding="utf-8")
     (modele / "skins" / "mbiling.yaml").write_text("name: mbiling\n", encoding="utf-8")
     comptes, docker = FauxComptes(), FauxDocker(cellules)
     reseau_cellules = FaussesCellules(docker)
@@ -156,7 +156,8 @@ def test_en_mode_personnel_un_compte_recoit_sa_cellule(orch):
     assert spec["HostConfig"]["RestartPolicy"] == {"Name": "no"} and spec["HostConfig"]["Memory"] == 1024 ** 3
     donnees = app.state.parc.dossier(alias)
     config = (donnees / "config.yaml").read_text(encoding="utf-8")
-    assert 'base_url: "https://ia.exemple/v1"' in config and "@IA@" not in config
+    assert 'base_url: "https://ia.exemple/v1"' in config and "\n@IA@" not in config
+    assert config.startswith("# remplace la ligne @IA@ par le modèle\nmodel:")
     for env_fichier in (donnees / ".env", donnees / "profiles" / "assistant" / ".env"):
         texte = env_fichier.read_text(encoding="utf-8")
         assert "OPENAI_API_KEY=cle-de-test" in texte and f"/cdp/jeton-relais/{alias}" in texte
