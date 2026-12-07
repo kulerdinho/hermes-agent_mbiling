@@ -45,6 +45,7 @@
   "taches_secondes": 60,
   "securite_defauts": {
     "double_auth_obligatoire": false,
+    "inscription_ouverte": false,
     "suppression_jours": 30,
     "evenements_jours": 365,
     "reauthentification_minutes": 5,

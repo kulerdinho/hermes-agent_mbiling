@@ -4,6 +4,8 @@
   compte qui ne l'a pas, et à chaque nouveau compte ; « Mon compte » refuse alors de la retirer.
 - Délai avant la suppression d'un compte (C10) et délai de reconnexion avant une action sensible.
 - Durée de conservation du journal au serveur de comptes (C8 ; la copie de Management est définitive).
+- Inscription libre (C3) : fermée par défaut (une seule cellule de test sert tous les comptes) ;
+  ouverte, l'email doit être vérifié avant tout usage et les tentatives répétées sont freinées.
 - Connexion avec Google (C4) : identifiants du projet Google, et création ou non d'un compte à la
   première connexion (non tant que l'inscription est fermée : seul un compte existant peut se lier).
 """
@@ -12,7 +14,7 @@ from __future__ import annotations
 from typing import Any
 
 from .evenements import LIBELLES
-from .keycloak import Keycloak
+from .keycloak import ErreurComptes, Keycloak
 
 CLE = "securite"
 FLUX_LIAISON = "premiere-connexion-mbiling"
@@ -25,6 +27,7 @@ def lire_formulaire(f: Any) -> tuple[dict[str, Any], str | None, list[str]]:
     """Réglages saisis, nouveau secret Google (``None`` = garder l'ancien) et erreurs."""
     nouveau: dict[str, Any] = {
         "double_auth_obligatoire": f.get("double_auth_obligatoire") == "on",
+        "inscription_ouverte": f.get("inscription_ouverte") == "on",
         "google_actif": f.get("google_actif") == "on",
         "google_creation": f.get("google_creation") == "on",
         "google_client_id": str(f.get("google_client_id", "")).strip()[:300]}
@@ -52,6 +55,15 @@ def appliquer(comptes: Keycloak, nouveau: dict[str, Any], avant: dict[str, Any],
     if obligatoire != bool(avant.get("double_auth_obligatoire")):
         _double_auth_pour_tous(comptes, obligatoire)
     comptes.regler_evenements(int(nouveau["evenements_jours"]), sorted(LIBELLES))
+    if bool(nouveau.get("inscription_ouverte")) != bool(avant.get("inscription_ouverte")):
+        try:
+            comptes.poser_inscription(bool(nouveau.get("inscription_ouverte")))
+        except ErreurComptes as erreur:
+            if "emails" not in str(erreur):
+                raise
+            nouveau["inscription_ouverte"] = False
+            remarques.append("Inscription laissée fermée : réglez d'abord l'envoi des emails (écran « Emails »), "
+                             "indispensable pour vérifier l'adresse des nouveaux comptes.")
     remarques += _google(comptes, nouveau, secret_google)
     return remarques
 

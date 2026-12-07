@@ -268,6 +268,24 @@ class Keycloak:
         if rep.status_code not in (200, 204):
             raise ErreurComptes(f"réglage du journal refusé ({rep.status_code})")
 
+    # --- Inscription (C3) ------------------------------------------------------------------------
+
+    def poser_inscription(self, ouverte: bool) -> None:
+        """Ouvre ou ferme l'inscription libre. Ouverte, l'adresse email doit être vérifiée avant tout
+        usage, ce qui exige que l'envoi des emails soit réglé (écran « Emails »)."""
+        rep = self._http.get(self._admin, headers=self._entetes_api())
+        if rep.status_code != 200:
+            raise ErreurComptes(f"lecture du serveur de comptes impossible ({rep.status_code})")
+        royaume = rep.json()
+        if ouverte and not (royaume.get("smtpServer") or {}).get("host"):
+            raise ErreurComptes("envoi des emails non réglé")
+        changement: dict[str, Any] = {"registrationAllowed": ouverte}
+        if ouverte:
+            changement |= {"verifyEmail": True, "bruteForceProtected": True}
+        rep = self._http.put(self._admin, headers=self._entetes_api(), json=changement)
+        if rep.status_code not in (200, 204):
+            raise ErreurComptes(f"le serveur de comptes a refusé l'inscription ({rep.status_code})")
+
     # --- Connexion avec Google (C4) --------------------------------------------------------------
 
     def fournisseur(self, alias: str) -> dict[str, Any] | None:

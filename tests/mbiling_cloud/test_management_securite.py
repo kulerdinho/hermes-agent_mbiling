@@ -29,6 +29,8 @@ class DoubleComptes:
         self.google: dict | None = None
         self.avec_otp: set[str] = set()
         self.echec_suppression = False
+        self.smtp = True
+        self.inscription: list[bool] = []
 
     def evenements(self, *, utilisateur=None, premier=0, maximum=100):
         recents = sorted(self.evts, key=lambda e: -e["time"])
@@ -65,6 +67,11 @@ class DoubleComptes:
 
     def regler_evenements(self, jours, types):
         self.evenements_regles.append((jours, types))
+
+    def poser_inscription(self, ouverte):
+        if ouverte and not self.smtp:
+            raise ErreurComptes("envoi des emails non réglé")
+        self.inscription.append(ouverte)
 
     def fournisseur(self, alias):
         return self.google
@@ -191,6 +198,26 @@ def test_google_lie_seulement_les_comptes_existants_par_defaut():
     securite.appliquer(comptes, nouveau, {}, secret)
     assert comptes.google["config"]["clientSecret"] == "s3cret" and comptes.google["config"]["clientId"] == "id2.apps"
     assert comptes.google["firstBrokerLoginFlowAlias"] == securite.FLUX_CREATION
+
+
+def test_ouvrir_puis_fermer_l_inscription():
+    comptes = DoubleComptes()
+    nouveau, _, _ = securite.lire_formulaire(FORMULAIRE)
+    securite.appliquer(comptes, nouveau, {"inscription_ouverte": False}, None)
+    assert comptes.inscription == []  # inchangée : le serveur de comptes n'est pas touché
+    ouvert, _, _ = securite.lire_formulaire({**FORMULAIRE, "inscription_ouverte": "on"})
+    assert securite.appliquer(comptes, ouvert, {"inscription_ouverte": False}, None) == []
+    securite.appliquer(comptes, nouveau, {"inscription_ouverte": True}, None)
+    assert comptes.inscription == [True, False]
+
+
+def test_l_inscription_reste_fermee_sans_envoi_d_emails():
+    comptes = DoubleComptes()
+    comptes.smtp = False
+    ouvert, _, _ = securite.lire_formulaire({**FORMULAIRE, "inscription_ouverte": "on"})
+    remarques = securite.appliquer(comptes, ouvert, {}, None)
+    assert remarques and "emails" in remarques[0] and ouvert["inscription_ouverte"] is False
+    assert comptes.inscription == []
 
 
 # --- Route interne du journal --------------------------------------------------------------------

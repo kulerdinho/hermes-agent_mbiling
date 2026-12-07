@@ -49,11 +49,8 @@ kc update "clients/$id_cellule" -r mbiling \
 	-s "attributes.\"backchannel.logout.url\"=http://cellule:9119/auth/backchannel-logout" \
 	-s "attributes.\"backchannel.logout.session.required\"=true"
 
-# Inscription libre : fermée tant qu'une seule cellule de test sert tous les comptes (sinon, tout
-# inscrit utiliserait la cellule de test et sa clé d'IA). Les comptes de test sont créés à la main.
-inscription=false
-[ "${MBILING_COMPTES_INSCRIPTION_OUVERTE:-0}" = "1" ] && inscription=true
-kc update realms/mbiling -s "registrationAllowed=$inscription"
+# Inscription libre : se règle dans Management (écran « Sécurité ») ; fermée à la création du royaume
+# (royaume-mbiling.json). Ce script n'y touche plus, pour ne jamais défaire un réglage de Management.
 
 # --- Management (espace d'administration) ---------------------------------------------------------
 

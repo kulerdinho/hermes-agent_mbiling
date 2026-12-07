@@ -7,6 +7,13 @@
 <form method="post" action="{{ P }}/securite" class="formulaire">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
 
+  <h2 class="section">Inscription</h2>
+  <label class="case"><input type="checkbox" name="inscription_ouverte" {% if reglages.inscription_ouverte %}checked{% endif %} {% if not modifiable %}disabled{% endif %}>
+    Ouvrir l'inscription libre (lien « S'inscrire » sur la page de connexion)</label>
+  <p class="aide">Ouverte : n'importe qui crée son compte ; l'adresse email doit être vérifiée avant tout usage (envoi des emails réglé
+  obligatoire) et les tentatives répétées sont freinées. Fermée (conseillé tant qu'une seule cellule de test sert tous les comptes :
+  chaque inscrit utiliserait sa clé d'IA) : les comptes sont créés par l'équipe.</p>
+
   <h2 class="section">Double authentification</h2>
   <label class="case"><input type="checkbox" name="double_auth_obligatoire" {% if reglages.double_auth_obligatoire %}checked{% endif %} {% if not modifiable %}disabled{% endif %}>
     Obligatoire pour tous les comptes</label>
