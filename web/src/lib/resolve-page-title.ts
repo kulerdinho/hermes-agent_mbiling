@@ -32,6 +32,7 @@ const BUILTIN_LITERAL: Record<string, string> = {
 const MBILING_TITRES: Record<string, string> = {
   "/chat": "Discussion",
   "/chat/groupes": "Groupes",
+  "/controle": "Centre de contrôle",
   "/terminal": "Terminal",
   "/kanban": "Tâches",
   "/sessions": "Conversations",

@@ -44,6 +44,10 @@
 	handle /mbiling/abonnement {
 		reverse_proxy orchestrateur:8120
 	}
+	# Crédits d'IA du mois de l'organisation du compte connecté (1b.7), pour le Centre de contrôle.
+	handle /mbiling/consommation {
+		reverse_proxy orchestrateur:8120
+	}
 	@compte path /compte /compte/*
 	handle @compte {
 		reverse_proxy compte:8110

@@ -48,6 +48,7 @@ const ChatPage = lazy(() => import("@/pages/ChatPage"));
 const DashboardPage = lazy(() => import("@/pages/DashboardPage"));
 const ConversationPage = lazy(() => import("@/pages/ConversationPage"));
 const GroupesPage = lazy(() => import("@/pages/GroupesPage"));
+const ControlePage = lazy(() => import("@/pages/ControlePage"));
 import { PluginPage, PluginSlot, usePlugins } from "@/plugins";
 import { BarreHaut, MenuMobile, Rail, groupesMenu } from "@/components/mbiling/Coquille";
 import { useActivite } from "@/lib/mbiling-activite";
@@ -95,6 +96,7 @@ const BUILTIN_ROUTES_CORE: Record<string, ComponentType> = {
   "/": DashboardPage,
   "/chat": ConversationPage,
   "/chat/groupes": GroupesPage,
+  "/controle": ControlePage,
   "/sessions": SessionsPage,
   "/files": FilesPage,
   "/analytics": AnalyticsPage,

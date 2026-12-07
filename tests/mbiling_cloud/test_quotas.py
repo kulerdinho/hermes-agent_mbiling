@@ -46,7 +46,7 @@ def test_alertes_une_fois_par_seuil():
 
 
 def test_quota_atteint_ecrit_dans_la_couche_imposee_puis_leve(orch, tmp_path):
-    client, *_ = orch
+    client, comptes, *_ = orch
     entete = {"Authorization": f"Bearer {JETON}"}
     gere = tmp_path / "cellules" / "org-test" / "gere" / "config.yaml"
     base(tmp_path / "cellules" / "org-test" / "data" / "state.db",
@@ -58,6 +58,10 @@ def test_quota_atteint_ecrit_dans_la_couche_imposee_puis_leve(orch, tmp_path):
     mesure = client.get("/interne/consommation", headers=entete).json()["organisations"]["org-test"]
     assert (mesure["credits"], mesure["quota"], mesure["pourcent"], mesure["atteint"]) == (5, 10, 50, False)
     assert "mbiling" not in yaml.safe_load(gere.read_text(encoding="utf-8"))
+    # Le Centre de contrôle lit les crédits de l'organisation du compte connecté.
+    assert client.get("/mbiling/consommation").status_code == 401
+    mienne = client.get("/mbiling/consommation", headers={"Authorization": f"Bearer {comptes.jeton('u-marie')}"}).json()
+    assert (mienne["credits"], mienne["quota"], mienne["atteint"]) == (5, 10, False)
 
     client.put("/interne/droits/org-test", json={"plan": "solo", "droits": {**droits, "credits_ia_mois": 5}}, headers=entete)
     assert client.get("/interne/consommation", headers=entete).json()["organisations"]["org-test"]["atteint"] is True

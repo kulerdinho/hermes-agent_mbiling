@@ -14,6 +14,7 @@ import {
   History,
   KeyRound,
   LayoutDashboard,
+  Gauge,
   LogOut,
   Menu,
   MessageCircle,
@@ -68,6 +69,7 @@ export function groupesMenu(options: { kanban: boolean; consommation: boolean })
   return [
     [
       { chemin: "/", libelle: "Tableau de bord", icone: LayoutDashboard },
+      { chemin: "/controle", libelle: "Centre de contrôle", icone: Gauge },
       {
         chemin: "/chat",
         libelle: "Chat",

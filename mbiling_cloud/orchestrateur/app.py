@@ -315,6 +315,18 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
         return JSONResponse({**ab, "libelle": abonnements.LIBELLES.get(ab["etat"], ab["etat"]),
                              "bloque": ab["etat"] in abonnements.BLOQUES}, headers={"Cache-Control": "no-store"})
 
+    @app.get("/mbiling/consommation")
+    def ma_consommation(request: Request) -> Response:
+        """Crédits d'IA du mois de l'organisation du compte connecté, pour le Centre de contrôle."""
+        jeton, _ = _jeton_de(request)
+        qui = identite(jeton) if jeton else None
+        if qui is None:
+            return JSONResponse({"erreur": "non connecté"}, status_code=401, headers={"Cache-Control": "no-store"})
+        m = mesures.get(organisation_pour(*qui)) or {}
+        return JSONResponse({"credits": m.get("credits", 0), "quota": m.get("quota"), "pourcent": m.get("pourcent"),
+                             "atteint": bool(m.get("atteint")), "mois": m.get("mois")},
+                            headers={"Cache-Control": "no-store"})
+
     @app.post("/interne/backchannel-logout")
     async def deconnexion_poussee(request: Request) -> Response:
         """Le serveur de comptes prévient d'une déconnexion : toutes les cellules allumées l'apprennent."""
