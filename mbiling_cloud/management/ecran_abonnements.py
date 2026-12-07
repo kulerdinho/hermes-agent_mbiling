@@ -49,6 +49,34 @@ def date_lisible(t: float | None) -> str:
     return time.strftime("%d/%m/%Y", time.gmtime(t)) if t else "—"
 
 
+def envoyer_aux_membres(stockage: Stockage, comptes: Any, envoyeur: Callable[..., None], cellule: dict[str, Any],
+                        sujet: str, corps: str) -> str:
+    """Un email par membre actif de l'organisation (les adresses des autres ne sont pas montrées) ;
+    rend un compte rendu pour le journal."""
+    smtp = stockage.lire(CLE_SMTP)
+    if not smtp:
+        return "email non envoyé : réglages d'email absents"
+    adresses = []
+    for membre in cellule.get("membres_liste") or []:
+        try:
+            compte = comptes.utilisateur(membre["sub"])
+        except Exception as erreur:  # noqa: BLE001 — serveur de comptes : on continue avec les autres
+            journal.warning("compte %s illisible : %s", membre["sub"], erreur)
+            continue
+        if compte and compte.get("email") and compte.get("enabled", True):
+            adresses.append(compte["email"])
+    if not adresses:
+        return "email non envoyé : aucun membre avec une adresse"
+    envoyes = 0
+    for adresse in adresses:
+        try:
+            envoyeur(smtp, stockage.secret(CLE_SMTP), [adresse], sujet, corps)
+            envoyes += 1
+        except Exception as erreur:  # noqa: BLE001 — smtplib, réseau, TLS
+            journal.warning("email non envoyé : %s", erreur)
+    return f"email envoyé à {envoyes}/{len(adresses)} membre(s)"
+
+
 def installer(app: FastAPI, *, droits: dict[str, Any], stockage: Stockage, page: Callable[..., Response],
               exiger: Callable[[Request, str], Any], csrf_valide: Callable[[Any, Any], bool],
               ip: Callable[[Request], str | None], orchestrateur: httpx.Client, actif: bool,
@@ -100,30 +128,9 @@ def installer(app: FastAPI, *, droits: dict[str, Any], stockage: Stockage, page:
         modele = textes().get(cle_texte, {})
         if not modele.get("sujet") or not modele.get("corps"):
             return "pas d'email pour cet état"
-        smtp = stockage.lire(CLE_SMTP)
-        if not smtp:
-            return "email non envoyé : réglages d'email absents"
-        adresses = []
-        for membre in cellule.get("membres_liste") or []:
-            try:
-                compte = comptes.utilisateur(membre["sub"])
-            except Exception as erreur:  # noqa: BLE001 — serveur de comptes : on continue avec les autres
-                journal.warning("compte %s illisible : %s", membre["sub"], erreur)
-                continue
-            if compte and compte.get("email") and compte.get("enabled", True):
-                adresses.append(compte["email"])
-        if not adresses:
-            return "email non envoyé : aucun membre avec une adresse"
         vars_ = variables(cellule, etat, maintenant)
-        sujet, corps = rendre(modele["sujet"], vars_), rendre(modele["corps"], vars_)
-        envoyes = 0
-        for adresse in adresses:  # un email par membre : les adresses des autres ne sont pas montrées
-            try:
-                envoyeur(smtp, stockage.secret(CLE_SMTP), [adresse], sujet, corps)
-                envoyes += 1
-            except Exception as erreur:  # noqa: BLE001 — smtplib, réseau, TLS
-                journal.warning("email d'abonnement non envoyé : %s", erreur)
-        return f"email envoyé à {envoyes}/{len(adresses)} membre(s)"
+        return envoyer_aux_membres(stockage, comptes, envoyeur, cellule, rendre(modele["sujet"], vars_),
+                                   rendre(modele["corps"], vars_))
 
     def cellules() -> list[dict[str, Any]] | None:
         try:

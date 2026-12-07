@@ -1,5 +1,5 @@
 {
-  "_note": "Valeurs de départ des réglages de l'orchestrateur ; ensuite réglées dans Management (écran « Cellules »). veille_minutes : une cellule sans requête depuis ce délai est mise en veille. cellules_actives_max : nombre de cellules allumées en même temps (hors cellule d'accueil). memoire / cpu : limites d'une nouvelle cellule. demarrage_secondes : attente d'un réveil avant la page « Votre espace démarre ». affectation : « defaut » (un nouveau compte rejoint organisation_defaut) ou « personnelle » (un espace par compte).",
+  "_note": "Valeurs de départ des réglages de l'orchestrateur ; ensuite réglées dans Management (écran « Cellules »). veille_minutes : une cellule sans requête depuis ce délai est mise en veille. cellules_actives_max : nombre de cellules allumées en même temps (hors cellule d'accueil). memoire / cpu : limites d'une nouvelle cellule. demarrage_secondes : attente d'un réveil avant la page « Votre espace démarre ». affectation : « defaut » (un nouveau compte rejoint organisation_defaut) ou « personnelle » (un espace par compte). jetons_par_credit : jetons d'IA (entrée + sortie + raisonnement + écriture du cache) qui font un crédit (quotas, 1b.7). quota_message : réponse de l'agent quand le quota de crédits du mois est atteint.",
   "veille_minutes": 30,
   "cellules_actives_max": 4,
   "memoire": "1g",
@@ -7,5 +7,7 @@
   "demarrage_secondes": 40,
   "affectation": "defaut",
   "organisation_defaut": "org-test",
-  "intervalle_secondes": 60
+  "intervalle_secondes": 60,
+  "jetons_par_credit": 1000,
+  "quota_message": "Le quota de crédits d'IA de votre organisation pour ce mois est atteint. Il se renouvelle le 1er du mois ; un administrateur de Mbiling peut l'augmenter."
 }

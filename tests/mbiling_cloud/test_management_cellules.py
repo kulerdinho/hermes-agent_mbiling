@@ -51,6 +51,12 @@ class FauxOrchestrateur:
                         self.imposes[nom][cle] = valeur
             return httpx.Response(200, json={"catalogue": charger_catalogue(), "communs": self.imposes["toutes"],
                                              "valeurs": self.imposes[nom], "effectifs": {}})
+        if requete.url.path == "/interne/consommation":
+            return httpx.Response(200, json={"reglages": {**self.reglages, "jetons_par_credit": 1000,
+                                                          "quota_message": "Quota atteint."},
+                                             "organisations": {"org-test": {
+                "mois": "2026-12", "credits": 85, "quota": 100, "pourcent": 85, "atteint": False, "cout_usd": 0.42,
+                "credits_par_agent": {"principal": 85}, "credits_par_utilisateur": {MARIE: 85}}}})
         if requete.url.path == "/interne/organisations":
             return httpx.Response(200, json={"alias": "org-nouv1234", "nom": corps["nom"]})
         if requete.url.path == "/interne/cellules/org-ab12cd34/supprimer":

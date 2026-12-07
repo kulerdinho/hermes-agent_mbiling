@@ -48,6 +48,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from ..management.keycloak import ErreurComptes, Keycloak
 from .cellules import ALIAS, ConfigCellules, Parc, memoire_octets, nouvel_alias
 from .. import abonnements, plans_droits
+from . import quotas
 from .imposes import TOUTES, charger_catalogue, effectifs, initialiser, verifier
 from .docker_client import Docker
 from .stockage import Stockage
@@ -176,6 +177,7 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
     initialiser(catalogue, stockage)
 
     catalogue_droits = plans_droits.charger_catalogue()
+    mesures: dict[str, dict[str, Any]] = {}  # alias -> bilan de consommation du mois (1b.7)
 
     def droits_de(alias: str) -> dict[str, Any]:
         """Droits du plan de l'organisation (ou du plan par défaut) ; vides tant que Management n'a rien poussé."""
@@ -184,11 +186,35 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
     def imposes_de(alias: str) -> dict[str, Any]:
         # Valeurs communes ← droits du plan ← réglages imposés propres à l'organisation (Management).
         du_plan = plans_droits.configuration(catalogue_droits, droits_de(alias)["valeurs"])
+        if mesures.get(alias, {}).get("atteint"):
+            # Lu par le greffon des Mains de la cellule : plus de nouvelle demande à l'IA (1b.7).
+            du_plan["mbiling.quota_atteint"] = str(reglages().get("quota_message") or "Quota atteint.")
         return {**effectifs(catalogue, stockage.imposes(TOUTES), {}), **du_plan,
                 **effectifs(catalogue, {}, stockage.imposes(alias))}
 
     parc = Parc(config.cellules, stockage, Docker(config.docker, transport_docker), reglages, imposes=imposes_de,
                 http=vers_cellules)
+    def mesurer(maintenant: float | None = None) -> dict[str, dict[str, Any]]:
+        """Consommation du mois de chaque organisation ; réécrit les réglages imposés d'une cellule
+        dont le quota vient d'être atteint ou levé (nouveau mois, quota augmenté)."""
+        maintenant = time.time() if maintenant is None else maintenant
+        debut, par_credit = quotas.debut_mois(maintenant), int(reglages().get("jetons_par_credit", 1000))
+        for org in stockage.organisations():
+            alias = org["alias"]
+            dossier = parc.dossier(alias)
+            if not dossier.is_dir():
+                continue  # cellule jamais allumée, ou cellule d'accueil (ses données sont ailleurs)
+            avant = mesures.get(alias, {}).get("atteint", False)
+            mesures[alias] = {**quotas.bilan(quotas.consommation(dossier, debut),
+                                             droits_de(alias)["valeurs"].get("credits_ia_mois"), par_credit),
+                              "mois": quotas.mois(maintenant), "mesure": maintenant}
+            if mesures[alias]["atteint"] != avant:
+                journal.info("quota de %s %s", alias, "atteint" if mesures[alias]["atteint"] else "levé")
+                parc.ecrire_verrous(alias)
+        for disparu in set(mesures) - {o["alias"] for o in stockage.organisations()}:
+            del mesures[disparu]
+        return mesures
+
     # La cellule d'accueil (service « cellule » de compose) est l'organisation de départ.
     stockage.ajouter_organisation(config.accueil, "Organisation de test", config.accueil_hote, geree=False, jeton=None)
     parc.ecrire_tous_verrous()  # réglages imposés (1a.9) à jour, cellule d'accueil comprise
@@ -324,6 +350,12 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
                            "plan": droits_de(org["alias"])["plan"], "plan_propre": stockage.droits(org["alias"]) is not None,
                            "abonnement": stockage.abonnement(org["alias"])})
         return JSONResponse({"cellules": lignes, "reglages": reglages()})
+
+    @app.get("/interne/consommation")
+    def consommation(request: Request) -> Response:
+        if not autorise(request):
+            return refus()
+        return JSONResponse({"organisations": mesurer(), "reglages": reglages()})
 
     @app.post("/interne/cellules/{alias}/{action}")
     async def agir(alias: str, action: str, request: Request) -> Response:
@@ -501,13 +533,17 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
                         journal.info("mises en veille : %s", ", ".join(endormies))
                 except Exception:  # noqa: BLE001 — la veille ne doit jamais arrêter le service
                     journal.exception("veille des cellules en échec")
+                try:
+                    mesurer()
+                except Exception:  # noqa: BLE001 — idem pour la mesure des quotas
+                    journal.exception("mesure des quotas en échec")
         threading.Thread(target=boucle, name="orchestrateur-veille", daemon=True).start()
 
     return app
 
 
 _BORNES = {"veille_minutes": (5, 1440), "cellules_actives_max": (1, 50), "demarrage_secondes": (5, 120),
-           "intervalle_secondes": (15, 600)}
+           "intervalle_secondes": (15, 600), "jetons_par_credit": (1, 10_000_000)}
 
 
 def verifier_reglages(corps: dict[str, Any], stockage: Stockage) -> list[str]:
@@ -535,4 +571,6 @@ def verifier_reglages(corps: dict[str, Any], stockage: Stockage) -> list[str]:
         erreurs.append("« affectation » doit valoir « defaut » ou « personnelle ».")
     if "organisation_defaut" in corps and stockage.organisation(str(corps["organisation_defaut"])) is None:
         erreurs.append("« organisation par défaut » : organisation inconnue.")
+    if "quota_message" in corps and not 1 <= len(str(corps["quota_message"]).strip()) <= 500:
+        erreurs.append("« message de quota atteint » : entre 1 et 500 caractères.")
     return erreurs

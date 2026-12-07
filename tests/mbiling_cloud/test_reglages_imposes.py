@@ -113,7 +113,7 @@ def test_le_plugin_des_mains_enregistre_le_controle():
 
     ctx = Ctx()
     mains.register(ctx)
-    assert ctx.hooks == ["pre_tool_call"]
+    assert ctx.hooks == ["pre_tool_call", "pre_llm_call"]
 
 
 def test_les_messageries_coupees_par_le_plan_ne_se_rallument_pas(cellule, monkeypatch):

@@ -31,7 +31,9 @@
         "abonnements.voir",
         "abonnements.modifier",
         "registre.voir",
-        "registre.ecrire"
+        "registre.ecrire",
+        "consommation.voir",
+        "consommation.modifier"
       ]
     },
     "management-support": {
@@ -46,7 +48,8 @@
         "surveillance.voir",
         "plans.voir",
         "abonnements.voir",
-        "registre.voir"
+        "registre.voir",
+        "consommation.voir"
       ]
     },
     "management-lecteur": {
@@ -123,5 +126,18 @@
     "rappel_jours": 3,
     "grace_jours": 7,
     "suspension_jours": 30
+  },
+  "quota_defauts": {
+    "alerte_pourcent": 80
+  },
+  "quota_textes": {
+    "alerte": {
+      "sujet": "Mbiling : {pourcent} % des crédits d'IA de {organisation} utilisés",
+      "corps": "Bonjour,\n\nL'organisation {organisation} a utilisé {credits} crédits d'IA sur les {quota} inclus ce mois-ci ({pourcent} %).\nQuand le quota sera atteint, l'agent ne prendra plus de nouvelle demande jusqu'au 1er du mois prochain.\n\nL'équipe Mbiling"
+    },
+    "atteint": {
+      "sujet": "Mbiling : quota de crédits d'IA atteint pour {organisation}",
+      "corps": "Bonjour,\n\nL'organisation {organisation} a utilisé les {quota} crédits d'IA inclus ce mois-ci. L'agent ne prend plus de nouvelle demande jusqu'au 1er du mois prochain.\nPour continuer dès maintenant, contactez l'équipe Mbiling.\n\nL'équipe Mbiling"
+    }
   }
 }
