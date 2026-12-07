@@ -359,3 +359,34 @@ def test_les_droits_du_plan_deviennent_des_reglages_imposes_et_limitent_les_memb
     # Retour au plan par défaut.
     assert client.delete("/interne/droits/org-test", headers=entete).status_code == 200
     assert gere("org-test")["agent"] == {"max_turns": 100}
+
+
+def test_un_abonnement_suspendu_ferme_l_acces_et_le_bandeau_suit(orch):
+    client, comptes, docker, _, app = orch
+    entete = {"Authorization": f"Bearer {JETON}"}
+    mettre_en_personnel(client)
+    jeton = comptes.jeton("u-lea")
+    assert aiguiller(client, Authorization=f"Bearer {jeton}").status_code == 200
+    alias = app.state.stockage.organisation_de("u-lea")
+    # Sans état poussé : actif, pas de bandeau.
+    rep = client.get("/mbiling/abonnement", headers={"Authorization": f"Bearer {jeton}"})
+    assert rep.json()["etat"] == "actif" and rep.json()["bloque"] is False
+    assert client.get("/mbiling/abonnement").status_code == 401
+    # Management pousse « impayé » : l'accès reste ouvert, le bandeau prévient.
+    assert client.put(f"/interne/abonnement/{alias}", json={"etat": "inconnu"}, headers=entete).status_code == 400
+    assert client.put(f"/interne/abonnement/{alias}", json={"etat": "impaye", "echeance": 1.7e9,
+                                                           "bandeau": "Paiement en attente"}, headers=entete).status_code == 200
+    assert aiguiller(client, Authorization=f"Bearer {jeton}").status_code == 200
+    rep = client.get("/mbiling/abonnement", headers={"Authorization": f"Bearer {jeton}"}).json()
+    assert rep == {"etat": "impaye", "echeance": 1.7e9, "bandeau": "Paiement en attente", "libelle": "Impayé", "bloque": False}
+    # Suspendu : page 402, la cellule est endormie et n'est pas réveillée.
+    client.put(f"/interne/abonnement/{alias}", json={"etat": "suspendu", "bandeau": "Espace <suspendu>"}, headers=entete)
+    bloque = aiguiller(client, "/", Authorization=f"Bearer {jeton}", Accept="text/html")
+    assert bloque.status_code == 402 and "Espace &lt;suspendu&gt;" in bloque.text
+    assert aiguiller(client, Authorization=f"Bearer {jeton}").json()["erreur"] == "abonnement_suspendu"
+    assert aiguiller(client, "/auth/login", Authorization=f"Bearer {jeton}").status_code == 200  # connexion toujours possible
+    ligne = next(c for c in client.get("/interne/cellules", headers=entete).json()["cellules"] if c["alias"] == alias)
+    assert ligne["abonnement"]["etat"] == "suspendu" and ligne["etat"] != "active"
+    # Réactivé : l'accès revient.
+    client.put(f"/interne/abonnement/{alias}", json={"etat": "actif"}, headers=entete)
+    assert aiguiller(client, Authorization=f"Bearer {jeton}").status_code == 200

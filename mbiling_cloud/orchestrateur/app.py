@@ -33,6 +33,7 @@ import secrets
 import threading
 import time
 from dataclasses import dataclass
+from html import escape
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
@@ -46,7 +47,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from ..management.keycloak import ErreurComptes, Keycloak
 from .cellules import ALIAS, ConfigCellules, Parc, memoire_octets, nouvel_alias
-from .. import plans_droits
+from .. import abonnements, plans_droits
 from .imposes import TOUTES, charger_catalogue, effectifs, initialiser, verifier
 from .docker_client import Docker
 from .stockage import Stockage
@@ -135,6 +136,23 @@ def page_attente(request: Request, message: str) -> Response:
             status_code=503, headers={"Retry-After": "3", "Cache-Control": "no-store"})
     return JSONResponse({"erreur": "cellule_en_demarrage", "message": message}, status_code=503,
                         headers={"Retry-After": "3", "Cache-Control": "no-store"})
+
+
+def page_bloquee(request: Request, abonnement: dict[str, Any]) -> Response:
+    """Accès fermé (abonnement suspendu ou résilié) : la cellule n'est ni réveillée ni jointe."""
+    message = abonnement.get("bandeau") or "L'accès à cet espace est suspendu."
+    if "text/html" in request.headers.get("accept", ""):
+        return HTMLResponse(
+            '<!doctype html><html lang="fr"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1"><title>Mbiling</title>'
+            '<style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;'
+            'background:#0f1115;color:#e8eaf0}main{text-align:center;max-width:36rem;padding:1rem}p{color:#9aa3b2}'
+            'a{color:#8ab4ff}</style></head>'
+            f'<body><main><h1>{escape(abonnements.LIBELLES.get(abonnement["etat"], "Accès fermé"))}</h1>'
+            f'<p>{escape(message)}</p><p><a href="/compte/">Mon compte</a> · <a href="/auth/logout">Se déconnecter</a></p>'
+            '</main></body></html>', status_code=402, headers={"Cache-Control": "no-store"})
+    return JSONResponse({"erreur": "abonnement_" + abonnement["etat"], "message": message}, status_code=402,
+                        headers={"Cache-Control": "no-store"})
 
 
 def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTransport | None = None,
@@ -238,6 +256,10 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
                 alias = organisation_pour(*qui)
         elif org_ticket and ALIAS.match(org_ticket) and stockage.organisation(org_ticket):
             alias = org_ticket
+        if alias is not None:
+            ab = stockage.abonnement(alias)
+            if ab and ab["etat"] in abonnements.BLOQUES:
+                return page_bloquee(request, ab)
         if alias is None or alias == config.accueil:
             if alias:
                 parc.noter_activite(alias)
@@ -254,6 +276,18 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
                                              "Nouvel essai automatique…")
             return page_attente(request, "Cela prend quelques secondes. La page se recharge toute seule.")
         return Response(status_code=200, headers={EN_TETE: hote(alias)})
+
+    @app.get("/mbiling/abonnement")
+    def etat_abonnement(request: Request) -> Response:
+        """État d'abonnement de l'organisation du compte connecté, pour le bandeau de Mbiling Web."""
+        jeton, _ = _jeton_de(request)
+        qui = identite(jeton) if jeton else None
+        if qui is None:
+            return JSONResponse({"erreur": "non connecté"}, status_code=401, headers={"Cache-Control": "no-store"})
+        alias = organisation_pour(*qui)
+        ab = stockage.abonnement(alias) or {"etat": "actif", "echeance": None, "bandeau": ""}
+        return JSONResponse({**ab, "libelle": abonnements.LIBELLES.get(ab["etat"], ab["etat"]),
+                             "bloque": ab["etat"] in abonnements.BLOQUES}, headers={"Cache-Control": "no-store"})
 
     @app.post("/interne/backchannel-logout")
     async def deconnexion_poussee(request: Request) -> Response:
@@ -287,7 +321,8 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
         for org in stockage.organisations():
             lignes.append({**org, "accueil": not org["geree"], "etat": parc.etat(org), "activite": parc.activite(org["alias"]),
                            "erreur": parc.derniere_erreur(org["alias"]), "membres_liste": stockage.membres(org["alias"]),
-                           "plan": droits_de(org["alias"])["plan"], "plan_propre": stockage.droits(org["alias"]) is not None})
+                           "plan": droits_de(org["alias"])["plan"], "plan_propre": stockage.droits(org["alias"]) is not None,
+                           "abonnement": stockage.abonnement(org["alias"])})
         return JSONResponse({"cellules": lignes, "reglages": reglages()})
 
     @app.post("/interne/cellules/{alias}/{action}")
@@ -391,6 +426,29 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
         stockage.supprimer_droits(nom)
         parc.ecrire_verrous(nom)
         return JSONResponse({"ok": True})
+
+    @app.put("/interne/abonnement/{alias}")
+    async def poser_abonnement(alias: str, request: Request) -> Response:
+        """Management pousse l'état d'abonnement d'une organisation et le texte de son bandeau (1b.2)."""
+        if not autorise(request):
+            return refus()
+        if stockage.organisation(alias) is None:
+            return JSONResponse({"erreur": "organisation inconnue"}, status_code=404)
+        corps = await request.json()
+        etat, echeance = corps.get("etat"), corps.get("echeance")
+        if etat not in abonnements.ETATS:
+            return JSONResponse({"erreurs": ["état inconnu"]}, status_code=400)
+        try:
+            echeance = None if echeance in (None, "") else float(echeance)
+        except (TypeError, ValueError):
+            return JSONResponse({"erreurs": ["échéance invalide"]}, status_code=400)
+        stockage.poser_abonnement(alias, etat, echeance, str(corps.get("bandeau") or "")[:500])
+        if etat in abonnements.BLOQUES:
+            try:
+                parc.endormir(alias)  # plus d'accès : inutile de garder la cellule allumée
+            except Exception:  # noqa: BLE001 — l'accès est déjà fermé par l'aiguillage
+                journal.info("cellule %s non endormie après blocage", alias)
+        return JSONResponse(stockage.abonnement(alias))
 
     @app.get("/interne/imposes/{nom}")
     def lire_imposes(nom: str, request: Request) -> Response:

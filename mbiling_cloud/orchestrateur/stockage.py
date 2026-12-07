@@ -43,6 +43,12 @@ CREATE TABLE IF NOT EXISTS imposes (
     valeur TEXT NOT NULL,
     PRIMARY KEY (portee, cle)
 );
+CREATE TABLE IF NOT EXISTS abonnements (
+    alias TEXT PRIMARY KEY,          -- état poussé par Management (1b.2)
+    etat TEXT NOT NULL,
+    echeance REAL,
+    bandeau TEXT NOT NULL DEFAULT ''
+);
 """
 
 _COLONNES = ("alias", "nom", "conteneur", "geree", "prete", "toujours_active", "activite", "creee_le")
@@ -95,6 +101,7 @@ class Stockage:
             self._db.execute("DELETE FROM membres WHERE organisation = ?", (alias,))
             self._db.execute("DELETE FROM imposes WHERE portee = ?", (alias,))
             self._db.execute("DELETE FROM droits WHERE portee = ?", (alias,))
+            self._db.execute("DELETE FROM abonnements WHERE alias = ?", (alias,))
             self._db.execute("DELETE FROM organisations WHERE alias = ?", (alias,))
 
     # --- Membres ---------------------------------------------------------------------------------
@@ -148,3 +155,14 @@ class Stockage:
 
     def supprimer_droits(self, portee: str) -> None:
         self._ecrire("DELETE FROM droits WHERE portee = ?", portee)
+
+    # --- État d'abonnement (1b.2) ------------------------------------------------------------------
+
+    def abonnement(self, alias: str) -> dict[str, Any] | None:
+        lignes = self._lire("SELECT etat, echeance, bandeau FROM abonnements WHERE alias = ?", alias)
+        return {"etat": lignes[0][0], "echeance": lignes[0][1], "bandeau": lignes[0][2]} if lignes else None
+
+    def poser_abonnement(self, alias: str, etat: str, echeance: float | None, bandeau: str) -> None:
+        self._ecrire("INSERT INTO abonnements (alias, etat, echeance, bandeau) VALUES (?, ?, ?, ?) ON CONFLICT(alias) "
+                     "DO UPDATE SET etat = excluded.etat, echeance = excluded.echeance, bandeau = excluded.bandeau",
+                     alias, etat, echeance, bandeau)

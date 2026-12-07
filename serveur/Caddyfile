@@ -40,6 +40,10 @@
 	handle /etat {
 		reverse_proxy management:8100
 	}
+	# État d'abonnement du compte connecté (1b.2), pour le bandeau de Mbiling Web.
+	handle /mbiling/abonnement {
+		reverse_proxy orchestrateur:8120
+	}
 	@compte path /compte /compte/*
 	handle @compte {
 		reverse_proxy compte:8110
