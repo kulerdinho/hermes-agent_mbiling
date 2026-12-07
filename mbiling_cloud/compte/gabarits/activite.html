@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block titre %}Activité{% endblock %}
+{% block contenu %}
+<h1>Activité de mon compte</h1>
+<p class="aide">Connexions, échecs et changements de sécurité, du plus récent au plus ancien. Une ligne que vous ne reconnaissez pas ?
+Déconnectez tous vos appareils depuis « Mes appareils », puis changez votre mot de passe.</p>
+<table>
+  <thead><tr><th>Date</th><th>Événement</th><th>Application</th><th>Adresse IP</th></tr></thead>
+  <tbody>
+  {% for l in lignes %}
+    <tr><td>{{ l.quand | date }}</td><td>{{ l.action }}{% if l.erreur %} <span class="aide">({{ l.erreur }})</span>{% endif %}</td>
+        <td>{{ l.application }}</td><td>{{ l.ip }}</td></tr>
+  {% else %}
+    <tr><td colspan="4">Aucune activité enregistrée pour l'instant.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

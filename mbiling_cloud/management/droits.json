@@ -1,13 +1,55 @@
 {
-  "_note": "Rôles de Management et leurs permissions (valeurs de départ). Les rôles sont des rôles du royaume « mbiling » du serveur de comptes. « * » = toutes les permissions. « comptes.suspendre_management » (suspendre un compte qui a lui-même un rôle Management) n'est donné qu'au Super-admin.",
+  "_note": "Rôles de Management et leurs permissions (valeurs de départ). Les rôles sont des rôles du royaume « mbiling » du serveur de comptes. « * » = toutes les permissions. « comptes.suspendre_management » (suspendre un compte qui a lui-même un rôle Management) n'est donné qu'au Super-admin. « securite_defauts » : valeurs de départ de l'écran « Sécurité » (ensuite réglées dans Management). « taches_secondes » : rythme de la copie du journal des comptes et des suppressions de comptes échues.",
   "session_minutes": 480,
   "journal_lignes": 200,
   "comptes_recherche_max": 50,
   "compte_journal_lignes": 50,
   "roles": {
-    "management-superadmin": {"libelle": "Super-admin", "permissions": ["*"]},
-    "management-admin": {"libelle": "Admin", "permissions": ["accueil.voir", "email.voir", "email.modifier", "journal.voir", "comptes.voir", "comptes.suspendre"]},
-    "management-support": {"libelle": "Support", "permissions": ["accueil.voir", "email.voir", "journal.voir", "comptes.voir"]},
-    "management-lecteur": {"libelle": "Lecteur", "permissions": ["accueil.voir", "email.voir"]}
+    "management-superadmin": {
+      "libelle": "Super-admin",
+      "permissions": [
+        "*"
+      ]
+    },
+    "management-admin": {
+      "libelle": "Admin",
+      "permissions": [
+        "accueil.voir",
+        "email.voir",
+        "email.modifier",
+        "journal.voir",
+        "comptes.voir",
+        "comptes.suspendre",
+        "securite.voir",
+        "securite.modifier"
+      ]
+    },
+    "management-support": {
+      "libelle": "Support",
+      "permissions": [
+        "accueil.voir",
+        "email.voir",
+        "journal.voir",
+        "comptes.voir",
+        "securite.voir"
+      ]
+    },
+    "management-lecteur": {
+      "libelle": "Lecteur",
+      "permissions": [
+        "accueil.voir",
+        "email.voir"
+      ]
+    }
+  },
+  "taches_secondes": 60,
+  "securite_defauts": {
+    "double_auth_obligatoire": false,
+    "suppression_jours": 30,
+    "evenements_jours": 365,
+    "reauthentification_minutes": 5,
+    "google_actif": false,
+    "google_client_id": "",
+    "google_creation": false
   }
 }

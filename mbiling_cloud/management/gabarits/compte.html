@@ -15,6 +15,7 @@
   </div>
   <div class="carte">
     <h2>État</h2>
+    {% if suppression %}<p class="erreurs">Suppression demandée par l'utilisateur : prévue le {{ suppression | date }} (il peut encore l'annuler).</p>{% endif %}
     {% if compte.enabled %}
       <p class="ok">Actif</p>
       {% if session.peut("comptes.suspendre") %}
@@ -72,7 +73,7 @@
   {% for l in journal %}
     <tr><td>{{ l.quand | date }}</td><td>{{ l.qui }}</td><td>{{ l.action }}</td><td><code>{{ l.detail | tojson }}</code></td></tr>
   {% else %}
-    <tr><td colspan="4">Aucune action de l'équipe sur ce compte.</td></tr>
+    <tr><td colspan="4">Rien au journal pour ce compte.</td></tr>
   {% endfor %}
   </tbody>
 </table>

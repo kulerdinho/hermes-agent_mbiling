@@ -13,13 +13,21 @@ set +a
 compose() { sudo docker compose --project-directory "$dossier" --profile comptes "$@"; }
 # kcadm s'exécute dans le conteneur des comptes ; sa configuration (jeton d'administration)
 # reste dans le conteneur, jamais sur le disque du serveur.
-kc() { compose exec -T comptes /opt/keycloak/bin/kcadm.sh "$@" --config /tmp/kcadm.config; }
+# Le jeton d'administration ne vit qu'une minute : kc() se reconnecte toutes les 30 s (sinon un
+# script long reçoit des « 401 Unauthorized » au milieu).
+connecter_kc() {
+	compose exec -T -e KC_CLI_PASSWORD="$MBILING_COMPTES_ADMIN_MOT_DE_PASSE" comptes \
+		/opt/keycloak/bin/kcadm.sh config credentials --config /tmp/kcadm.config \
+		--server "http://localhost:8080/comptes" --realm master --user admin >/dev/null 2>&1 && connecte_le=$SECONDS
+}
+kc() {
+	[ $((SECONDS - ${connecte_le:-0})) -lt 30 ] || connecter_kc
+	compose exec -T comptes /opt/keycloak/bin/kcadm.sh "$@" --config /tmp/kcadm.config
+}
 
 # Attendre que le serveur de comptes réponde (premier démarrage : import du royaume, ~1 min).
 for essai in $(seq 1 60); do
-	if compose exec -T -e KC_CLI_PASSWORD="$MBILING_COMPTES_ADMIN_MOT_DE_PASSE" comptes \
-		/opt/keycloak/bin/kcadm.sh config credentials --config /tmp/kcadm.config \
-		--server "http://localhost:8080/comptes" --realm master --user admin >/dev/null 2>&1; then
+	if connecter_kc; then
 		break
 	fi
 	if [ "$essai" -eq 60 ]; then
@@ -85,7 +93,9 @@ JSON
 fi
 kc update "clients/$(id_client management-api)" -r mbiling -s "secret=$MBILING_MANAGEMENT_API_SECRET"
 kc add-roles -r mbiling --uusername service-account-management-api --cclientid realm-management \
-	--rolename manage-realm --rolename view-users --rolename manage-users
+	--rolename manage-realm --rolename view-users --rolename manage-users \
+	--rolename view-events --rolename manage-events --rolename view-identity-providers \
+	--rolename manage-identity-providers
 
 # --- Mon compte (espace de chaque utilisateur) ---------------------------------------------------
 
@@ -104,8 +114,9 @@ kc update "clients/$(id_client compte)" -r mbiling \
 	-s "redirectUris=[\"https://$MBILING_DOMAINE/compte/retour\"]" \
 	-s "webOrigins=[\"https://$MBILING_DOMAINE\"]" \
 	-s "attributes.\"post.logout.redirect.uris\"=https://$MBILING_DOMAINE/compte/"
+# Plus : lire les réglages posés par Management (attributs du royaume) et l'activité de l'utilisateur.
 kc add-roles -r mbiling --uusername service-account-compte --cclientid realm-management \
-	--rolename view-users --rolename manage-users
+	--rolename view-users --rolename manage-users --rolename view-realm --rolename view-events
 
 # Connexion à Management : double authentification TOUJOURS demandée (configurée au premier passage),
 # sans reprise d'une session ouverte ailleurs (cookie) ni connexion Google/Apple.
@@ -132,6 +143,78 @@ for e in json.load(sys.stdin):
 done
 id_flux="$(kc get authentication/flows -r mbiling | python3 -c "import json,sys; print(next(f['id'] for f in json.load(sys.stdin) if f['alias'] == '$flux'))")"
 kc update "clients/$id_management" -r mbiling -s "authenticationFlowBindingOverrides.browser=$id_flux"
+
+# --- Sécurité des comptes (C7, C8, C10, C4) ---------------------------------------------------------
+
+# Codes de secours : acceptés à la place du code de l'application d'authentification (connexion
+# normale, et liaison d'un compte Google). Changer d'adresse email : écran du serveur de comptes.
+for flux_2fa in browser "first%20broker%20login"; do
+	kc get "authentication/flows/$flux_2fa/executions" -r mbiling | python3 -c '
+import json, sys
+for e in json.load(sys.stdin):
+    if e.get("providerId") == "auth-recovery-authn-code-form" and e.get("requirement") != "ALTERNATIVE":
+        e["requirement"] = "ALTERNATIVE"
+        print(json.dumps(e))
+' | while IFS= read -r execution; do
+		printf '%s' "$execution" | compose exec -T comptes /opt/keycloak/bin/kcadm.sh update \
+			"authentication/flows/$flux_2fa/executions" -r mbiling --config /tmp/kcadm.config -f - >/dev/null
+	done
+done
+kc update authentication/required-actions/CONFIGURE_RECOVERY_AUTHN_CODES -r mbiling -s enabled=true
+kc update authentication/required-actions/UPDATE_EMAIL -r mbiling -s enabled=true
+
+# Attributs Mbiling d'un compte (ex. demande de suppression) : lisibles et modifiables par les
+# services seulement, jamais par l'utilisateur.
+kc get users/profile -r mbiling | python3 -c '
+import json, sys
+profil = json.load(sys.stdin)
+if profil.get("unmanagedAttributePolicy") != "ADMIN_EDIT":
+    profil["unmanagedAttributePolicy"] = "ADMIN_EDIT"
+    print(json.dumps(profil))
+' | while IFS= read -r profil; do
+	printf '%s' "$profil" | compose exec -T comptes /opt/keycloak/bin/kcadm.sh update users/profile -r mbiling \
+		--config /tmp/kcadm.config -f - >/dev/null
+done
+
+# Journal du serveur de comptes : allumé à la première installation seulement (ensuite, sa durée se
+# règle dans Management → Sécurité, qui en garde aussi une copie inaltérable).
+if kc get events/config -r mbiling | python3 -c 'import json,sys; sys.exit(0 if json.load(sys.stdin)["eventsEnabled"] else 1)'; then
+	:
+else
+	kc get events/config -r mbiling | python3 -c '
+import json, sys
+c = json.load(sys.stdin)
+c.update({"eventsEnabled": True, "eventsExpiration": 365 * 86400, "adminEventsEnabled": True,
+          "adminEventsDetailsEnabled": False,
+          "enabledEventTypes": ["LOGIN", "LOGIN_ERROR", "LOGOUT", "UPDATE_PASSWORD", "RESET_PASSWORD",
+                                "SEND_RESET_PASSWORD", "UPDATE_TOTP", "REMOVE_TOTP", "UPDATE_CREDENTIAL",
+                                "REMOVE_CREDENTIAL", "UPDATE_EMAIL", "VERIFY_EMAIL", "UPDATE_PROFILE",
+                                "IDENTITY_PROVIDER_LOGIN", "IDENTITY_PROVIDER_FIRST_LOGIN", "FEDERATED_IDENTITY_LINK",
+                                "REMOVE_FEDERATED_IDENTITY", "USER_DISABLED_BY_TEMPORARY_LOCKOUT",
+                                "USER_DISABLED_BY_PERMANENT_LOCKOUT"]})
+print(json.dumps(c))
+' | compose exec -T comptes /opt/keycloak/bin/kcadm.sh update events/config -r mbiling --config /tmp/kcadm.config -f - >/dev/null
+fi
+
+# Première connexion avec Google sans création de compte (inscription fermée) : seul un compte qui
+# existe déjà avec la même adresse est lié. Management choisit ce flux ou celui qui crée le compte.
+flux_google=premiere-connexion-mbiling
+if ! kc get authentication/flows -r mbiling --fields alias --format csv --noquotes | tr -d '\r"' | grep -qx "$flux_google"; then
+	kc create authentication/flows -r mbiling -s "alias=$flux_google" -s providerId=basic-flow -s topLevel=true \
+		-s builtIn=false -s "description=Google : lier un compte Mbiling existant, sans en créer" >/dev/null
+	kc create "authentication/flows/$flux_google/executions/execution" -r mbiling -s provider=idp-detect-existing-broker-user >/dev/null
+	kc create "authentication/flows/$flux_google/executions/execution" -r mbiling -s provider=idp-auto-link >/dev/null
+fi
+kc get "authentication/flows/$flux_google/executions" -r mbiling | python3 -c '
+import json, sys
+for e in json.load(sys.stdin):
+    if e.get("requirement") != "REQUIRED":
+        e["requirement"] = "REQUIRED"
+        print(json.dumps(e))
+' | while IFS= read -r execution; do
+	printf '%s' "$execution" | compose exec -T comptes /opt/keycloak/bin/kcadm.sh update \
+		"authentication/flows/$flux_google/executions" -r mbiling --config /tmp/kcadm.config -f - >/dev/null
+done
 
 # --- Emails ---------------------------------------------------------------------------------------
 

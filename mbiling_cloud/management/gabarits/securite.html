@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block titre %}Sécurité{% endblock %}
+{% block contenu %}
+<h1>Sécurité des comptes</h1>
+<p class="aide">Ces réglages s'appliquent aussitôt au serveur de comptes. Chaque changement est inscrit au journal.</p>
+{% set modifiable = session.peut("securite.modifier") %}
+<form method="post" action="{{ P }}/securite" class="formulaire">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+
+  <h2 class="section">Double authentification</h2>
+  <label class="case"><input type="checkbox" name="double_auth_obligatoire" {% if reglages.double_auth_obligatoire %}checked{% endif %} {% if not modifiable %}disabled{% endif %}>
+    Obligatoire pour tous les comptes</label>
+  <p class="aide">Obligatoire : chaque compte qui ne l'a pas devra la configurer à sa prochaine connexion, et personne ne peut la retirer.
+  Facultative : chacun l'active ou la retire depuis « Mon compte → Sécurité ».</p>
+  <label>Reconnexion demandée avant une action sensible (minutes)
+    <input name="reauthentification_minutes" inputmode="numeric" required value="{{ reglages.reauthentification_minutes }}" {% if not modifiable %}disabled{% endif %}>
+    <span class="aide">Retirer la double authentification ou supprimer son compte n'est possible que si la dernière connexion date de moins de ce délai.</span>
+  </label>
+
+  <h2 class="section">Suppression des comptes</h2>
+  <label>Délai avant la suppression (jours)
+    <input name="suppression_jours" inputmode="numeric" required value="{{ reglages.suppression_jours }}" {% if not modifiable %}disabled{% endif %}>
+    <span class="aide">Quand un utilisateur demande la suppression de son compte, elle s'exécute seule au bout de ce délai ; il peut l'annuler jusque-là.</span>
+  </label>
+
+  <h2 class="section">Journal du serveur de comptes</h2>
+  <label>Conservation au serveur de comptes (jours)
+    <input name="evenements_jours" inputmode="numeric" required value="{{ reglages.evenements_jours }}" {% if not modifiable %}disabled{% endif %}>
+    <span class="aide">Connexions, échecs et changements de sécurité. Management en garde de toute façon une copie définitive dans son journal.</span>
+  </label>
+
+  <h2 class="section">Connexion avec Google</h2>
+  <label class="case"><input type="checkbox" name="google_actif" {% if reglages.google_actif %}checked{% endif %} {% if not modifiable %}disabled{% endif %}>
+    Proposer « Continuer avec Google »</label>
+  <label>Identifiant client (Google Cloud → Identifiants → ID client OAuth)
+    <input name="google_client_id" autocomplete="off" value="{{ reglages.google_client_id }}" {% if not modifiable %}disabled{% endif %}>
+  </label>
+  <label>Secret client
+    <input name="google_secret" type="password" autocomplete="new-password" placeholder="{% if secret_google %}enregistré — laisser vide pour le garder{% else %}aucun{% endif %}" {% if not modifiable %}disabled{% endif %}>
+    <span class="aide">Chiffré sur le serveur, jamais réaffiché.</span>
+  </label>
+  <p class="aide">Adresse de redirection à déclarer dans le projet Google : <code>{{ url_retour_google }}</code></p>
+  <label class="case"><input type="checkbox" name="google_creation" {% if reglages.google_creation %}checked{% endif %} {% if not modifiable %}disabled{% endif %}>
+    Créer un compte Mbiling à la première connexion Google</label>
+  <p class="aide">Décoché (conseillé tant que l'inscription est fermée) : Google ne sert qu'aux comptes qui existent déjà avec la même adresse email.</p>
+
+  {% if modifiable %}<button type="submit">Enregistrer et appliquer</button>{% endif %}
+</form>
+{% if reglages._modifie_le %}<p class="aide">Dernière modification : {{ reglages._modifie_par }}, {{ reglages._modifie_le | date }}.</p>{% endif %}
+{% endblock %}

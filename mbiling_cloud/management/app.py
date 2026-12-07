@@ -8,6 +8,9 @@ Premier lot : réglages d'envoi des emails (SMTP, mot de passe chiffré, jamais 
 test), poussés vers le serveur de comptes, et journal d'audit inaltérable.
 Écran Comptes (C9) : chercher un compte, voir ses connexions, ses PC et son journal, le suspendre
 (connexion impossible, sessions fermées, Mains coupées, données gardées) ou le réactiver.
+Écran Sécurité (C4, C7, C8, C10) : voir ``securite.py``. Tâches de fond (journal du serveur de comptes
+recopié, suppressions de comptes échues) : voir ``taches.py``. Route interne ``/interne/journal`` (réseau
+du serveur seulement, la passerelle la bloque) : « Mon compte » y inscrit les actions de chacun.
 
 Configuration (variables d'environnement, posées par ``serveur/compose.yaml``) :
   MBILING_MANAGEMENT_URL               adresse publique, ex. https://domaine/management
@@ -20,6 +23,7 @@ Configuration (variables d'environnement, posées par ``serveur/compose.yaml``) 
   MBILING_MANAGEMENT_BASE              fichier SQLite, ex. /opt/data/management.db
   MBILING_RELAIS_URL                   Relais des Mains sur le réseau interne, ex. http://relais:8000
   MBILING_RELAIS_JETON                 jeton interne du Relais
+  MBILING_JOURNAL_JETON                jeton de la route interne /interne/journal (« Mon compte »)
   MBILING_EMAIL_*                      réglages d'emails de .env, importés une seule fois (base vide)
 """
 from __future__ import annotations
@@ -44,6 +48,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
+from . import securite, taches
 from .emails import envoyer_essai
 from .keycloak import ErreurComptes, Keycloak
 from .relais_client import Relais
@@ -71,9 +76,12 @@ class Config:
     base: Path
     relais_url: str
     relais_jeton: str
+    journal_jeton: str
     client_id: str = "management"
     api_client_id: str = "management-api"
     droits: Path = ICI / "droits.json"
+    # Tâches de fond (journal du serveur de comptes, suppressions échues) ; coupées dans les tests.
+    taches: bool = True
 
     @classmethod
     def depuis_env(cls) -> "Config":
@@ -90,7 +98,8 @@ class Config:
                    api_secret=lire("MBILING_MANAGEMENT_API_SECRET"),
                    cle=lire("MBILING_MANAGEMENT_CLE"),
                    base=Path(lire("MBILING_MANAGEMENT_BASE")),
-                   relais_url=lire("MBILING_RELAIS_URL"), relais_jeton=lire("MBILING_RELAIS_JETON"))
+                   relais_url=lire("MBILING_RELAIS_URL"), relais_jeton=lire("MBILING_RELAIS_JETON"),
+                   journal_jeton=lire("MBILING_JOURNAL_JETON"))
 
 
 def _fernet(cle: str, usage: bytes) -> Fernet:
@@ -139,8 +148,17 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
     retour = f"{config.url_publique}/retour"
 
     _importer_smtp_de_env(stockage)
+    defauts_securite: dict[str, Any] = droits.get("securite_defauts", {})
+
+    def reglages_securite() -> dict[str, Any]:
+        return {**defauts_securite, **{k: v for k, v in (stockage.lire(securite.CLE) or {}).items()}}
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.importer_evenements = lambda: taches.importer_evenements(comptes, stockage)
+    app.state.executer_suppressions = lambda maintenant=None: taches.executer_suppressions(comptes, relais, stockage, maintenant)
+    if config.taches:
+        app.state.arret_taches = taches.demarrer(float(droits.get("taches_secondes", 60)),
+                                                 [app.state.importer_evenements, app.state.executer_suppressions])
 
     @app.middleware("http")
     async def entetes_de_securite(request: Request, suivant):
@@ -388,8 +406,12 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
             return page("message.html", session, 502, titre="Compte indisponible",
                         texte=f"Lecture du compte impossible : {erreur}.")
         lignes = int(droits.get("compte_journal_lignes", 50))
+        attributs = compte.get("attributes") or {}
+        suppression = None
+        if (attributs.get(taches.SUPPRESSION) or [""])[0] == "demandee":
+            suppression = float((attributs.get(taches.SUPPRESSION_LE) or ["0"])[0] or 0)
         return page("compte.html", session, statut, compte=compte, roles=roles, sessions=sessions, pcs=pcs,
-                    double=double, journal=stockage.journal_de(utilisateur, lignes), **contexte)
+                    double=double, suppression=suppression, journal=stockage.journal_de(utilisateur, lignes), **contexte)
 
     @app.get(f"{P}/comptes/{{utilisateur}}")
     def compte_fiche(request: Request, utilisateur: str) -> Response:
@@ -458,7 +480,71 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
                              {"utilisateur": utilisateur, "email": compte.get("email", "")}, _ip(request))
         return fiche(session, utilisateur, message="Compte réactivé : il peut de nouveau se connecter.")
 
+    # --- Sécurité (C4, C7, C8, C10) -------------------------------------------------------------
+
+    url_retour_google = f"{config.emetteur}/broker/google/endpoint"
+
+    def page_securite(session: Session, statut: int = 200, **contexte: Any) -> Response:
+        contexte.setdefault("reglages", reglages_securite())
+        return page("securite.html", session, statut, url_retour_google=url_retour_google,
+                    secret_google=stockage.secret(securite.CLE) is not None, **contexte)
+
+    @app.get(f"{P}/securite")
+    def securite_voir(request: Request) -> Response:
+        session = exiger(request, "securite.voir")
+        if not isinstance(session, Session):
+            return session
+        return page_securite(session)
+
+    @app.post(f"{P}/securite")
+    async def securite_enregistrer(request: Request) -> Response:
+        session = exiger(request, "securite.modifier")
+        if not isinstance(session, Session):
+            return session
+        f = await request.form()
+        if not csrf_valide(session, f):
+            return page("message.html", session, 403, titre="Action refusée", texte="Jeton de formulaire invalide.")
+        avant = reglages_securite()
+        nouveau, secret_google, erreurs = securite.lire_formulaire(f)
+        if erreurs:
+            return page_securite(session, 400, reglages={**avant, **nouveau}, erreurs=erreurs)
+        secret_effectif = secret_google if secret_google is not None else stockage.secret(securite.CLE)
+        try:
+            remarques = securite.appliquer(comptes, nouveau, avant, secret_effectif)
+        except (ErreurComptes, httpx.HTTPError) as erreur:
+            return page_securite(session, 502, reglages={**avant, **nouveau},
+                                 erreurs=[f"Réglages non appliqués : {erreur}."])
+        stockage.ecrire(securite.CLE, nouveau, session.email, secret_google)
+        propre = {k: v for k, v in avant.items() if not k.startswith("_")}
+        stockage.journaliser(session.email, "réglages de sécurité modifiés", {
+            "avant": propre, "apres": nouveau,
+            "secret_google": "remplacé" if secret_google is not None else "inchangé"}, _ip(request))
+        return page_securite(session, erreurs=remarques or None,
+                             message="Réglages enregistrés et appliqués au serveur de comptes.")
+
+    # --- Route interne : actions faites dans « Mon compte » -------------------------------------
+
+    @app.post("/interne/journal")
+    async def interne_journal(request: Request) -> Response:
+        attendu = f"Bearer {config.journal_jeton}"
+        if not secrets.compare_digest(request.headers.get("authorization", ""), attendu):
+            return Response(status_code=401)
+        corps = await request.json()
+        action = str(corps.get("action", ""))
+        if action not in ACTIONS_MON_COMPTE:
+            return Response(status_code=400)
+        detail = corps.get("detail") if isinstance(corps.get("detail"), dict) else {}
+        stockage.journaliser(str(corps.get("qui", ""))[:200] or "inconnu", action,
+                             {**detail, "source": "Mon compte"}, str(corps.get("ip") or "")[:64] or None)
+        return Response(status_code=204)
+
     return app
+
+
+# Ce que « Mon compte » peut inscrire au journal (rien d'autre n'est accepté).
+ACTIONS_MON_COMPTE = frozenset({
+    "appareil révoqué", "tous les appareils déconnectés", "double authentification retirée",
+    "suppression du compte demandée", "suppression du compte annulée", "données exportées"})
 
 
 def _importer_smtp_de_env(stockage: Stockage) -> None:

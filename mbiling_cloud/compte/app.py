@@ -1,4 +1,4 @@
-"""Mbiling Compte : l'espace de chaque utilisateur (phase 1, lot 1, C6 « Mes appareils »).
+"""Mbiling Compte : l'espace de chaque utilisateur (phase 1, lot 1 : C6, C7, C8, C10).
 
 Servi par la passerelle sous ``/compte``. Tout compte du serveur de comptes y entre (aucun rôle
 requis) et n'y voit que ce qui le concerne :
@@ -8,6 +8,15 @@ requis) et n'y voit que ce qui le concerne :
   et les PC encore inscrits dont la session est terminée. Révoquer ferme la session (le serveur de
   comptes prévient aussitôt la cellule, qui refuse ses jetons) et révoque ses PC auprès du Relais
   (Mains coupées, jeton d'appareil refusé). « Déconnecter tous mes appareils » fait de même pour tout.
+- **Sécurité** (C7) : double authentification (application d'authentification), codes de secours,
+  mot de passe et adresse email. Les écrans de saisie sont ceux du serveur de comptes (actions
+  « kc_action ») ; retirer la double authentification exige une connexion récente, et n'est pas
+  possible quand Management la rend obligatoire.
+- **Activité** (C8) : ses connexions, échecs et changements de sécurité.
+- **Mes données** (C10) : export de ce que Mbiling garde sur le compte, et suppression du compte
+  au bout du délai réglé dans Management, annulable jusque-là (exécutée par Management).
+
+Chaque action faite ici est aussi inscrite au journal inaltérable de Management (route interne).
 
 Configuration (variables d'environnement, posées par ``serveur/compose.yaml``) :
   MBILING_COMPTE_URL               adresse publique, ex. https://domaine/compte
@@ -18,6 +27,8 @@ Configuration (variables d'environnement, posées par ``serveur/compose.yaml``) 
   MBILING_COMPTE_CLE               clé (≥ 32 caractères) qui chiffre les cookies de session
   MBILING_RELAIS_URL               Relais des Mains sur le réseau interne, ex. http://relais:8000
   MBILING_RELAIS_JETON             jeton interne du Relais
+  MBILING_COMPTE_JOURNAL_URL       Management sur le réseau interne, ex. http://management:8100
+  MBILING_JOURNAL_JETON            jeton de la route interne du journal de Management
 """
 from __future__ import annotations
 
@@ -41,16 +52,23 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
+from mbiling_cloud.management.evenements import APPLICATIONS, ligne_evenement
 from mbiling_cloud.management.keycloak import ErreurComptes, Keycloak
 from mbiling_cloud.management.relais_client import Relais
+from mbiling_cloud.management.taches import SUPPRESSION, SUPPRESSION_DEMANDEE_LE, SUPPRESSION_LE
 
 ICI = Path(__file__).parent
 P = "/compte"
 COOKIE_SESSION = "mbiling_compte"
 COOKIE_ETAT = "mbiling_compte_etat"
 DUREE_SESSION = 8 * 3600
-# Les applications Mbiling, telles que l'utilisateur les connaît (identifiants des clients du royaume).
-APPLICATIONS = {"cellule": "Mbiling (Desktop ou navigateur)", "compte": "Mon compte", "management": "Management"}
+# Écrans du serveur de comptes qu'on peut ouvrir d'ici (actions demandées par l'application).
+ACTIONS = {"CONFIGURE_TOTP": "La double authentification est activée.",
+           "CONFIGURE_RECOVERY_AUTHN_CODES": "Vos codes de secours sont créés. Gardez-les en lieu sûr.",
+           "UPDATE_PASSWORD": "Votre mot de passe est changé.",
+           "UPDATE_EMAIL": "Votre adresse email est changée."}
+PAGES = ("/appareils", "/securite", "/activite", "/donnees")
+CONFIRMATION_SUPPRESSION = "SUPPRIMER"
 
 journal = logging.getLogger("mbiling.compte")
 
@@ -65,6 +83,8 @@ class Config:
     cle: str
     relais_url: str
     relais_jeton: str
+    journal_jeton: str
+    journal_url: str = "http://management:8100"
     client_id: str = "compte"
 
     @classmethod
@@ -81,7 +101,9 @@ class Config:
                    client_secret=lire("MBILING_COMPTE_CLIENT_SECRET"),
                    cle=lire("MBILING_COMPTE_CLE"),
                    relais_url=lire("MBILING_RELAIS_URL").rstrip("/"),
-                   relais_jeton=lire("MBILING_RELAIS_JETON"))
+                   relais_jeton=lire("MBILING_RELAIS_JETON"),
+                   journal_jeton=lire("MBILING_JOURNAL_JETON"),
+                   journal_url=os.environ.get("MBILING_COMPTE_JOURNAL_URL", "").strip().rstrip("/") or "http://management:8100")
 
 
 @dataclass
@@ -92,6 +114,7 @@ class Session:
     sid: str
     csrf: str
     id_token: str
+    auth_time: int = 0
 
 
 def _fernet(cle: str) -> Fernet:
@@ -129,13 +152,16 @@ def lignes_appareils(sessions: list[dict[str, Any]], appareils: list[dict[str, A
 
 
 def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | None = None,
-              transport_relais: httpx.BaseTransport | None = None) -> FastAPI:
+              transport_relais: httpx.BaseTransport | None = None,
+              transport_journal: httpx.BaseTransport | None = None) -> FastAPI:
     config = config or Config.depuis_env()
     jetons = _fernet(config.cle)
     comptes = Keycloak(interne=config.comptes_interne, royaume=config.royaume, emetteur=config.emetteur,
                        client_id=config.client_id, client_secret=config.client_secret,
                        api_client_id=config.client_id, api_client_secret=config.client_secret, transport=transport)
     relais = Relais(config.relais_url, config.relais_jeton, transport_relais)
+    vers_journal = httpx.Client(timeout=5, transport=transport_journal,
+                                headers={"Authorization": f"Bearer {config.journal_jeton}"})
     gabarits = Environment(loader=FileSystemLoader(ICI / "gabarits"), autoescape=select_autoescape(["html"]))
     gabarits.filters["date"] = lambda t: time.strftime("%d/%m/%Y %H:%M", time.gmtime(t)) + " UTC" if t else "—"
     retour = f"{config.url_publique}/retour"
@@ -182,6 +208,29 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
                                              texte="Jeton de formulaire invalide. Rechargez la page.")
         return session, formulaire, None
 
+    def noter(session: Session, action_faite: str, detail: dict[str, Any], request: Request) -> None:
+        """Inscrit l'action au journal inaltérable de Management ; un échec est signalé, pas bloquant
+        (le serveur de comptes garde aussi sa trace)."""
+        try:
+            rep = vers_journal.post(f"{config.journal_url}/interne/journal", json={
+                "qui": session.email or session.sub, "action": action_faite,
+                "detail": {"utilisateur": session.sub, **detail}, "ip": _ip(request)})
+            rep.raise_for_status()
+        except httpx.HTTPError as erreur:
+            journal.error("journal de Management injoignable (%s) : %s %s", erreur, action_faite, session.sub)
+
+    def reglages() -> dict[str, str]:
+        return comptes.reglages()
+
+    def connexion_recente(session: Session) -> bool:
+        minutes = int(reglages().get("reauthentification_minutes") or 5)
+        return time.time() - session.auth_time <= minutes * 60
+
+    def redemander_connexion(session: Session, suite: str, quoi: str) -> Response:
+        return page("message.html", session, 403, titre="Confirmez votre identité",
+                    texte=f"Pour {quoi}, reconnectez-vous d'abord (mot de passe, et code si vous en avez un).",
+                    lien=f"{P}/connexion?forcer=1&suite={suite}", libelle_lien="Me reconnecter")
+
     # --- Connexion -----------------------------------------------------------------------------
 
     @app.get(f"{P}/sante")
@@ -194,22 +243,31 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
         return FileResponse(ICI.parent / "management" / "gabarits" / "style.css", media_type="text/css")
 
     @app.get(f"{P}/connexion")
-    def connexion() -> Response:
+    def connexion(action: str = "", suite: str = "", forcer: str = "") -> Response:
+        """Connexion ; ``action`` ouvre en plus un écran du serveur de comptes (double authentification,
+        mot de passe…), ``forcer`` redemande l'identité même si une session est ouverte."""
         etat, nonce, verificateur = (secrets.token_urlsafe(32) for _ in range(3))
         defi = base64.urlsafe_b64encode(hashlib.sha256(verificateur.encode()).digest()).rstrip(b"=").decode()
-        cible = comptes.page_connexion + "?" + urlencode({
+        action = action if action in ACTIONS else ""
+        suite = suite if suite in PAGES else ("/securite" if action else "/appareils")
+        parametres = {
             "client_id": config.client_id, "response_type": "code", "scope": "openid email profile",
             "redirect_uri": retour, "state": etat, "nonce": nonce,
-            "code_challenge": defi, "code_challenge_method": "S256"})
-        reponse = RedirectResponse(cible, status_code=303)
-        reponse.set_cookie(COOKIE_ETAT, jetons.encrypt(json.dumps([etat, nonce, verificateur]).encode()).decode(),
+            "code_challenge": defi, "code_challenge_method": "S256"}
+        if action:
+            parametres["kc_action"] = action
+        if forcer:
+            parametres["max_age"] = "0"
+        reponse = RedirectResponse(comptes.page_connexion + "?" + urlencode(parametres), status_code=303)
+        reponse.set_cookie(COOKIE_ETAT, jetons.encrypt(json.dumps([etat, nonce, verificateur, suite, action]).encode()).decode(),
                            max_age=600, path=P, secure=True, httponly=True, samesite="lax")
         return reponse
 
     @app.get(f"{P}/retour")
-    def retour_connexion(request: Request, code: str = "", state: str = "") -> Response:
+    def retour_connexion(request: Request, code: str = "", state: str = "", kc_action_status: str = "") -> Response:
         try:
-            etat, nonce, verificateur = json.loads(jetons.decrypt(request.cookies.get(COOKIE_ETAT, "").encode(), ttl=600))
+            etat, nonce, verificateur, suite, action_demandee = json.loads(
+                jetons.decrypt(request.cookies.get(COOKIE_ETAT, "").encode(), ttl=600))
         except (InvalidToken, ValueError):
             return page("message.html", None, 400, titre="Connexion expirée", texte="Recommencez la connexion.",
                         lien=f"{P}/connexion")
@@ -227,8 +285,13 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
                         texte="Le serveur de comptes n'a pas confirmé la connexion.", lien=f"{P}/connexion")
         session = {"sub": identite["sub"], "email": identite.get("email", ""),
                    "nom": identite.get("name") or identite.get("email", ""), "sid": identite.get("sid", ""),
-                   "csrf": secrets.token_urlsafe(32), "id_token": reponse_jetons["id_token"]}
-        reponse = RedirectResponse(f"{P}/appareils", status_code=303)
+                   "csrf": secrets.token_urlsafe(32), "id_token": reponse_jetons["id_token"],
+                   "auth_time": int(identite.get("auth_time") or time.time())}
+        resultat = ""
+        if action_demandee:
+            resultat = "fait" if kc_action_status == "success" else "annule"
+        cible = f"{P}{suite}" + (f"?resultat={resultat}&action={action_demandee}" if resultat else "")
+        reponse = RedirectResponse(cible, status_code=303)
         reponse.set_cookie(COOKIE_SESSION, jetons.encrypt(json.dumps(session).encode()).decode(),
                            max_age=DUREE_SESSION, path=P, secure=True, httponly=True, samesite="lax")
         reponse.delete_cookie(COOKIE_ETAT, path=P)
@@ -295,6 +358,7 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
             journal.error("révocation pour %s impossible : %s", session.sub, erreur)
             return afficher_appareils(session, 502, erreurs=["La révocation n'a pas abouti. Réessayez."])
         journal.info("révocation par %s (%s) : session=%s pc=%s", session.sub, _ip(request), cible_session, revoques)
+        noter(session, "appareil révoqué", {"session": cible_session, "pc_revoques": revoques}, request)
         if cible_session and cible_session == session.sid:
             return vers_connexion()
         return afficher_appareils(session, message="Appareil révoqué : il revient à la page de connexion.")
@@ -311,6 +375,173 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
             journal.error("déconnexion complète de %s impossible : %s", session.sub, erreur)
             return afficher_appareils(session, 502, erreurs=["La déconnexion n'a pas abouti. Réessayez."])
         journal.info("tous les appareils de %s déconnectés (%s) : pc=%s", session.sub, _ip(request), revoques)
+        noter(session, "tous les appareils déconnectés", {"pc_revoques": revoques}, request)
         return vers_connexion()
+
+    # --- Sécurité (C7) -------------------------------------------------------------------------
+
+    def resultat_action(resultat: str, action_faite: str) -> dict[str, Any]:
+        if resultat == "fait" and action_faite in ACTIONS:
+            return {"message": ACTIONS[action_faite]}
+        if resultat == "annule":
+            return {"erreurs": ["Opération annulée : rien n'a changé."]}
+        return {}
+
+    def afficher_securite(session: Session, statut: int = 200, **contexte: Any) -> Response:
+        try:
+            facteurs = comptes.identifiants(session.sub)
+            obligatoire = reglages().get("double_auth_obligatoire") == "oui"
+        except (ErreurComptes, httpx.HTTPError) as erreur:
+            journal.error("sécurité de %s illisible : %s", session.sub, erreur)
+            return page("message.html", session, 502, titre="Sécurité indisponible",
+                        texte="Les réglages de sécurité sont momentanément indisponibles. Réessayez dans un instant.")
+        par_type: dict[str, list[dict[str, Any]]] = {}
+        for f in facteurs:
+            par_type.setdefault(f.get("type", ""), []).append(f)
+        return page("securite.html", session, statut, otp=par_type.get("otp", []),
+                    codes=par_type.get("recovery-authn-codes", []), mot_de_passe=(par_type.get("password") or [None])[0],
+                    obligatoire=obligatoire, **contexte)
+
+    @app.get(f"{P}/securite")
+    def securite(request: Request, resultat: str = "", action: str = "") -> Response:
+        session = session_de(request)
+        if session is None:
+            return vers_connexion()
+        return afficher_securite(session, **resultat_action(resultat, action))
+
+    @app.post(f"{P}/securite/double/retirer")
+    async def retirer_double(request: Request) -> Response:
+        session, _, refus = await action(request)
+        if refus is not None:
+            return refus
+        try:
+            if reglages().get("double_auth_obligatoire") == "oui":
+                return afficher_securite(session, 403, erreurs=[
+                    "La double authentification est obligatoire sur Mbiling : elle ne peut pas être retirée."])
+            if not connexion_recente(session):
+                return redemander_connexion(session, "/securite", "retirer la double authentification")
+            retires = [f for f in comptes.identifiants(session.sub) if f.get("type") in ("otp", "recovery-authn-codes")]
+            for f in retires:
+                comptes.supprimer_identifiant(session.sub, f["id"])
+        except (ErreurComptes, httpx.HTTPError) as erreur:
+            journal.error("retrait de la double authentification de %s impossible : %s", session.sub, erreur)
+            return afficher_securite(session, 502, erreurs=["Le retrait n'a pas abouti. Réessayez."])
+        noter(session, "double authentification retirée", {"facteurs": [f.get("type") for f in retires]}, request)
+        return afficher_securite(session, message="Double authentification retirée : seul le mot de passe est demandé.")
+
+    # --- Activité (C8) -------------------------------------------------------------------------
+
+    @app.get(f"{P}/activite")
+    def activite(request: Request) -> Response:
+        session = session_de(request)
+        if session is None:
+            return vers_connexion()
+        try:
+            evenements = comptes.evenements(utilisateur=session.sub, maximum=100)
+        except (ErreurComptes, httpx.HTTPError) as erreur:
+            journal.error("activité de %s illisible : %s", session.sub, erreur)
+            return page("message.html", session, 502, titre="Activité indisponible",
+                        texte="Votre activité est momentanément indisponible. Réessayez dans un instant.")
+        lignes = [l for l in (ligne_evenement(e) for e in evenements) if l is not None]
+        return page("activite.html", session, lignes=lignes)
+
+    # --- Mes données (C10) ---------------------------------------------------------------------
+
+    def demande_suppression(compte: dict[str, Any]) -> dict[str, float] | None:
+        attributs = compte.get("attributes") or {}
+        if (attributs.get(SUPPRESSION) or [""])[0] != "demandee":
+            return None
+        lire = lambda cle: float((attributs.get(cle) or ["0"])[0] or 0)  # noqa: E731
+        return {"le": lire(SUPPRESSION_LE), "demandee_le": lire(SUPPRESSION_DEMANDEE_LE)}
+
+    def afficher_donnees(session: Session, statut: int = 200, **contexte: Any) -> Response:
+        try:
+            compte = comptes.utilisateur(session.sub)
+            jours = int(reglages().get("suppression_jours") or 30)
+        except (ErreurComptes, httpx.HTTPError) as erreur:
+            journal.error("données de %s illisibles : %s", session.sub, erreur)
+            return page("message.html", session, 502, titre="Page indisponible",
+                        texte="Cette page est momentanément indisponible. Réessayez dans un instant.")
+        if compte is None:
+            return vers_connexion()
+        return page("donnees.html", session, statut, demande=demande_suppression(compte), jours=jours,
+                    confirmation=CONFIRMATION_SUPPRESSION, **contexte)
+
+    @app.get(f"{P}/donnees")
+    def donnees(request: Request) -> Response:
+        session = session_de(request)
+        if session is None:
+            return vers_connexion()
+        return afficher_donnees(session)
+
+    @app.get(f"{P}/donnees/export")
+    def exporter(request: Request) -> Response:
+        session = session_de(request)
+        if session is None:
+            return vers_connexion()
+        try:
+            compte = comptes.utilisateur(session.sub) or {}
+            facteurs = comptes.identifiants(session.sub)
+            ouvertes = comptes.sessions(session.sub)
+            pcs = relais.appareils(session.sub)
+            evenements = comptes.evenements(utilisateur=session.sub, maximum=500)
+        except (ErreurComptes, httpx.HTTPError) as erreur:
+            journal.error("export de %s impossible : %s", session.sub, erreur)
+            return page("message.html", session, 502, titre="Export indisponible",
+                        texte="L'export n'a pas pu être préparé. Réessayez dans un instant.")
+        contenu = {
+            "export_le": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "compte": {"identifiant": compte.get("id"), "email": compte.get("email"),
+                       "email_verifie": compte.get("emailVerified"), "prenom": compte.get("firstName"),
+                       "nom": compte.get("lastName"), "cree_le": (compte.get("createdTimestamp") or 0) / 1000,
+                       "suppression": demande_suppression(compte)},
+            "facteurs_de_connexion": [{"type": f.get("type"), "nom": f.get("userLabel"),
+                                       "cree_le": (f.get("createdDate") or 0) / 1000} for f in facteurs],
+            "connexions_ouvertes": [{"adresse_ip": o.get("ipAddress"), "depuis": (o.get("start") or 0) / 1000,
+                                     "derniere_activite": (o.get("lastAccess") or 0) / 1000,
+                                     "applications": sorted({APPLICATIONS.get(c, c) for c in (o.get("clients") or {}).values()})}
+                                    for o in ouvertes],
+            "pc": [{k: pc.get(k) for k in ("nom", "systeme", "cree", "derniere_connexion")} for pc in pcs],
+            "activite": [l for l in (ligne_evenement(e) for e in evenements) if l is not None],
+            "a_savoir": ("Les conversations et fichiers de vos agents restent dans votre espace Mbiling : vous les "
+                         "exportez depuis Mbiling (Conversations). Aucun secret (mot de passe, code) n'est exporté."),
+        }
+        noter(session, "données exportées", {}, request)
+        return Response(json.dumps(contenu, ensure_ascii=False, indent=2), media_type="application/json",
+                        headers={"Content-Disposition": 'attachment; filename="mbiling-mes-donnees.json"'})
+
+    @app.post(f"{P}/donnees/supprimer")
+    async def demander_suppression(request: Request) -> Response:
+        session, formulaire, refus = await action(request)
+        if refus is not None:
+            return refus
+        if str(formulaire.get("confirmation", "")).strip() != CONFIRMATION_SUPPRESSION:
+            return afficher_donnees(session, 400, erreurs=[f"Écrivez {CONFIRMATION_SUPPRESSION} pour confirmer."])
+        try:
+            if not connexion_recente(session):
+                return redemander_connexion(session, "/donnees", "supprimer votre compte")
+            jours = int(reglages().get("suppression_jours") or 30)
+            maintenant = time.time()
+            echeance = maintenant + jours * 86400
+            comptes.poser_attributs(session.sub, {SUPPRESSION: "demandee", SUPPRESSION_LE: str(int(echeance)),
+                                                  SUPPRESSION_DEMANDEE_LE: str(int(maintenant))})
+        except (ErreurComptes, httpx.HTTPError) as erreur:
+            journal.error("demande de suppression de %s impossible : %s", session.sub, erreur)
+            return afficher_donnees(session, 502, erreurs=["La demande n'a pas abouti. Réessayez."])
+        noter(session, "suppression du compte demandée", {"echeance": int(echeance)}, request)
+        return afficher_donnees(session, message="Suppression demandée. Vous pouvez l'annuler jusqu'à la date indiquée.")
+
+    @app.post(f"{P}/donnees/annuler")
+    async def annuler_suppression(request: Request) -> Response:
+        session, _, refus = await action(request)
+        if refus is not None:
+            return refus
+        try:
+            comptes.poser_attributs(session.sub, {SUPPRESSION: None, SUPPRESSION_LE: None, SUPPRESSION_DEMANDEE_LE: None})
+        except (ErreurComptes, httpx.HTTPError) as erreur:
+            journal.error("annulation de la suppression de %s impossible : %s", session.sub, erreur)
+            return afficher_donnees(session, 502, erreurs=["L'annulation n'a pas abouti. Réessayez."])
+        noter(session, "suppression du compte annulée", {}, request)
+        return afficher_donnees(session, message="Suppression annulée : votre compte est gardé.")
 
     return app

@@ -140,6 +140,156 @@ class Keycloak:
         if rep.status_code != 204:
             raise ErreurComptes(f"déconnexion du compte impossible ({rep.status_code})")
 
+    # --- Sécurité d'un compte (C7) ---------------------------------------------------------------
+
+    def identifiants(self, utilisateur: str) -> list[dict[str, Any]]:
+        """Facteurs de connexion du compte : type (password, otp, recovery-authn-codes…), id, createdDate."""
+        rep = self._http.get(f"{self._admin}/users/{utilisateur}/credentials", headers=self._entetes_api())
+        if rep.status_code != 200:
+            raise ErreurComptes(f"lecture des facteurs de connexion impossible ({rep.status_code})")
+        return rep.json()
+
+    def supprimer_identifiant(self, utilisateur: str, identifiant: str) -> None:
+        rep = self._http.delete(f"{self._admin}/users/{utilisateur}/credentials/{identifiant}", headers=self._entetes_api())
+        if rep.status_code not in (204, 404):
+            raise ErreurComptes(f"suppression du facteur de connexion impossible ({rep.status_code})")
+
+    def _modifier_utilisateur(self, utilisateur: str, changer: Any) -> None:
+        """Relit le compte entier, applique ``changer`` et le renvoie : un envoi partiel effacerait le reste."""
+        compte = self.utilisateur(utilisateur)
+        if compte is None:
+            raise ErreurComptes("compte introuvable")
+        changer(compte)
+        rep = self._http.put(f"{self._admin}/users/{utilisateur}", headers=self._entetes_api(), json=compte)
+        if rep.status_code != 204:
+            raise ErreurComptes(f"le serveur de comptes a refusé le changement ({rep.status_code})")
+
+    def poser_attributs(self, utilisateur: str, attributs: dict[str, str | None]) -> None:
+        """Pose (ou retire, valeur ``None``) des attributs Mbiling du compte, invisibles pour l'utilisateur."""
+        def changer(compte: dict[str, Any]) -> None:
+            actuels = compte.setdefault("attributes", {}) or {}
+            for cle, valeur in attributs.items():
+                if valeur is None:
+                    actuels.pop(cle, None)
+                else:
+                    actuels[cle] = [valeur]
+            compte["attributes"] = actuels
+        self._modifier_utilisateur(utilisateur, changer)
+
+    def action_requise(self, utilisateur: str, action: str, presente: bool) -> None:
+        """Ajoute ou retire une action demandée à la prochaine connexion (ex. CONFIGURE_TOTP)."""
+        def changer(compte: dict[str, Any]) -> None:
+            actions = [a for a in compte.get("requiredActions") or [] if a != action]
+            compte["requiredActions"] = actions + [action] if presente else actions
+        self._modifier_utilisateur(utilisateur, changer)
+
+    def tous(self, par_page: int = 200) -> list[dict[str, Any]]:
+        comptes: list[dict[str, Any]] = []
+        while True:
+            rep = self._http.get(f"{self._admin}/users", headers=self._entetes_api(),
+                                 params={"first": len(comptes), "max": par_page, "briefRepresentation": "false"})
+            if rep.status_code != 200:
+                raise ErreurComptes(f"liste des comptes impossible ({rep.status_code})")
+            page = rep.json()
+            comptes += page
+            if len(page) < par_page:
+                return comptes
+
+    def avec_attribut(self, cle: str, valeur: str) -> list[dict[str, Any]]:
+        rep = self._http.get(f"{self._admin}/users", headers=self._entetes_api(),
+                             params={"q": f"{cle}:{valeur}", "max": 1000, "briefRepresentation": "false"})
+        if rep.status_code != 200:
+            raise ErreurComptes(f"recherche des comptes impossible ({rep.status_code})")
+        return rep.json()
+
+    def supprimer_utilisateur(self, utilisateur: str) -> None:
+        rep = self._http.delete(f"{self._admin}/users/{utilisateur}", headers=self._entetes_api())
+        if rep.status_code not in (204, 404):
+            raise ErreurComptes(f"suppression du compte impossible ({rep.status_code})")
+
+    # --- Réglages partagés du royaume ------------------------------------------------------------
+    # Management les règle ; « Mon compte » les lit. Ils vivent dans les attributs du royaume
+    # (préfixe « mbiling. »), seul endroit que les deux services voient.
+
+    def reglages(self) -> dict[str, str]:
+        rep = self._http.get(self._admin, headers=self._entetes_api())
+        if rep.status_code != 200:
+            raise ErreurComptes(f"lecture des réglages du serveur de comptes impossible ({rep.status_code})")
+        return {k[len("mbiling."):]: v for k, v in (rep.json().get("attributes") or {}).items() if k.startswith("mbiling.")}
+
+    def poser_reglages(self, reglages: dict[str, str]) -> None:
+        rep = self._http.get(self._admin, headers=self._entetes_api())
+        if rep.status_code != 200:
+            raise ErreurComptes(f"lecture des réglages du serveur de comptes impossible ({rep.status_code})")
+        attributs = {**(rep.json().get("attributes") or {}), **{f"mbiling.{k}": str(v) for k, v in reglages.items()}}
+        rep = self._http.put(self._admin, headers=self._entetes_api(), json={"attributes": attributs})
+        if rep.status_code not in (200, 204):
+            raise ErreurComptes(f"le serveur de comptes a refusé les réglages ({rep.status_code})")
+
+    def action_par_defaut(self, action: str, active: bool) -> None:
+        """Demande (ou non) ``action`` à chaque nouveau compte."""
+        rep = self._http.get(f"{self._admin}/authentication/required-actions/{action}", headers=self._entetes_api())
+        if rep.status_code != 200:
+            raise ErreurComptes(f"lecture de l'action {action} impossible ({rep.status_code})")
+        rep = self._http.put(f"{self._admin}/authentication/required-actions/{action}", headers=self._entetes_api(),
+                             json={**rep.json(), "enabled": True, "defaultAction": active})
+        if rep.status_code not in (200, 204):
+            raise ErreurComptes(f"réglage de l'action {action} refusé ({rep.status_code})")
+
+    # --- Journal du serveur de comptes (C8) ------------------------------------------------------
+
+    def evenements(self, *, utilisateur: str | None = None, premier: int = 0, maximum: int = 100) -> list[dict[str, Any]]:
+        """Événements des comptes (connexions, échecs, changements de sécurité), du plus récent au plus ancien."""
+        parametres: dict[str, Any] = {"first": premier, "max": maximum}
+        if utilisateur:
+            parametres["user"] = utilisateur
+        rep = self._http.get(f"{self._admin}/events", headers=self._entetes_api(), params=parametres)
+        if rep.status_code != 200:
+            raise ErreurComptes(f"lecture du journal des comptes impossible ({rep.status_code})")
+        return rep.json()
+
+    def evenements_admin(self, *, premier: int = 0, maximum: int = 100) -> list[dict[str, Any]]:
+        """Changements faits par les services (révocations, suppressions…), du plus récent au plus ancien."""
+        rep = self._http.get(f"{self._admin}/admin-events", headers=self._entetes_api(),
+                             params={"first": premier, "max": maximum})
+        if rep.status_code != 200:
+            raise ErreurComptes(f"lecture du journal d'administration impossible ({rep.status_code})")
+        return rep.json()
+
+    def regler_evenements(self, jours: int, types: list[str]) -> None:
+        """Journal du serveur de comptes allumé pour ``types``, gardé ``jours`` jours (la copie
+        inaltérable est chez Management)."""
+        rep = self._http.get(f"{self._admin}/events/config", headers=self._entetes_api())
+        if rep.status_code != 200:
+            raise ErreurComptes(f"lecture du réglage du journal impossible ({rep.status_code})")
+        rep = self._http.put(f"{self._admin}/events/config", headers=self._entetes_api(), json={
+            **rep.json(), "eventsEnabled": True, "eventsExpiration": jours * 86400, "enabledEventTypes": types,
+            "adminEventsEnabled": True, "adminEventsDetailsEnabled": False})
+        if rep.status_code not in (200, 204):
+            raise ErreurComptes(f"réglage du journal refusé ({rep.status_code})")
+
+    # --- Connexion avec Google (C4) --------------------------------------------------------------
+
+    def fournisseur(self, alias: str) -> dict[str, Any] | None:
+        rep = self._http.get(f"{self._admin}/identity-provider/instances/{alias}", headers=self._entetes_api())
+        if rep.status_code == 404:
+            return None
+        if rep.status_code != 200:
+            raise ErreurComptes(f"lecture du fournisseur {alias} impossible ({rep.status_code})")
+        return rep.json()
+
+    def poser_fournisseur(self, representation: dict[str, Any]) -> None:
+        alias = representation["alias"]
+        if self.fournisseur(alias) is None:
+            rep = self._http.post(f"{self._admin}/identity-provider/instances", headers=self._entetes_api(), json=representation)
+            attendu = (201,)
+        else:
+            rep = self._http.put(f"{self._admin}/identity-provider/instances/{alias}", headers=self._entetes_api(),
+                                 json=representation)
+            attendu = (200, 204)
+        if rep.status_code not in attendu:
+            raise ErreurComptes(f"le serveur de comptes a refusé le fournisseur {alias} ({rep.status_code})")
+
     def appliquer_smtp(self, smtp: dict[str, Any], mot_de_passe: str | None) -> None:
         """Pose les réglages d'envoi du royaume, et active la vérification des adresses."""
         serveur = {
