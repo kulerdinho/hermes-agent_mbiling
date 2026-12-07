@@ -22,6 +22,7 @@ import { PageHeaderProvider } from "@/contexts/PageHeaderProvider";
 import { useProfileScope } from "@/contexts/useProfileScope";
 import { ProfileScopeBanner } from "@/components/ProfileScopeBanner";
 import { MemoryPressureBanner } from "@/components/MemoryPressureBanner";
+import { BandeauAbonnement } from "@/components/mbiling/BandeauAbonnement";
 import { MultiplexStandaloneBanner } from "@/components/MultiplexStandaloneBanner";
 // Route pages are lazy-loaded so the initial dashboard shell does not pay for
 // every admin surface (and heavy deps like xterm) up front.
@@ -332,6 +333,7 @@ export default function App() {
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <BarreHaut activite={activite} groupes={groupes} ouvrirMenu={() => setMobileOpen(true)} redemarrer={redemarrer} />
           <PluginSlot name="header-banner" />
+          <BandeauAbonnement />
           <ProfileScopeBanner />
           <MemoryPressureBanner status={sidebarStatus} />
           <MultiplexStandaloneBanner status={sidebarStatus} />
