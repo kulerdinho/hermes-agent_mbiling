@@ -14,6 +14,8 @@
  * Dans Mbiling Desktop :  require('./mains.cjs').demarrer(config, { journal, jeton, bashEmbarques })
  *   jeton          : le jeton d'appareil (au lieu de la variable d'environnement) ;
  *   bashEmbarques  : chemins de bash.exe à essayer en premier (Git portable livré avec l'application) ;
+ *   pythonEmbarques: chemins de python.exe livrés avec l'application : « python3 » et « python » y
+ *                    mènent dans bash (execute_code), avant tout autre Python du PC ;
  *   surEtat        : appelé à chaque changement d'état ({ connecte, appareil, raison }).
  */
 const { spawn, spawnSync } = require('node:child_process')
@@ -44,6 +46,38 @@ function versCheminBash(chemin) {
   const m = /^([A-Za-z]):[\\/](.*)$/.exec(chemin)
   if (!m) return chemin.replace(/\\/g, '/')
   return `/${m[1].toLowerCase()}/${m[2].replace(/\\/g, '/')}`
+}
+
+/**
+ * Raccourcis « python3 » et « python » vers le Python livré avec l'application, dans dossierBin :
+ * sous Windows, « python3 » est souvent absent ou n'est que le renvoi vers le Microsoft Store.
+ * Renvoie le dossier (à placer en tête du PATH de bash), ou null sans Python livré.
+ */
+function preparerPython(candidats, dossierBin) {
+  const exe = (candidats || []).find((c) => c && fs.existsSync(c))
+  if (!exe) return null
+  fs.mkdirSync(dossierBin, { recursive: true })
+  for (const nom of ['python3', 'python']) {
+    fs.writeFileSync(path.join(dossierBin, nom), `#!/bin/sh\nexec "${versCheminBash(exe)}" "$@"\n`, { mode: 0o755 })
+  }
+  return dossierBin
+}
+
+/** Mo libres sur le disque de ce dossier (null si inconnu). */
+function espaceLibreMo(dossier) {
+  try {
+    const s = fs.statfsSync(dossier)
+    return Math.floor((Number(s.bavail) * Number(s.bsize)) / 1048576)
+  } catch {
+    return null
+  }
+}
+
+/** PATH du processus avec dossier en tête (la clé s'écrit « Path » sous Windows). */
+function avecPath(env, dossier) {
+  if (!dossier) return env
+  const cle = Object.keys(env).find((k) => k.toUpperCase() === 'PATH') || 'PATH'
+  return { ...env, [cle]: env[cle] ? `${dossier}${path.delimiter}${env[cle]}` : dossier }
 }
 
 function compilerPolitique(politique) {
@@ -93,6 +127,9 @@ function demarrer(config, options = {}) {
   const enCours = new Map()
   const dossierTravail = path.join(os.tmpdir(), 'mbiling-mains')
   fs.mkdirSync(dossierTravail, { recursive: true })
+  const dossierPython = path.join(dossierTravail, 'bin')
+  const pythonEmbarques = options.pythonEmbarques || []
+  if (preparerPython(pythonEmbarques, dossierPython)) journal('PYTHON', 'Python livré avec l\'application')
   let socket = null
   let arrete = false
   let attente = config.reconnexion.delai_initial_ms
@@ -126,17 +163,27 @@ function demarrer(config, options = {}) {
       envoyer({ t: 'fin', id: demande.id, code: 77 })
       return
     }
+    // Disque presque plein : on le dit clairement plutôt que d'échouer au milieu de la commande.
+    const libre = espaceLibreMo(dossierTravail)
+    if (config.disque_min_mo && libre !== null && libre < config.disque_min_mo) {
+      journal('DISQUE', demande.id, `${libre} Mo libres`)
+      envoyer({ t: 'sortie', id: demande.id, d: `[Mains Mbiling] Le disque de cet ordinateur est presque plein (${libre} Mo libres, ${config.disque_min_mo} Mo nécessaires). Libérez de la place, puis relancez.\n` })
+      envoyer({ t: 'fin', id: demande.id, code: 28 })
+      return
+    }
     // Le script passe par un fichier : la ligne de commande de Windows est limitée à 32 Ko.
     const fichierScript = path.join(dossierTravail, `${demande.id}.sh`)
     const fichierPid = path.join(dossierTravail, `${demande.id}.pid`)
     // Windows vide le dossier temporaire quand le disque est plein : on le recrée à chaque fois.
     fs.mkdirSync(dossierTravail, { recursive: true })
+    const python = fs.existsSync(dossierPython) ? dossierPython : preparerPython(pythonEmbarques, dossierPython)
     fs.writeFileSync(fichierScript, demande.script, { encoding: 'utf8', mode: 0o600 })
     const lanceur = 'echo $$ > "$0"; if [ "$1" = login ]; then exec bash -l "$2"; else exec bash "$2"; fi'
     const args = ['-c', lanceur, versCheminBash(fichierPid), demande.login ? 'login' : 'simple', versCheminBash(fichierScript)]
     const enfant = spawn(bash, args, {
       cwd: politique.dossiers[0] || os.homedir(),
-      env: { ...process.env, ...(config.jeton_env ? { [config.jeton_env]: '' } : {}) },
+      env: avecPath({ ...process.env, ...(config.jeton_env ? { [config.jeton_env]: '' } : {}),
+        ...(python ? { PYTHONUTF8: '1' } : {}) }, python),
       windowsHide: true,
       detached: process.platform !== 'win32',
       stdio: ['pipe', 'pipe', 'pipe']
@@ -230,7 +277,7 @@ function demarrer(config, options = {}) {
   }
 }
 
-module.exports = { demarrer, verifierPolitique, compilerPolitique, versCheminBash, trouverBash, trouverNavigateur }
+module.exports = { demarrer, verifierPolitique, compilerPolitique, versCheminBash, trouverBash, trouverNavigateur, preparerPython, espaceLibreMo, avecPath }
 
 if (require.main === module) {
   const chemin = process.argv[2]
