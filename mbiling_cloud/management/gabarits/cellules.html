@@ -62,6 +62,14 @@ ils reçoivent une nouvelle organisation à leur prochaine requête, selon l'aff
     </select>
     <span class="aide">Tant que toutes les cellules utilisent la même clé d'IA de test, gardez « organisation par défaut ».</span>
   </label>
+  <label>Approbation des commandes à risque (imposée dans toutes les cellules)
+    <select name="approbations" {% if not modifiable %}disabled{% endif %}>
+      <option value="manual" {% if reglages.approbations == "manual" %}selected{% endif %}>Manuelle : l'utilisateur confirme chaque commande à risque</option>
+      <option value="smart" {% if reglages.approbations == "smart" %}selected{% endif %}>Assistée : une IA laisse passer le sans-risque et demande pour le reste</option>
+      <option value="off" {% if reglages.approbations == "off" %}selected{% endif %}>Aucune : les commandes s'exécutent sans confirmation</option>
+    </select>
+    <span class="aide">Appliqué tout de suite. L'utilisateur ne peut ni le changer dans ses réglages ni passer en mode YOLO. Le terminal reste toujours celui du PC (les Mains).</span>
+  </label>
   <label>Organisation par défaut
     <select name="organisation_defaut" {% if not modifiable %}disabled{% endif %}>{% for c in cellules %}<option value="{{ c.alias }}" {% if c.alias == reglages.organisation_defaut %}selected{% endif %}>{{ c.nom }} ({{ c.alias }})</option>{% endfor %}</select>
   </label>

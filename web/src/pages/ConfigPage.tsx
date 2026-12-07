@@ -418,14 +418,29 @@ export default function ConfigPage() {
               <div className="flex-1 border-t border-border" />
             </div>
           )}
-          <div className="py-1">
-            <AutoField
-              schemaKey={key}
-              schema={s}
-              value={getNestedValue(config, key)}
-              onChange={(v) => setConfig(setNestedValue(config, key, v))}
-            />
-          </div>
+          {s.managed ? (
+            // Imposé par l'administrateur (couche « managed ») : affiché, jamais modifiable.
+            <fieldset disabled className="py-1 opacity-60" title="Imposé par l'administrateur">
+              <AutoField
+                schemaKey={key}
+                schema={s}
+                value={getNestedValue(config, key)}
+                onChange={() => {}}
+              />
+              <p className="pt-1 text-xs text-muted-foreground">
+                Imposé par l'administrateur
+              </p>
+            </fieldset>
+          ) : (
+            <div className="py-1">
+              <AutoField
+                schemaKey={key}
+                schema={s}
+                value={getNestedValue(config, key)}
+                onChange={(v) => setConfig(setNestedValue(config, key, v))}
+              />
+            </div>
+          )}
         </div>
       );
     });

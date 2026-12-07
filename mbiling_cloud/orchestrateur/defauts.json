@@ -1,5 +1,5 @@
 {
-  "_note": "Valeurs de départ des réglages de l'orchestrateur ; ensuite réglées dans Management (écran « Cellules »). veille_minutes : une cellule sans requête depuis ce délai est mise en veille. cellules_actives_max : nombre de cellules allumées en même temps (hors cellule d'accueil). memoire / cpu : limites d'une nouvelle cellule. demarrage_secondes : attente d'un réveil avant la page « Votre espace démarre ». affectation : « defaut » (un nouveau compte rejoint organisation_defaut) ou « personnelle » (un espace par compte).",
+  "_note": "Valeurs de départ des réglages de l'orchestrateur ; ensuite réglées dans Management (écran « Cellules »). veille_minutes : une cellule sans requête depuis ce délai est mise en veille. cellules_actives_max : nombre de cellules allumées en même temps (hors cellule d'accueil). memoire / cpu : limites d'une nouvelle cellule. demarrage_secondes : attente d'un réveil avant la page « Votre espace démarre ». affectation : « defaut » (un nouveau compte rejoint organisation_defaut) ou « personnelle » (un espace par compte). approbations : mode d'approbation des commandes à risque, imposé dans toutes les cellules (manual : l'utilisateur confirme ; smart : une IA trie et demande seulement le doute ; off : aucune approbation). Le mode YOLO est alors refusé.",
   "veille_minutes": 30,
   "cellules_actives_max": 4,
   "memoire": "1g",
@@ -7,5 +7,6 @@
   "demarrage_secondes": 40,
   "affectation": "defaut",
   "organisation_defaut": "org-test",
-  "intervalle_secondes": 60
+  "intervalle_secondes": 60,
+  "approbations": "manual"
 }

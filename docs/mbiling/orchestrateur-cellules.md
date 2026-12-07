@@ -136,6 +136,22 @@ Management appelle l'API interne de l'orchestrateur, protégée par un jeton pro
 
 Les réglages vivent chez l'orchestrateur ; les valeurs de départ sont dans `orchestrateur/defauts.json`. Permissions : `cellules.voir` pour Admin et Support, `cellules.modifier` pour Admin.
 
+### Réglages imposés (1a.9)
+
+Certains réglages d'une cellule ne doivent pas pouvoir être changés par ses utilisateurs : le terminal (toujours les Mains du PC) et le mode d'approbation des commandes à risque.
+
+- **Écriture.** L'orchestrateur écrit `cellules/<org>/gere/config.yaml` pour chaque organisation, cellule d'accueil comprise. Il le fait à son démarrage, à la création d'une cellule et à chaque changement des réglages dans Management. L'écriture est un remplacement atomique.
+- **Lecture.** Le dossier est monté en lecture seule sur `/opt/mbiling-gere`, hors de `/opt/data`. `MBILING_MANAGED_DIR` le désigne. Le moteur le lit par sa couche « managed » : ces valeurs priment sur `config.yaml` à chaque lecture, y compris dans les profils. Un changement s'applique donc sans redémarrer la cellule.
+- **Refus côté moteur :**
+  - l'écran des réglages affiche ces champs grisés, avec « Imposé par l'administrateur » ;
+  - le choix du terminal répond 403 ;
+  - une écriture depuis le chat (`config.set`) répond 4002 ;
+  - le mode YOLO (de session ou global) est refusé et sans effet tant que `approvals.mode` est imposé.
+- **Réglage dans Management.** Écran « Cellules », champ « Approbation des commandes à risque » : `manual`, `smart` ou `off`. La valeur par défaut est `manual`.
+- **Reste ouvert.**
+  - Les tâches planifiées sans personne pour approuver (tours « sans surveillance ») gardent leur contournement d'origine.
+  - Le Desktop n'affiche pas encore les champs verrouillés. Le serveur refuse quand même la modification.
+
 ## Contraintes
 
 - L'adresse du serveur ne change pas pour les clients, et le Desktop n'a pas besoin d'une nouvelle version.

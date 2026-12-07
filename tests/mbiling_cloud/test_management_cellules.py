@@ -96,8 +96,10 @@ def test_reveiller_et_regler_s_inscrivent_au_journal(ecran):
     assert refus.status_code == 400 and "entre 5 et 1440" in refus.text
     ok = client.post("/management/cellules/reglages", data={"csrf": jeton, "veille_minutes": "15", "cellules_actives_max": "3",
                                                             "demarrage_secondes": "40", "memoire": "768m", "cpu": "1",
-                                                            "affectation": "personnelle", "organisation_defaut": "org-test"})
+                                                            "affectation": "personnelle", "organisation_defaut": "org-test",
+                                                            "approbations": "smart"})
     assert ok.status_code == 200 and orch.reglages["affectation"] == "personnelle"
+    assert orch.reglages["approbations"] == "smart"
     assert journal(base)[-2:] == ["cellule réveillée", "réglages des cellules modifiés"]
 
 

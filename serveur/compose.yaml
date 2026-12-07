@@ -50,8 +50,11 @@ services:
       # Les fichiers que l'agent écrit sont donc sur le PC : c'est la politique des Mains du PC
       # (dossiers autorisés) qui les limite, pas le dossier /opt/data de l'image.
       MBILING_WRITE_SAFE_ROOT: ""
+      # Réglages imposés (1a.9 : terminal, approbations) écrits par l'orchestrateur, réglés dans Management.
+      MBILING_MANAGED_DIR: /opt/mbiling-gere
     volumes:
       - ${MBILING_DONNEES}/cellules/${MBILING_ORGANISATION}/data:/opt/data
+      - ${MBILING_DONNEES}/cellules/${MBILING_ORGANISATION}/gere:/opt/mbiling-gere:ro
       # Le module des Mains suit le dépôt (git pull), sans reconstruire l'image du moteur.
       - ../plugins/mbiling_mains:/opt/mbiling/plugins/mbiling_mains:ro
     mem_limit: ${MBILING_CELLULE_MEMOIRE:?voir .env.exemple}

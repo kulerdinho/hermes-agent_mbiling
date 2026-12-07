@@ -28,6 +28,9 @@ journal = logging.getLogger("mbiling.orchestrateur.cellules")
 
 ALIAS = re.compile(r"^org-[a-z0-9-]{2,40}$")
 UID_MOTEUR = 10000
+# Réglages imposés (1a.9) : dossier monté en lecture seule dans la cellule, lu par la couche
+# « managed » du moteur (MBILING_MANAGED_DIR). Hors de /opt/data, donc hors de portée de l'agent.
+DOSSIER_GERE = "/opt/mbiling-gere"
 
 
 @dataclass
@@ -198,17 +201,45 @@ class Parc:
     def dossier(self, alias: str) -> Path:
         return self.config.cellules_locales / alias / "data"
 
+    def verrous(self) -> str:
+        """config.yaml des réglages imposés : le terminal des Mains et le mode d'approbation."""
+        terminal = self.config.env_communs.get("MBILING_TERMINAL_IMPOSE") or "mbiling_mains"
+        mode = str(self.reglages().get("approbations", "manual"))
+        return ("# Réglages imposés par Mbiling (écrits par l'orchestrateur, réglés dans Management).\n"
+                "# La cellule les lit en lecture seule : l'utilisateur ne peut pas les changer.\n"
+                f"terminal:\n  backend: {terminal}\napprovals:\n  mode: {mode}\n")
+
+    def ecrire_verrous(self, alias: str) -> None:
+        """Écrit (remplacement atomique) les réglages imposés d'une cellule ; une cellule allumée
+        les relit d'elle-même au prochain chargement de sa configuration."""
+        dossier = self.config.cellules_locales / alias / "gere"
+        dossier.mkdir(parents=True, exist_ok=True)
+        _chown(dossier.parent)
+        _chown(dossier)
+        provisoire = dossier / ".config.yaml.tmp"
+        self._ecrire(provisoire, self.verrous(), 0o644)
+        os.replace(provisoire, dossier / "config.yaml")
+
+    def ecrire_tous_verrous(self) -> None:
+        for org in self.stockage.organisations():
+            try:
+                self.ecrire_verrous(org["alias"])
+            except OSError:
+                journal.exception("réglages imposés non écrits pour %s", org["alias"])
+
     def spec(self, alias: str) -> dict[str, Any]:
         r = self.reglages()
         jeton = self.stockage.jeton(alias) or ""
         env = {**self.config.env_communs, "MBILING_ORGANISATION": alias, "MBILING_DASHBOARD": "1",
-               "MBILING_DASHBOARD_SESSION_TOKEN": jeton, "MBILING_DASHBOARD_PUBLIC_URL": f"https://{self.config.domaine}"}
+               "MBILING_DASHBOARD_SESSION_TOKEN": jeton, "MBILING_DASHBOARD_PUBLIC_URL": f"https://{self.config.domaine}",
+               "MBILING_MANAGED_DIR": DOSSIER_GERE}
         return {
             "Image": self.config.image, "Cmd": ["sleep", "infinity"],
             "Env": [f"{k}={v}" for k, v in env.items()],
             "Labels": {"mbiling.orchestrateur": "1", "mbiling.organisation": alias},
             "HostConfig": {
                 "Binds": [f"{self.config.donnees_hote}/cellules/{alias}/data:/opt/data",
+                          f"{self.config.donnees_hote}/cellules/{alias}/gere:{DOSSIER_GERE}:ro",
                           f"{self.config.depot_hote}/plugins/mbiling_mains:/opt/mbiling/plugins/mbiling_mains:ro"],
                 "Memory": memoire_octets(r.get("memoire", "1g")), "NanoCpus": int(float(r.get("cpu", 1)) * 1e9),
                 # Pas de redémarrage automatique : après un redémarrage du serveur, une cellule se réveille à la demande.
@@ -237,6 +268,7 @@ class Parc:
             # Seule la ligne « @IA@ » est remplacée (comme le sed d'installer.sh) : le commentaire du modèle la cite aussi.
             self._ecrire(config, re.sub(r"(?m)^@IA@\n?", lambda _: section_ia(self.config.ia), modele), 0o644)
         self._ecrire_secrets(alias)
+        self.ecrire_verrous(alias)
 
     def _secrets(self, alias: str) -> dict[str, str]:
         valeurs = {"BROWSER_CDP_URL": f"http://relais:8000/cdp/{self.config.relais_jeton}/{alias}"}

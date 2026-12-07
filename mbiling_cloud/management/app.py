@@ -582,7 +582,10 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
             "demarrage_secondes": str(f.get("demarrage_secondes", "")).strip(),
             "memoire": str(f.get("memoire", "")).strip(), "cpu": str(f.get("cpu", "")).strip(),
             "affectation": str(f.get("affectation", "")).strip(),
-            "organisation_defaut": str(f.get("organisation_defaut", "")).strip()}
+            "organisation_defaut": str(f.get("organisation_defaut", "")).strip(),
+            "approbations": str(f.get("approbations", "")).strip()}
+        if not nouveau["approbations"]:
+            del nouveau["approbations"]  # formulaire d'avant 1a.9 : réglage inchangé
         try:
             rep = orchestrateur.put("/interne/reglages", json=nouveau)
         except httpx.HTTPError as erreur:

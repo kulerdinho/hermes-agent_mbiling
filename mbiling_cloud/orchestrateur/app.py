@@ -57,6 +57,7 @@ COOKIES_SESSION = ("__Host-mbiling_session_at", "__Secure-mbiling_session_at", "
 # la même cellule (état PKCE), et ces pages ne dépendent d'aucune organisation.
 CHEMINS_ACCUEIL = re.compile(r"^/(auth/|login(/|$))")
 AFFECTATIONS = ("defaut", "personnelle")
+APPROBATIONS = ("manual", "smart", "off")
 
 
 @dataclass
@@ -152,6 +153,7 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
     parc = Parc(config.cellules, stockage, Docker(config.docker, transport_docker), reglages, http=vers_cellules)
     # La cellule d'accueil (service « cellule » de compose) est l'organisation de départ.
     stockage.ajouter_organisation(config.accueil, "Organisation de test", config.accueil_hote, geree=False, jeton=None)
+    parc.ecrire_tous_verrous()  # réglages imposés (1a.9) à jour, cellule d'accueil comprise
     identites: dict[str, tuple[str, str, float]] = {}  # empreinte du jeton -> (sub, nom, lu le)
 
     app = FastAPI(title="Mbiling Orchestrateur", docs_url=None, redoc_url=None, openapi_url=None)
@@ -319,6 +321,7 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
         if erreurs:
             return JSONResponse({"erreurs": erreurs}, status_code=400)
         stockage.poser_reglages({k: corps[k] for k in defauts if k in corps})
+        parc.ecrire_tous_verrous()  # appliqué tout de suite, même aux cellules allumées
         return JSONResponse(reglages())
 
     if config.taches:
@@ -361,6 +364,8 @@ def verifier_reglages(corps: dict[str, Any], stockage: Stockage) -> list[str]:
                 raise ValueError
         except (TypeError, ValueError):
             erreurs.append("« CPU » doit être entre 0.25 et 4.")
+    if "approbations" in corps and corps["approbations"] not in APPROBATIONS:
+        erreurs.append("« approbations » doit valoir « manual », « smart » ou « off ».")
     if "affectation" in corps and corps["affectation"] not in AFFECTATIONS:
         erreurs.append("« affectation » doit valoir « defaut » ou « personnelle ».")
     if "organisation_defaut" in corps and stockage.organisation(str(corps["organisation_defaut"])) is None:

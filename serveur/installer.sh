@@ -101,6 +101,8 @@ sudo install -d -m 750 "$MBILING_DONNEES" "$MBILING_DONNEES/cellules" "$MBILING_
 sudo install -d -m 700 "$MBILING_SAUVEGARDES"
 # Orchestrateur (1a.4) : il crée les cellules des organisations sous l'utilisateur du moteur (10000).
 sudo install -d -m 750 -o 10000 -g 10000 "$MBILING_DONNEES/cellules"
+# Réglages imposés de la cellule d'accueil (1a.9) : écrits par l'orchestrateur, montés en lecture seule.
+sudo install -d -m 755 -o 10000 -g 10000 "$MBILING_DONNEES/cellules/$MBILING_ORGANISATION/gere"
 sudo install -d -m 700 -o 10000 -g 10000 "$MBILING_DONNEES/orchestrateur" "$MBILING_SAUVEGARDES/cellules-supprimees"
 if [ "${MBILING_COMPTES:-0}" = "1" ]; then
 	sudo install -d -m 700 "$MBILING_DONNEES/comptes"

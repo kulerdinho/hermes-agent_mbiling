@@ -153,6 +153,8 @@ def test_en_mode_personnel_un_compte_recoit_sa_cellule(orch):
     assert env["MBILING_ORGANISATION"] == alias and env["MBILING_DASHBOARD_PUBLIC_URL"] == "https://exemple.test"
     assert len(env["MBILING_DASHBOARD_SESSION_TOKEN"]) > 20
     assert f"/srv/donnees/cellules/{alias}/data:/opt/data" in spec["HostConfig"]["Binds"]
+    assert f"/srv/donnees/cellules/{alias}/gere:/opt/mbiling-gere:ro" in spec["HostConfig"]["Binds"]
+    assert env["MBILING_MANAGED_DIR"] == "/opt/mbiling-gere"
     assert spec["HostConfig"]["RestartPolicy"] == {"Name": "no"} and spec["HostConfig"]["Memory"] == 1024 ** 3
     donnees = app.state.parc.dossier(alias)
     config = (donnees / "config.yaml").read_text(encoding="utf-8")
@@ -271,6 +273,19 @@ def test_les_reglages_sont_bornes(orch):
     rep = client.put("/interne/reglages", json={"veille_minutes": 1, "memoire": "64g", "affectation": "tous"}, headers=entete)
     assert rep.status_code == 400 and len(rep.json()["erreurs"]) == 3
     assert client.put("/interne/reglages", json={"veille_minutes": 10}, headers=entete).json()["veille_minutes"] == 10
+
+
+def test_les_reglages_imposes_sont_ecrits_pour_chaque_cellule(orch, tmp_path):
+    client, *_ = orch
+    gere = tmp_path / "cellules" / "org-test" / "gere" / "config.yaml"
+    import mbiling_yaml as yaml
+    assert yaml.safe_load(gere.read_text(encoding="utf-8")) == {
+        "terminal": {"backend": "mbiling_mains"}, "approvals": {"mode": "manual"}}
+    entete = {"Authorization": f"Bearer {JETON}"}
+    assert client.put("/interne/reglages", json={"approbations": "yolo"}, headers=entete).status_code == 400
+    assert client.put("/interne/reglages", json={"approbations": "smart"}, headers=entete).status_code == 200
+    # Appliqué tout de suite, sans redémarrer la cellule.
+    assert yaml.safe_load(gere.read_text(encoding="utf-8"))["approvals"] == {"mode": "smart"}
 
 
 def test_section_ia_sans_passerelle():
