@@ -41,6 +41,42 @@ class Docker:
     def supprimer(self, nom: str) -> None:
         self._verifier(self._http.delete(f"/containers/{nom}", params={"force": "true"}), f"suppression de {nom}", (204, 404))
 
+    def conteneur(self, nom: str) -> dict[str, Any] | None:
+        rep = self._http.get(f"/containers/{nom}/json")
+        if rep.status_code == 404:
+            return None
+        return self._verifier(rep, f"lecture de {nom}", (200,)).json()
+
+    # ---- Réseaux (1e.2 : un réseau par cellule) ----------------------------------------------
+
+    def reseau(self, nom: str) -> dict[str, Any] | None:
+        rep = self._http.get(f"/networks/{nom}")
+        if rep.status_code == 404:
+            return None
+        return self._verifier(rep, f"lecture du réseau {nom}", (200,)).json()
+
+    def reseaux(self) -> list[dict[str, Any]]:
+        return self._verifier(self._http.get("/networks"), "liste des réseaux", (200,)).json()
+
+    def creer_reseau(self, nom: str, sous_reseau: str, etiquettes: dict[str, str]) -> None:
+        self._verifier(self._http.post("/networks/create", json={
+            "Name": nom, "Driver": "bridge", "CheckDuplicate": True, "Labels": etiquettes,
+            "IPAM": {"Config": [{"Subnet": sous_reseau}]}}), f"création du réseau {nom}", (201,))
+
+    def relier(self, reseau: str, conteneur: str, alias: list[str] | None = None) -> None:
+        rep = self._http.post(f"/networks/{reseau}/connect", json={
+            "Container": conteneur, "EndpointConfig": {"Aliases": alias or []}})
+        if rep.status_code == 403 and "already" in rep.text:
+            return  # déjà relié
+        self._verifier(rep, f"liaison de {conteneur} à {reseau}", (200,))
+
+    def delier(self, reseau: str, conteneur: str) -> None:
+        self._verifier(self._http.post(f"/networks/{reseau}/disconnect", json={"Container": conteneur, "Force": True}),
+                       f"retrait de {conteneur} de {reseau}", (200, 404))
+
+    def supprimer_reseau(self, nom: str) -> None:
+        self._verifier(self._http.delete(f"/networks/{nom}"), f"suppression du réseau {nom}", (204, 404))
+
     def executer(self, nom: str, commande: list[str], *, utilisateur: str = "", env: list[str] | None = None) -> tuple[int, str]:
         """Exécute ``commande`` dans le conteneur, attend la fin ; rend (code de sortie, sortie)."""
         rep = self._verifier(self._http.post(f"/containers/{nom}/exec", json={

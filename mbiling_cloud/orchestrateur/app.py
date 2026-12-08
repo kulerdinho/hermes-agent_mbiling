@@ -562,6 +562,10 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
     if config.taches:
         def boucle() -> None:
             while True:
+                try:
+                    parc.cloisonner_tous()  # 1e.2 : chaque cellule sur son réseau, services reliés
+                except Exception:  # noqa: BLE001
+                    journal.exception("cloisonnement des cellules en échec")
                 time.sleep(float(reglages().get("intervalle_secondes", 60)))
                 try:
                     endormies = parc.veiller()

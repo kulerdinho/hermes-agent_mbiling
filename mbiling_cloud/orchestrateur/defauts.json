@@ -1,5 +1,5 @@
 {
-  "_note": "Valeurs de départ des réglages de l'orchestrateur ; ensuite réglées dans Management (écran « Cellules »). veille_minutes : une cellule sans requête depuis ce délai est mise en veille. cellules_actives_max : nombre de cellules allumées en même temps (hors cellule d'accueil). memoire / cpu : limites d'une nouvelle cellule. demarrage_secondes : attente d'un réveil avant la page « Votre espace démarre ». affectation : « defaut » (un nouveau compte rejoint organisation_defaut) ou « personnelle » (un espace par compte). jetons_par_credit : jetons d'IA (entrée + sortie + raisonnement + écriture du cache) qui font un crédit (quotas, 1b.7). quota_message : réponse de l'agent quand le quota de crédits du mois est atteint.",
+  "_note": "Valeurs de départ des réglages de l'orchestrateur ; ensuite réglées dans Management (écran « Cellules »). veille_minutes : une cellule sans requête depuis ce délai est mise en veille. cellules_actives_max : nombre de cellules allumées en même temps (hors cellule d'accueil). memoire / cpu : limites d'une nouvelle cellule. demarrage_secondes : attente d'un réveil avant la page « Votre espace démarre ». affectation : « defaut » (un nouveau compte rejoint organisation_defaut) ou « personnelle » (un espace par compte). jetons_par_credit : jetons d'IA (entrée + sortie + raisonnement + écriture du cache) qui font un crédit (quotas, 1b.7). quota_message : réponse de l'agent quand le quota de crédits du mois est atteint. reseaux_cellules : plage d'adresses où chaque cellule reçoit son propre petit réseau (1e.2, cellules isolées entre elles) ; taille_reseau : préfixe de chacun ; services_relies : services de compose joints à chaque réseau de cellule.",
   "veille_minutes": 30,
   "cellules_actives_max": 4,
   "memoire": "1g",
@@ -9,5 +9,8 @@
   "organisation_defaut": "org-test",
   "intervalle_secondes": 60,
   "jetons_par_credit": 1000,
+  "reseaux_cellules": "10.213.0.0/16",
+  "taille_reseau": 28,
+  "services_relies": ["passerelle", "relais", "orchestrateur"],
   "quota_message": "Le quota de crédits d'IA de votre organisation pour ce mois est atteint. Il se renouvelle le 1er du mois ; un administrateur de Mbiling peut l'augmenter."
 }

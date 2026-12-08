@@ -42,16 +42,62 @@ class FauxDocker:
         self.commandes: list[list[str]] = []
         self.arrets: list[str] = []
         self.cellules = cellules
+        # Services de compose sur le réseau commun, et un réseau d'un autre projet déjà sur la plage.
+        self.services = {"mbiling-passerelle-1": "passerelle", "mbiling-relais-1": "relais",
+                         "mbiling-orchestrateur-1": "orchestrateur", "mbiling-cellule-1": "cellule"}
+        self.reseaux: dict[str, dict] = {
+            "mbiling_interne": {"subnet": "172.30.0.0/16", "membres": set(self.services)},
+            "autre_projet": {"subnet": "10.213.0.0/28", "membres": set()},
+        }
+
+    def reseaux_de(self, nom: str) -> dict:
+        return {r: {} for r, v in self.reseaux.items() if nom in v["membres"]}
 
     def __call__(self, requete: httpx.Request) -> httpx.Response:
         chemin, methode = requete.url.path.removeprefix("/v1.43"), requete.method
         if chemin == "/containers/create":
             nom = requete.url.params["name"]
-            self.conteneurs[nom] = {"etat": "created", "spec": json.loads(requete.content)}
+            spec = json.loads(requete.content)
+            self.conteneurs[nom] = {"etat": "created", "spec": spec}
+            for r in spec.get("NetworkingConfig", {}).get("EndpointsConfig", {}):
+                if r not in self.reseaux:
+                    return httpx.Response(404, json={"message": f"network {r} not found"})
+                self.reseaux[r]["membres"].add(nom)
             return httpx.Response(201, json={"Id": nom})
+        if chemin == "/networks" and methode == "GET":
+            return httpx.Response(200, json=[{"Name": n, "IPAM": {"Config": [{"Subnet": v["subnet"]}]}}
+                                             for n, v in self.reseaux.items()])
+        if chemin == "/networks/create":
+            corps = json.loads(requete.content)
+            self.reseaux[corps["Name"]] = {"subnet": corps["IPAM"]["Config"][0]["Subnet"], "membres": set(),
+                                           "labels": corps["Labels"]}
+            return httpx.Response(201, json={"Id": corps["Name"]})
+        if m := re.fullmatch(r"/networks/([^/]+)/(connect|disconnect)", chemin):
+            if m[1] not in self.reseaux:
+                return httpx.Response(404)
+            qui = json.loads(requete.content)["Container"]
+            membres = self.reseaux[m[1]]["membres"]
+            if m[2] == "connect" and qui in membres:
+                return httpx.Response(403, json={"message": "endpoint already exists in network"})
+            (membres.add if m[2] == "connect" else membres.discard)(qui)
+            return httpx.Response(200)
+        if m := re.fullmatch(r"/networks/([^/]+)", chemin):
+            if m[1] not in self.reseaux:
+                return httpx.Response(404)
+            if methode == "DELETE":
+                if self.reseaux[m[1]]["membres"]:
+                    return httpx.Response(403, json={"message": "has active endpoints"})
+                del self.reseaux[m[1]]
+                return httpx.Response(204)
+            return httpx.Response(200, json={"Name": m[1], "Containers": {c: {} for c in self.reseaux[m[1]]["membres"]}})
         if m := re.fullmatch(r"/containers/([^/]+)/json", chemin):
+            if m[1] in self.services:
+                return httpx.Response(200, json={"Name": "/" + m[1], "State": {"Status": "running"},
+                                                 "Config": {"Labels": {"com.docker.compose.service": self.services[m[1]]}},
+                                                 "NetworkSettings": {"Networks": self.reseaux_de(m[1])}})
             c = self.conteneurs.get(m[1])
-            return httpx.Response(200, json={"State": {"Status": c["etat"]}}) if c else httpx.Response(404)
+            return httpx.Response(200, json={"Name": "/" + m[1], "State": {"Status": c["etat"]}, "Config": {"Labels": {}},
+                                             "NetworkSettings": {"Networks": self.reseaux_de(m[1])}}) if c else httpx.Response(404)
         if m := re.fullmatch(r"/containers/([^/]+)/(start|stop|restart)", chemin):
             if m[1] not in self.conteneurs:
                 return httpx.Response(404)
@@ -407,3 +453,28 @@ def test_management_cree_une_organisation_que_l_on_reveille(orch):
             break
         time.sleep(0.05)
     assert f"mbiling-cellule-{alias}" in docker.conteneurs
+
+
+def test_chaque_cellule_sur_son_reseau_isole(orch):
+    """1e.2 : une cellule d'organisation a son propre réseau, où seuls la passerelle, le Relais et
+    l'orchestrateur la rejoignent ; deux cellules ne se voient pas ; le réseau part avec la cellule."""
+    client, comptes, docker, _, app = orch
+    mettre_en_personnel(client)
+    aiguiller(client, Authorization=f"Bearer {comptes.jeton('u-paul')}")
+    aiguiller(client, Authorization=f"Bearer {comptes.jeton('u-zoe')}")
+    paul, zoe = app.state.stockage.organisation_de("u-paul"), app.state.stockage.organisation_de("u-zoe")
+    rp, rz = docker.reseaux[f"mbiling_cellule_{paul}"], docker.reseaux[f"mbiling_cellule_{zoe}"]
+    services = {"mbiling-passerelle-1", "mbiling-relais-1", "mbiling-orchestrateur-1"}
+    assert rp["membres"] == services | {f"mbiling-cellule-{paul}"}
+    assert rz["membres"] == services | {f"mbiling-cellule-{zoe}"}
+    assert f"mbiling-cellule-{paul}" not in docker.reseaux["mbiling_interne"]["membres"]
+    # Petits sous-réseaux distincts, hors de celui déjà pris par un autre projet.
+    assert {rp["subnet"], rz["subnet"]} == {"10.213.0.16/28", "10.213.0.32/28"}
+    # Une cellule d'avant 1e.2 (sur le réseau commun) est migrée ; un service recréé est relié de nouveau.
+    docker.reseaux["mbiling_interne"]["membres"].add(f"mbiling-cellule-{paul}")
+    rp["membres"].discard("mbiling-passerelle-1")
+    app.state.parc.cloisonner_tous()
+    assert f"mbiling-cellule-{paul}" not in docker.reseaux["mbiling_interne"]["membres"]
+    assert "mbiling-passerelle-1" in rp["membres"]
+    rep = client.post(f"/interne/cellules/{paul}/supprimer", headers={"Authorization": f"Bearer {JETON}"})
+    assert rep.status_code == 200 and f"mbiling_cellule_{paul}" not in docker.reseaux

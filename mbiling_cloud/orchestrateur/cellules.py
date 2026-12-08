@@ -7,6 +7,8 @@ nocturne). La cellule d'accueil (service ``cellule`` de compose) n'est jamais ar
 """
 from __future__ import annotations
 
+import contextlib
+import ipaddress
 import logging
 import os
 import re
@@ -160,9 +162,12 @@ class Parc:
             assert org is not None
             self._faire_place(alias)
             etat = self.docker.etat(org["conteneur"])
+            self.cloisonner(alias)
             if etat is None:
                 self._preparer_donnees(alias)
                 self.docker.creer(org["conteneur"], self.spec(alias))
+            else:
+                self.migrer_reseau(alias)
             if etat != "running":
                 self.docker.demarrer(org["conteneur"])
             self._attendre(org["conteneur"])
@@ -244,8 +249,84 @@ class Parc:
                 "Memory": memoire_octets(r.get("memoire", "1g")), "NanoCpus": int(float(r.get("cpu", 1)) * 1e9),
                 # Pas de redémarrage automatique : après un redémarrage du serveur, une cellule se réveille à la demande.
                 "RestartPolicy": {"Name": "no"}},
-            "NetworkingConfig": {"EndpointsConfig": {self.config.reseau: {"Aliases": [self.conteneur(alias)]}}},
+            "NetworkingConfig": {"EndpointsConfig": {self.reseau_de(alias): {"Aliases": [self.conteneur(alias)]}}},
         }
+
+    # ---- 1e.2 : chaque cellule sur son propre réseau ---------------------------------------------
+    # Une cellule ne joint ni les autres cellules ni la base des comptes : son réseau ne contient
+    # qu'elle et les services de compose qui doivent la joindre (passerelle, Relais, orchestrateur).
+
+    @staticmethod
+    def reseau_de(alias: str) -> str:
+        return f"mbiling_cellule_{alias}"
+
+    def _sous_reseau_libre(self) -> str:
+        r = self.reglages()
+        plage = ipaddress.ip_network(r.get("reseaux_cellules", "10.213.0.0/16"))
+        pris = []
+        for reseau in self.docker.reseaux():
+            for conf in (reseau.get("IPAM") or {}).get("Config") or []:
+                with contextlib.suppress(ValueError, KeyError, TypeError):
+                    pris.append(ipaddress.ip_network(conf["Subnet"]))
+        for candidat in plage.subnets(new_prefix=int(r.get("taille_reseau", 28))):
+            if not any(candidat.overlaps(p) for p in pris):
+                return str(candidat)
+        raise RuntimeError(f"plus aucun réseau libre dans {plage} : agrandir « reseaux_cellules »")
+
+    def services_relies(self) -> list[str]:
+        """Conteneurs des services de compose à joindre à chaque réseau de cellule, trouvés sur le
+        réseau commun (celui de la cellule d'accueil)."""
+        voulus = set(self.reglages().get("services_relies", ["passerelle", "relais", "orchestrateur"]))
+        commun = self.docker.reseau(self.config.reseau) or {}
+        noms = []
+        for ident in (commun.get("Containers") or {}):
+            info = self.docker.conteneur(ident) or {}
+            if (info.get("Config", {}).get("Labels") or {}).get("com.docker.compose.service") in voulus:
+                noms.append(info.get("Name", "").lstrip("/") or ident)
+        return sorted(noms)
+
+    def cloisonner(self, alias: str) -> str:
+        """Crée au besoin le réseau de la cellule et y relie les services ; rend son nom."""
+        nom = self.reseau_de(alias)
+        if self.docker.reseau(nom) is None:
+            self.docker.creer_reseau(nom, self._sous_reseau_libre(),
+                                     {"mbiling.orchestrateur": "1", "mbiling.organisation": alias})
+        for service in self.services_relies():
+            self.docker.relier(nom, service)
+        return nom
+
+    def migrer_reseau(self, alias: str) -> None:
+        """Cellule créée avant 1e.2 : la passe du réseau commun à son propre réseau."""
+        conteneur = self.conteneur(alias)
+        info = self.docker.conteneur(conteneur)
+        if info is None:
+            return
+        reseaux = (info.get("NetworkSettings") or {}).get("Networks") or {}
+        if self.reseau_de(alias) not in reseaux:
+            self.docker.relier(self.reseau_de(alias), conteneur, [conteneur])
+        if self.config.reseau in reseaux:
+            self.docker.delier(self.config.reseau, conteneur)
+
+    def cloisonner_tous(self) -> None:
+        """Au démarrage et à chaque tour : réseaux présents, services reliés (un service recréé par
+        compose perd ses réseaux ajoutés), anciennes cellules migrées."""
+        for org in self.stockage.organisations():
+            if not org["geree"]:
+                continue
+            try:
+                self.cloisonner(org["alias"])
+                self.migrer_reseau(org["alias"])
+            except Exception:  # noqa: BLE001 — journalisé, réessayé au tour suivant
+                journal.exception("cellule %s : cloisonnement impossible", org["alias"])
+
+    def retirer_reseau(self, alias: str) -> None:
+        nom = self.reseau_de(alias)
+        reseau = self.docker.reseau(nom)
+        if reseau is None:
+            return
+        for ident in (reseau.get("Containers") or {}):
+            self.docker.delier(nom, ident)
+        self.docker.supprimer_reseau(nom)
 
     @staticmethod
     def conteneur(alias: str) -> str:
@@ -346,6 +427,7 @@ class Parc:
         if not org["geree"]:
             raise ValueError("la cellule d'accueil ne se supprime pas")
         self.docker.supprimer(org["conteneur"])
+        self.retirer_reseau(alias)
         archive = None
         racine = self.config.cellules_locales / alias
         if racine.exists():

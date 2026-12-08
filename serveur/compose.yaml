@@ -148,12 +148,15 @@ services:
       - cellules
 
   # Mandataire du socket Docker : seul l'orchestrateur le joint (réseau « pilotage », jamais les
-  # cellules) ; il n'ouvre que les conteneurs et leur exécution, pas les images, volumes ni le système.
+  # cellules) ; il n'ouvre que les conteneurs, leur exécution et les réseaux, pas les images,
+  # volumes ni le système.
   docker:
     image: ${MBILING_IMAGE_PROXY_DOCKER:-tecnativa/docker-socket-proxy:v0.4.1}
     restart: unless-stopped
     environment:
       CONTAINERS: 1
+      # Réseaux (1e.2) : l'orchestrateur crée un réseau par cellule pour les isoler entre elles.
+      NETWORKS: 1
       POST: 1
       EXEC: 1
       ALLOW_START: 1
@@ -302,6 +305,9 @@ networks:
   interne:
   # Les cellules (1e.2) : elles ne joignent que le Relais (et Internet) ; la passerelle et
   # l'orchestrateur les joignent. Ni la base des comptes, ni le serveur de comptes, ni Management.
+  # Ce réseau commun ne porte plus que la cellule d'accueil : chaque cellule d'organisation a son
+  # propre réseau « mbiling_cellule_<alias> », créé par l'orchestrateur, où seuls la passerelle,
+  # le Relais et l'orchestrateur la rejoignent (les cellules ne se voient plus entre elles).
   cellules:
   # Orchestrateur <-> mandataire Docker seulement.
   pilotage:
