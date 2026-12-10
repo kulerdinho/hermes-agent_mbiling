@@ -479,6 +479,19 @@ function BoutonLien({ href, children, principal = false, externe = false }: {
   );
 }
 
+/** Ouvre une rubrique de Mon compte dans cette même fenêtre. */
+function BoutonOngletCompte({ onglet, children }: { onglet: PageCompte; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={() => ouvrirParametres(onglet)}
+      className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-raised px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:border-[var(--mb-accent)]"
+    >
+      {children}
+    </button>
+  );
+}
+
 function Barre({ pourcent, alerte = false }: { pourcent: number; alerte?: boolean }) {
   const p = Math.max(0, Math.min(100, pourcent));
   return (
@@ -520,9 +533,9 @@ function OngletCompte({ e }: { e: Etat }) {
           </div>
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
-          <BoutonLien href="/compte/">Gérer mon compte</BoutonLien>
-          <BoutonLien href="/compte/appareils">Mes appareils</BoutonLien>
-          <BoutonLien href="/compte/securite">Sécurité</BoutonLien>
+          <BoutonOngletCompte onglet="appareils">Mes appareils</BoutonOngletCompte>
+          <BoutonOngletCompte onglet="securite">Sécurité</BoutonOngletCompte>
+          <BoutonOngletCompte onglet="donnees">Mes données</BoutonOngletCompte>
         </div>
       </Section>
       {e.compte && (
@@ -796,7 +809,10 @@ export function FenetreParametres() {
           {actif.id === "utilisation" && <OngletUtilisation e={e} />}
           {cadre && (
             // Page de Mon compte : dans un cadre, elle cache son menu (la fenêtre en tient lieu).
-            <iframe key={actif.id} title={actif.libelle} src={`/compte/${actif.id}`} className="min-h-[60vh] w-full flex-1 rounded-xl border-0 bg-transparent" />
+            <iframe key={actif.id} title={actif.libelle} src={`/compte/${actif.id}`} className="min-h-[60vh] w-full flex-1 border-0 bg-transparent"
+              // Même schéma de couleurs que la page : le cadre reste transparent (fond de la fenêtre).
+              style={{ colorScheme: "dark" }}
+            />
           )}
         </div>
       </div>
