@@ -327,6 +327,7 @@ h1, h2, h3 { line-height: 1.12; letter-spacing: -0.025em; margin: 0; }
 .prix { display: flex; align-items: baseline; gap: .4rem; margin-bottom: 1.3rem; }
 .prix b { font-size: 2.4rem; letter-spacing: -0.03em; font-weight: 800; }
 .prix span { color: var(--discret); font-size: .9rem; }
+.prix-texte b { font-size: 1.45rem; letter-spacing: -0.01em; line-height: 1.25; min-height: 2.9rem; display: flex; align-items: flex-end; }
 .offre ul { flex: 1; margin-bottom: 1.5rem; }
 .offre .bouton { width: 100%; }
 .tarifs-vide { text-align: center; border: 1px dashed var(--ligne-forte); border-radius: var(--rayon-grand); padding: 2.5rem 1.5rem; color: var(--discret); }
