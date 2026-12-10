@@ -50,6 +50,17 @@ set -a
 . "$env_fichier"
 set +a
 
+# Image construite en CI (1a.5) : publiée sur GitHub Packages, le serveur la télécharge au lieu de
+# la construire. Une image privée demande un jeton GitHub « read:packages » (MBILING_GHCR_JETON).
+case "$MBILING_IMAGE_MOTEUR" in
+ghcr.io/*)
+	if [ -n "${MBILING_GHCR_JETON:-}" ]; then
+		printf '%s' "$MBILING_GHCR_JETON" | sudo docker login ghcr.io -u "${MBILING_GHCR_UTILISATEUR:-mbiling}" --password-stdin >/dev/null
+	fi
+	sudo docker pull -q "$MBILING_IMAGE_MOTEUR"
+	;;
+esac
+
 # Empreinte du mot de passe, calculée par le moteur lui-même (scrypt), recalculée à chaque
 # installation pour suivre un changement de mot de passe. Entre apostrophes : elle contient des $.
 empreinte_mdp="$(printf '%s' "$MBILING_CONNEXION_MOT_DE_PASSE" | sudo docker run --rm -i -w /opt/mbiling \
