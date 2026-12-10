@@ -14,6 +14,7 @@ import {
   History,
   KeyRound,
   LayoutDashboard,
+  ListTodo,
   Gauge,
   Menu,
   MessageCircle,
@@ -78,8 +79,7 @@ export function groupesMenu(options: { kanban: boolean; consommation: boolean; m
           { chemin: "/sessions", libelle: "Conversations", icone: History },
         ],
       },
-      ...(options.kanban ? [{ chemin: "/kanban", libelle: "Tâches", icone: SquareKanban }] : []),
-      { chemin: "/cron", libelle: "Tâches planifiées", icone: Clock },
+      productivite(options.kanban),
     ],
     [
       { chemin: "/profiles", libelle: "Agents", icone: Bot },
@@ -102,6 +102,15 @@ export function groupesMenu(options: { kanban: boolean; consommation: boolean; m
     ],
     ...(options.management ? [[{ chemin: "/administration", libelle: "Management", icone: ShieldUser }]] : []),
   ];
+}
+
+/** Productivité → Tâches (quand le tableau des tâches est actif) et Tâches planifiées, groupées comme Chat. */
+function productivite(kanban: boolean): EntreeMenu {
+  const enfants: EntreeMenu[] = [
+    ...(kanban ? [{ chemin: "/kanban", libelle: "Tâches", icone: SquareKanban }] : []),
+    { chemin: "/cron", libelle: "Tâches planifiées", icone: Clock },
+  ];
+  return { chemin: enfants[0].chemin, libelle: "Productivité", icone: ListTodo, enfants };
 }
 
 export const MENU_BAS: EntreeMenu[] = [
