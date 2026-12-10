@@ -232,7 +232,10 @@ class Parc:
         """config.yaml des réglages imposés : le terminal des Mains et le plan de configuration."""
         terminal = self.config.env_communs.get("MBILING_TERMINAL_IMPOSE") or "mbiling_mains"
         avec_cle = bool(self.config.cle_ia and self.config.cle_ia[0] and self.config.cle_ia[1])
-        return document(self.imposes(alias), terminal, secours_ia(self.config.ia, avec_cle))
+        valeurs = self.imposes(alias)
+        # Quota de crédits épuisé : l'IA de Mbiling n'est plus proposée en secours.
+        secours = [] if valeurs.get("mbiling.quota_atteint") else secours_ia(self.config.ia, avec_cle)
+        return document(valeurs, terminal, secours)
 
     def ecrire_verrous(self, alias: str) -> None:
         """Écrit (remplacement atomique) les réglages imposés d'une cellule ; une cellule allumée
