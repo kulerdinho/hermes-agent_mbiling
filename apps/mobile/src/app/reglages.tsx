@@ -10,12 +10,21 @@ import { SectionNotifications } from '@/composants/SectionNotifications';
 import { t } from '@/i18n';
 import { desinscrireTelephone } from '@/notifications/inscription';
 import { useVerrou } from '@/securite/VerrouContexte';
-import { usePalette } from '@/theme/theme';
+import { useModeAffichage } from '@/theme/ModeContexte';
+import { usePalette, type ModeAffichage } from '@/theme/theme';
+import type { CleTexte } from '@/i18n';
 import { famille } from '@/theme/typographie';
 
 /** Réglages : le compte connecté, le verrou par empreinte, la déconnexion. */
+const MODES: [ModeAffichage, CleTexte][] = [
+  ['sombre', 'reglages.modeSombre'],
+  ['clair', 'reglages.modeClair'],
+  ['systeme', 'reglages.modeSysteme'],
+];
+
 export default function EcranReglages() {
   const c = usePalette();
+  const affichage = useModeAffichage();
   const marges = useSafeAreaInsets();
   const gestion = useGestionSession();
   const session = useSession();
@@ -84,6 +93,26 @@ export default function EcranReglages() {
         />
       </View>
 
+      <Text style={[styles.section, { color: c.texteDiscret }]}>{t('reglages.affichage')}</Text>
+      <View style={[styles.carte, { backgroundColor: c.surface, borderColor: c.bordure }]}>
+        <View style={styles.modes}>
+          {MODES.map(([valeur, cle]) => {
+            const choisi = affichage.mode === valeur;
+            return (
+              <Pressable
+                key={valeur}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: choisi }}
+                onPress={() => affichage.changer(valeur)}
+                style={[styles.mode, { borderColor: choisi ? c.accent : c.bordure }]}>
+                <Text style={[styles.libelle, { color: choisi ? c.accent : c.texte }]}>{t(cle)}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Text style={[styles.aide, { color: c.texteDiscret }]}>{t('reglages.affichageAide')}</Text>
+      </View>
+
       <Text style={[styles.section, { color: c.texteDiscret }]}>{t('reglages.notifications')}</Text>
       <SectionNotifications />
 
@@ -105,6 +134,8 @@ export default function EcranReglages() {
 }
 
 const styles = StyleSheet.create({
+  modes: { flexDirection: 'row', gap: 8, marginBottom: 8 },
+  mode: { flex: 1, alignItems: 'center', paddingVertical: 10, borderWidth: 1, borderRadius: 10 },
   contenu: { paddingHorizontal: 20, gap: 10 },
   entete: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
   titre: { fontFamily: famille.titre, fontSize: 28, letterSpacing: -0.5 },

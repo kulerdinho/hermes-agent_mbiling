@@ -1,12 +1,13 @@
 import { useColorScheme } from 'react-native';
 
 import { clair, sombre, type Palette } from './couleurs';
+import { useModeAffichage } from './ModeContexte';
 
 export type ModeAffichage = 'sombre' | 'clair' | 'systeme';
 
 /**
  * Choisit la palette. Par défaut l'application est en mode sombre, comme la maquette ;
- * le réglage « système » suivra le téléphone (réglage utilisateur à venir).
+ * « système » suit le téléphone. Le choix de l'utilisateur vient de son compte (ModeContexte).
  */
 export function choisirPalette(mode: ModeAffichage, systeme: 'light' | 'dark' | null | undefined): Palette {
   if (mode === 'clair') return clair;
@@ -16,6 +17,7 @@ export function choisirPalette(mode: ModeAffichage, systeme: 'light' | 'dark' | 
 
 export const MODE_PAR_DEFAUT: ModeAffichage = 'sombre';
 
-export function usePalette(mode: ModeAffichage = MODE_PAR_DEFAUT): Palette {
-  return choisirPalette(mode, useColorScheme());
+export function usePalette(mode?: ModeAffichage): Palette {
+  const duCompte = useModeAffichage().mode;
+  return choisirPalette(mode ?? duCompte, useColorScheme());
 }

@@ -11,6 +11,7 @@ import { FournisseurCanal } from '@/cloud/CanalContexte';
 import { FournisseurNotifications } from '@/notifications/NotificationsContexte';
 import { EcranVerrou } from '@/composants/EcranVerrou';
 import { FournisseurVerrou, useVerrou } from '@/securite/VerrouContexte';
+import { FournisseurMode } from '@/theme/ModeContexte';
 import { usePalette } from '@/theme/theme';
 import { polices } from '@/theme/typographie';
 
@@ -20,6 +21,7 @@ export default function Racine() {
   return (
     <SafeAreaProvider>
       <FournisseurSession>
+        <FournisseurMode>
         <FournisseurCanal>
           <FournisseurApprobations>
             <FournisseurNotifications>
@@ -29,6 +31,7 @@ export default function Racine() {
             </FournisseurNotifications>
           </FournisseurApprobations>
         </FournisseurCanal>
+        </FournisseurMode>
       </FournisseurSession>
     </SafeAreaProvider>
   );
