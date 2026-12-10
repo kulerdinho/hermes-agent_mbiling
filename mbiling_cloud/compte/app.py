@@ -247,6 +247,10 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
     def sante() -> Response:
         return Response("ok", media_type="text/plain")
 
+    @app.get(f"{P}/logo.png")
+    def logo() -> Response:
+        return FileResponse(ICI.parent / "management" / "gabarits" / "logo.png", media_type="image/png")
+
     @app.get(f"{P}/style.css")
     def style() -> Response:
         # Même identité visuelle que Management.

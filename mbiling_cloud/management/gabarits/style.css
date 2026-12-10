@@ -12,18 +12,6 @@
 body { margin: 0; background: var(--fond); color: var(--texte); font: 14px/1.5 "InterVariable", "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
 a { color: var(--lien); text-decoration: none; }
 a:hover { text-decoration: underline; }
-.barre { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; padding: 12px 24px; border-bottom: 1px solid var(--bord); background: var(--panneau); }
-.marque { color: var(--accent); font-weight: 700; font-size: 17px; }
-.marque span { color: var(--texte); font-weight: 500; }
-nav { display: flex; flex-wrap: wrap; gap: 4px 6px; }
-nav a { color: var(--doux); padding: 4px 10px; border-radius: 999px; }
-nav a:hover { color: var(--texte); background: var(--accent-doux); text-decoration: none; }
-nav a[aria-current="page"] { color: var(--accent); background: var(--accent-doux); }
-.moi { margin-left: auto; display: flex; align-items: center; gap: 12px; color: var(--doux); font-size: 13px; }
-.moi form { margin: 0; }
-.moi .retour { color: var(--lien); font-size: 13px; }
-.role { border: 1px solid var(--bord); border-radius: 999px; padding: 1px 8px; }
-main { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; }
 h1 { font-size: 22px; margin: 8px 0 12px; }
 h2 { font-size: 16px; margin: 0 0 6px; }
 .aide { color: var(--doux); font-size: 13px; }
@@ -47,7 +35,7 @@ table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--bord); vertical-align: top; }
 th { color: var(--doux); font-weight: 500; }
 code { font-size: 12px; color: var(--doux); word-break: break-word; }
-@media (max-width: 640px) { .moi { margin-left: 0; width: 100%; flex-wrap: wrap; } table { display: block; overflow-x: auto; } }
+@media (max-width: 640px) { table { display: block; overflow-x: auto; } }
 h2.section { margin-top: 24px; }
 a.bouton { display: inline-block; text-decoration: none; margin: 0 6px 6px 0; }
 ul { padding-left: 20px; }
@@ -58,10 +46,43 @@ textarea { resize: vertical; }
 .recu { max-width: 42rem; border: 1px solid #ccc; padding: 1.5rem; background: #fff; }
 .recu .emetteur { margin-top: 0; }
 .recu th { text-align: left; width: 9rem; }
-@media print { .barre, .non-imprime, footer { display: none; } .recu { border: 0; padding: 0; } body { background: #fff; } }
-/* Affichée dans Mbiling Web : la page se fond dans son corps (pas de marque, de compte ni de déconnexion). */
+@media print { .rail, .non-imprime, footer { display: none; } .recu { border: 0; padding: 0; } body { background: #fff; } }
+
+/* Même coquille que Mbiling Web : barre latérale à gauche (logo, retour, rubriques, compte), page à droite. */
+.coquille { display: flex; min-height: 100vh; }
+.rail { position: sticky; top: 0; align-self: flex-start; height: 100vh; width: 240px; flex-shrink: 0;
+  display: flex; flex-direction: column; gap: 6px; padding: 16px 12px; background: var(--panneau);
+  border-right: 1px solid var(--bord); overflow-y: auto; }
+.marque { display: flex; align-items: center; gap: 10px; padding: 4px 8px 12px; color: var(--texte);
+  font-weight: 700; font-size: 17px; text-decoration: none; }
+.marque:hover { text-decoration: none; }
+.marque img { border-radius: 8px; }
+.retour { display: block; padding: 8px 10px; border: 1px solid var(--bord); border-radius: 10px; color: var(--texte); font-size: 13px; }
+.retour:hover { background: var(--accent-doux); text-decoration: none; }
+.titre-rail { margin: 14px 10px 4px; color: var(--doux); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+nav { display: flex; flex-direction: column; gap: 2px; }
+nav a { display: block; padding: 8px 10px; border-radius: 10px; color: var(--doux); font-size: 13.5px; font-weight: 500; }
+nav a:hover { color: var(--texte); background: var(--accent-doux); text-decoration: none; }
+nav a[aria-current="page"] { color: var(--accent); background: var(--carte); }
+.moi { margin-top: auto; display: grid; gap: 8px; padding: 12px 10px 0; border-top: 1px solid var(--bord); color: var(--doux); font-size: 12px; word-break: break-all; }
+.moi form { margin: 0; }
+.role { justify-self: start; border: 1px solid var(--bord); border-radius: 999px; padding: 1px 8px; }
+main { flex: 1; min-width: 0; max-width: 1100px; padding: 28px 32px 48px; }
+@media (max-width: 800px) {
+  .coquille { flex-direction: column; }
+  .rail { position: static; height: auto; width: auto; border-right: 0; border-bottom: 1px solid var(--bord); }
+  nav { flex-direction: row; flex-wrap: wrap; }
+  main { padding: 20px 16px 40px; }
+}
+/* Affichée dans Mbiling Web : la barre latérale de Mbiling est déjà là, la page ne garde que ses rubriques, en onglets. */
 body.integre { background: transparent; }
-body.integre .barre { background: transparent; border-bottom: 0; padding: 8px 16px 0; }
-body.integre .marque, body.integre .moi { display: none; }
-body.integre nav { flex-wrap: wrap; }
+body.integre .coquille { flex-direction: column; min-height: 0; }
+body.integre .rail { position: static; height: auto; width: auto; background: transparent; border: 0; padding: 12px 16px 0; }
+body.integre .marque, body.integre .retour, body.integre .titre-rail, body.integre .moi { display: none; }
+body.integre nav { flex-direction: row; flex-wrap: wrap; gap: 4px; }
+body.integre nav a { padding: 5px 12px; border-radius: 999px; }
 body.integre main { max-width: none; padding: 16px 16px 32px; }
+/* Page publique d'état des services : simple barre en haut. */
+.barre { display: flex; align-items: center; padding: 12px 24px; border-bottom: 1px solid var(--bord); background: var(--panneau); }
+.barre .marque { padding: 0; }
+.barre .marque span { color: var(--doux); font-weight: 500; margin-left: 6px; }

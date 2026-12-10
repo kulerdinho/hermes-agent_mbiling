@@ -193,8 +193,9 @@ def test_la_page_liste_mes_appareils_et_seulement_les_miens(espace):
     assert "PC-DE-PAUL" not in page and "s-paul" not in page
     # L'onglet de la page affichée est marqué, et un lien ramène à Mbiling.
     assert '<a href="/compte/appareils" aria-current="page">Mes appareils</a>' in page
-    assert '<a href="/compte/securite">Sécurité</a>' in page and 'href="/">Ouvrir Mbiling</a>' in page
+    assert '<a href="/compte/securite">Sécurité</a>' in page and '<a class="retour" href="/">← Retour à Mbiling</a>' in page
     assert '<body>' in page
+    assert 'src="/compte/logo.png"' in page and client.get("/compte/logo.png").headers["content-type"] == "image/png"
     # Dans un cadre de Mbiling Web : la page se fond dans son corps.
     cadre = client.get("/compte/appareils", headers={"Sec-Fetch-Dest": "iframe"})
     assert '<body class="integre">' in cadre.text

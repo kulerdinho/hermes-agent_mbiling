@@ -10,9 +10,12 @@
 </head>
 <body{% if integre %} class="integre"{% endif %}>
   <!--email_off--><!-- Cloudflare : ne pas masquer les adresses email. -->
-  <header class="barre">
-    <a class="marque" href="{{ P }}/">Mbiling <span>Mon compte</span></a>
+  <div class="coquille">
+  <aside class="rail">
+    <a class="marque" href="/"><img src="{{ P }}/logo.png" alt="" width="28" height="28"><span>Mbiling</span></a>
     {% if session %}
+    <a class="retour" href="/">← Retour à Mbiling</a>
+    <p class="titre-rail">Mon compte</p>
     <nav>
       {{ onglet("appareils", "Mes appareils", ["appareils"]) }}
       {{ onglet("securite", "Sécurité", ["securite"]) }}
@@ -22,7 +25,6 @@
       {{ onglet("donnees", "Mes données", ["donnees"]) }}
     </nav>
     <div class="moi">
-      <a class="retour" href="/">Ouvrir Mbiling</a>
       <span>{{ session.email }}</span>
       <form method="post" action="{{ P }}/deconnexion">
         <input type="hidden" name="csrf" value="{{ session.csrf }}">
@@ -30,12 +32,13 @@
       </form>
     </div>
     {% endif %}
-  </header>
+  </aside>
   <main>
     {% if message %}<p class="ok">{{ message }}</p>{% endif %}
     {% if erreurs %}<ul class="erreurs">{% for e in erreurs %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
     {% block contenu %}{% endblock %}
   </main>
+  </div>
   <!--/email_off-->
 </body>
 </html>

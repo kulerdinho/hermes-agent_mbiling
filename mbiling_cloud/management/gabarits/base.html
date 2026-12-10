@@ -10,9 +10,12 @@
 </head>
 <body{% if integre %} class="integre"{% endif %}>
   <!--email_off--><!-- Cloudflare : ne pas masquer les adresses email de Management. -->
-  <header class="barre">
-    <a class="marque" href="{{ P }}/">Mbiling <span>Management</span></a>
+  <div class="coquille">
+  <aside class="rail">
+    <a class="marque" href="/"><img src="{{ P }}/logo.png" alt="" width="28" height="28"><span>Mbiling</span></a>
     {% if session %}
+    <a class="retour" href="/">← Retour à Mbiling</a>
+    <p class="titre-rail">Management</p>
     <nav>
       {% if session.peut("accueil.voir") %}{{ onglet("", "Accueil", ["accueil", "etat"]) }}{% endif %}
       {% if session.peut("comptes.voir") %}{{ onglet("comptes", "Comptes", ["comptes", "compte"]) }}{% endif %}
@@ -32,7 +35,6 @@
       {% if session.peut("journal.voir") %}{{ onglet("journal", "Journal", ["journal"]) }}{% endif %}
     </nav>
     <div class="moi">
-      <a class="retour" href="/">Ouvrir Mbiling</a>
       <span>{{ session.email }}</span>
       <span class="role">{% for r in session.roles %}{{ roles_connus[r].libelle }}{% if not loop.last %}, {% endif %}{% endfor %}</span>
       <form method="post" action="{{ P }}/deconnexion">
@@ -41,12 +43,13 @@
       </form>
     </div>
     {% endif %}
-  </header>
+  </aside>
   <main>
     {% if message %}<p class="ok">{{ message }}</p>{% endif %}
     {% if erreurs %}<ul class="erreurs">{% for e in erreurs %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
     {% block contenu %}{% endblock %}
   </main>
+  </div>
   <!--/email_off-->
 </body>
 </html>
