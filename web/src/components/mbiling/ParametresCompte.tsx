@@ -15,6 +15,7 @@ import {
   LogOut,
   RotateCw,
   Settings,
+  ShieldCheck,
   Sparkles,
   UserRound,
   X,
@@ -39,6 +40,8 @@ export interface DroitCompte {
 
 export interface CompteMbiling {
   nom: string;
+  /** Le compte a un rôle de Management : le menu montre le lien vers la console. */
+  management?: boolean;
   organisation: { nom: string; membres: number };
   plan: { id: string; libelle: string; prix?: number | null; prix_texte?: string; devise?: string; periode?: string } | null;
   droits: DroitCompte[];
@@ -282,6 +285,11 @@ function ContenuMenu({ fermer, redemarrer }: { fermer: () => void; redemarrer?: 
         <LigneMenu icone={UserRound} href="/compte/appareils">
           Mes appareils et ma sécurité
         </LigneMenu>
+        {compte?.management && (
+          <LigneMenu icone={ShieldCheck} href="/management/" externe>
+            Management
+          </LigneMenu>
+        )}
         <LigneMenu icone={Sparkles} href="/tarifs" externe>
           Voir les offres
         </LigneMenu>

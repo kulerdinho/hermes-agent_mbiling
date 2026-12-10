@@ -246,8 +246,14 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
         if len(identites) > 5000:
             identites.clear()
         nom = str(contenu.get("name") or contenu.get("email") or contenu.get("preferred_username") or "")
-        identites[empreinte] = (str(contenu["sub"]), nom, time.time())
+        roles = (contenu.get("realm_access") or {}).get("roles") or []
+        identites[empreinte] = (str(contenu["sub"]), nom, time.time(), frozenset(map(str, roles)))
         return str(contenu["sub"]), nom
+
+    def acces_management(jeton: str) -> bool:
+        """Le compte a un rôle de Management : Mbiling Web lui montre le lien vers la console."""
+        connu = identites.get(hashlib.sha256(jeton.encode()).hexdigest())
+        return bool(connu) and any(r.startswith("management-") for r in connu[3])
 
     verrou_affectation = threading.Lock()
 
@@ -381,6 +387,7 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
                            "unite": e.get("unite", ""), "valeur": valeur})
         return JSONResponse({
             "nom": qui[1],
+            "management": acces_management(jeton),
             "organisation": {"nom": org["nom"], "membres": len(stockage.membres(alias))},
             "plan": ({"id": d["plan"], "libelle": (presentation or {}).get("libelle") or d["plan"],
                       **(presentation or {}).get("commercial", {})} if d["plan"] else None),

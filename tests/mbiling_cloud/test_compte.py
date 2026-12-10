@@ -191,6 +191,9 @@ def test_la_page_liste_mes_appareils_et_seulement_les_miens(espace):
     assert "VIEUX-PC" in page and "Session terminée" in page
     assert "cet appareil" in page
     assert "PC-DE-PAUL" not in page and "s-paul" not in page
+    # L'onglet de la page affichée est marqué, et un lien ramène à Mbiling.
+    assert '<a href="/compte/appareils" aria-current="page">Mes appareils</a>' in page
+    assert '<a href="/compte/securite">Sécurité</a>' in page and 'href="/">Ouvrir Mbiling</a>' in page
 
 
 def test_revoquer_un_pc_ferme_sa_session_et_coupe_ses_mains(espace):

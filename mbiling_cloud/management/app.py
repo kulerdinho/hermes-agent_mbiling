@@ -188,6 +188,7 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
 
     def page(nom: str, session: Session | None, statut: int = 200, **contexte: Any) -> HTMLResponse:
         contexte.setdefault("message", None)
+        contexte.setdefault("rubrique", nom.rsplit(".", 1)[0])
         return HTMLResponse(gabarits.get_template(nom).render(
             session=session, P=P, roles_connus=roles_connus, **contexte), status_code=statut)
 
