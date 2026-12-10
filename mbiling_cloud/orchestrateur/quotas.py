@@ -20,7 +20,15 @@ journal = logging.getLogger("mbiling.orchestrateur.quotas")
 AGENT_PRINCIPAL = "principal"
 _REQUETE = ("SELECT COALESCE(user_id, ''), SUM(COALESCE(input_tokens, 0) + COALESCE(output_tokens, 0) "
             "+ COALESCE(reasoning_tokens, 0) + COALESCE(cache_write_tokens, 0)), "
-            "SUM(COALESCE(estimated_cost_usd, 0)) FROM sessions WHERE started_at >= ? GROUP BY 1")
+            "SUM(COALESCE(estimated_cost_usd, 0)) FROM sessions WHERE started_at >= ?{filtre} GROUP BY 1")
+# 1b.5 : seules les sessions passées par l'IA de Mbiling comptent. Celles payées avec la clé ou
+# l'abonnement de l'utilisateur ne lui coûtent aucun crédit.
+_FILTRE_IA = " AND RTRIM(COALESCE(billing_base_url, ''), '/') = ?"
+
+
+def adresse(url: str | None) -> str:
+    """Adresse d'une IA comparable à ``billing_base_url`` (sans « / » final)."""
+    return (url or "").strip().rstrip("/")
 
 
 def debut_mois(t: float) -> float:
@@ -38,8 +46,12 @@ def _bases(dossier: Path) -> list[tuple[str, Path]]:
     return [(agent, p) for agent, p in bases if p.is_file()]
 
 
-def consommation(dossier: Path, depuis: float) -> dict[str, Any]:
-    """Jetons et coût estimé depuis ``depuis``, au total, par agent et par utilisateur."""
+def consommation(dossier: Path, depuis: float, ia_mbiling: str | None = None) -> dict[str, Any]:
+    """Jetons et coût estimé depuis ``depuis``, au total, par agent et par utilisateur. Avec
+    *ia_mbiling* (adresse de l'IA fournie par Mbiling), seules les sessions passées par elle comptent."""
+    cible = adresse(ia_mbiling)
+    requete = _REQUETE.format(filtre=_FILTRE_IA if cible else "")
+    parametres = (depuis, cible) if cible else (depuis,)
     total, cout = 0, 0.0
     par_agent: dict[str, int] = {}
     par_utilisateur: dict[str, int] = {}
@@ -47,7 +59,7 @@ def consommation(dossier: Path, depuis: float) -> dict[str, Any]:
         try:
             db = sqlite3.connect(f"file:{chemin.as_posix()}?mode=ro", uri=True, timeout=5)
             try:
-                lignes = db.execute(_REQUETE, (depuis,)).fetchall()
+                lignes = db.execute(requete, parametres).fetchall()
             finally:
                 db.close()
         except sqlite3.Error as erreur:
