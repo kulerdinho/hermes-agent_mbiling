@@ -94,7 +94,7 @@ button { font: inherit; color: inherit; }
 .marque img { width: 38px; height: 38px; object-fit: contain; filter: drop-shadow(0 4px 10px rgba(227,173,106,.25)); }
 .marque b { background: var(--or-degrade-texte); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .nav { display: flex; gap: .25rem; margin-left: auto; }
-.nav a { padding: .5rem .8rem; border-radius: 999px; color: var(--discret); font-size: .93rem; transition: color .2s, background .2s; }
+.nav a { white-space: nowrap; padding: .5rem .8rem; border-radius: 999px; color: var(--discret); font-size: .93rem; transition: color .2s, background .2s; }
 .nav a:hover, .nav a[aria-current="page"] { color: var(--texte); background: var(--carte); }
 .actions-entete { display: flex; align-items: center; gap: .5rem; }
 .bouton-icone {
@@ -105,6 +105,7 @@ button { font: inherit; color: inherit; }
 .bouton-icone:hover { color: var(--texte); border-color: var(--ligne-forte); }
 .bouton-icone svg { width: 18px; height: 18px; }
 .menu-mobile { display: none; }
+.nav .seulement-menu { display: none; }
 
 /* ---------- Boutons ---------- */
 .bouton {
@@ -415,9 +416,10 @@ table.comparatif { width: 100%; border-collapse: collapse; font-size: .93rem; mi
   .scene { margin-top: 1rem; }
 }
 @keyframes flux-v { from { transform: translateY(-100%); } to { transform: translateY(250%); } }
-@media (max-width: 860px) {
+@media (max-width: 1240px) {
   .nav { display: none; position: absolute; top: 68px; left: 0; right: 0; flex-direction: column; padding: .8rem 1.25rem 1.2rem; background: var(--fond); border-bottom: 1px solid var(--ligne); }
   .nav.ouvert { display: flex; }
+  .nav .seulement-menu { display: block; color: var(--or-texte); }
   .nav a { padding: .8rem 1rem; }
   .menu-mobile { display: grid; }
   .actions-entete .bouton-discret { display: none; }

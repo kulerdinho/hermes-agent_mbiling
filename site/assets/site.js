@@ -203,7 +203,8 @@
         return `<td>${echapper(v)}</td>`;
       }).join("")}</tr>`).join("");
       tableau.innerHTML = `<div class="tableau-defile"><table class="comparatif">${tete}<tbody>${corps}</tbody></table></div>`;
-      tableau.hidden = false;
+      const section = document.querySelector("[data-section-comparatif]");
+      if (section) section.hidden = false;
     }
   }
 
