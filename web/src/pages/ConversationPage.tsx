@@ -5,11 +5,12 @@
  * and the server's `approval` requests answered from a card. The embedded terminal is
  * still available at /terminal.
  */
-import { ArrowUp, Bot, Check, UsersRound, ChevronDown, Loader2, MessageCirclePlus, ShieldAlert, Sparkles, Square, Wrench } from "lucide-react";
+import { Archive, ArrowLeft, ArrowUp, Bot, Check, UsersRound, ChevronDown, Loader2, MessageCirclePlus, ShieldAlert, Sparkles, Square, Wrench } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { Markdown } from "@/components/Markdown";
+import { MenuElement } from "@/components/mbiling/MenuElement";
 import { RechercheListe, correspond } from "@/components/mbiling/RechercheListe";
 import { ModelPickerDialog } from "@/components/ModelPickerDialog";
 import { api } from "@/lib/api";
@@ -165,6 +166,8 @@ export default function ConversationPage() {
   const [choixModele, setChoixModele] = useState(false);
   const [approbation, setApprobation] = useState<DemandeApprobation | null>(null);
   const [conversations, setConversations] = useState<SessionInfo[]>([]);
+  // The list shows the archived conversations instead of the current ones.
+  const [vueArchives, setVueArchives] = useState(false);
   const finRef = useRef<HTMLDivElement>(null);
   const sessionRef = useRef<string | null>(null);
   sessionRef.current = sessionId;
@@ -172,10 +175,10 @@ export default function ConversationPage() {
 
   const chargerConversations = useCallback(() => {
     api
-      .getSessions(30, 0, profile, "recent")
+      .getSessions(30, 0, { profile, order: "recent", archived: vueArchives ? "only" : "exclude" })
       .then((r) => setConversations(r.sessions))
       .catch(() => setConversations([]));
-  }, [profile]);
+  }, [profile, vueArchives]);
 
   const rafraichirModele = useCallback(() => {
     api
@@ -386,6 +389,23 @@ export default function ConversationPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connecte, params]);
 
+  // The « … » menu of a row: each action reloads the list; the open conversation is left when deleted.
+  const actionsConversation = (c: SessionInfo) => ({
+    renommer: async (titre: string) => {
+      await api.renameSession(c.id, titre, profile);
+      chargerConversations();
+    },
+    archiver: async (archive: boolean) => {
+      await api.archiveSession(c.id, archive, profile);
+      chargerConversations();
+    },
+    supprimer: async () => {
+      await api.deleteSession(c.id, profile);
+      if (storedId === c.id) nouvelle();
+      chargerConversations();
+    },
+  });
+
   const modeleCourt = useMemo(() => (modele ? modele.split("/").pop() : "Modèle"), [modele]);
 
   return (
@@ -393,7 +413,7 @@ export default function ConversationPage() {
       {/* Conversations */}
       <aside className="mb-card hidden w-72 shrink-0 flex-col p-3 lg:flex">
         <div className="mb-2 flex items-center justify-between px-1">
-          <span className="text-[13.5px] font-semibold">Conversations</span>
+          <span className="text-[13.5px] font-semibold">{vueArchives ? "Conversations archivées" : "Conversations"}</span>
           <button type="button" onClick={nouvelle} className="rounded-lg p-1.5 text-muted-foreground hover:bg-raised hover:text-foreground" aria-label="Nouvelle conversation" title="Nouvelle conversation">
             <MessageCirclePlus className="h-4 w-4" />
           </button>
@@ -401,25 +421,43 @@ export default function ConversationPage() {
         <RechercheListe valeur={filtre} changer={setFiltre} placeholder="Rechercher une conversation…" />
         <ul className="min-h-0 flex-1 overflow-y-auto">
           {conversations.filter((c) => correspond(`${c.title ?? ""} ${c.preview ?? ""}`, filtre)).map((c) => (
-            <li key={c.id}>
-              <button
-                type="button"
-                onClick={() => void reprendre(c.id)}
-                className={cn(
-                  "flex w-full flex-col rounded-lg px-2 py-2 text-left transition-colors hover:bg-raised",
-                  storedId === c.id && "bg-raised",
-                )}
-              >
+            <li
+              key={c.id}
+              className={cn(
+                "group/ligne flex items-center gap-1 rounded-lg pr-1 transition-colors hover:bg-raised",
+                storedId === c.id && "bg-raised",
+              )}
+            >
+              <button type="button" onClick={() => void reprendre(c.id)} className="flex min-w-0 flex-1 flex-col px-2 py-2 text-left">
                 <span className="truncate text-[13px] text-foreground">{c.title || c.preview || "Conversation sans titre"}</span>
                 <span className="text-[11.5px] text-muted-foreground">{ilYa(c.last_active)}</span>
               </button>
+              <MenuElement
+                nature="conversation"
+                nom={c.title || c.preview || "Conversation sans titre"}
+                archive={vueArchives}
+                className="opacity-0 group-hover/ligne:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100"
+                {...actionsConversation(c)}
+              />
             </li>
           ))}
           {filtre && conversations.length > 0 && !conversations.some((c) => correspond(`${c.title ?? ""} ${c.preview ?? ""}`, filtre)) && (
             <li className="px-2 py-3 text-sm text-muted-foreground">Aucune conversation ne correspond.</li>
           )}
-          {conversations.length === 0 && <li className="px-2 py-3 text-sm text-muted-foreground">Aucune conversation.</li>}
+          {conversations.length === 0 && (
+            <li className="px-2 py-3 text-sm text-muted-foreground">
+              {vueArchives ? "Aucune conversation archivée." : "Aucune conversation."}
+            </li>
+          )}
         </ul>
+        <button
+          type="button"
+          onClick={() => setVueArchives((v) => !v)}
+          className="mt-2 flex items-center gap-2 rounded-lg px-2 py-2 text-[12.5px] text-muted-foreground transition-colors hover:bg-raised hover:text-foreground"
+        >
+          {vueArchives ? <ArrowLeft className="h-3.5 w-3.5" /> : <Archive className="h-3.5 w-3.5" />}
+          {vueArchives ? "Retour aux conversations" : "Conversations archivées"}
+        </button>
       </aside>
 
       {/* Discussion */}

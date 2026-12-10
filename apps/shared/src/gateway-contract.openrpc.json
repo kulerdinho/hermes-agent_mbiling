@@ -1087,6 +1087,24 @@
       }
     },
     {
+      "name": "groups.archive",
+      "summary": "Archive (out of the default viewer list, history kept) or unarchive one hosted room.",
+      "params": [
+        {
+          "name": "params",
+          "schema": {
+            "$ref": "#/components/schemas/GroupsArchiveParams"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/GroupsArchiveResult"
+        }
+      }
+    },
+    {
       "name": "groups.attachment.download",
       "summary": "Read one committed attachment for a live room viewer.",
       "params": [
@@ -18968,6 +18986,57 @@
         "title": "GroupsApproveResult",
         "type": "object"
       },
+      "GroupsArchiveParams": {
+        "additionalProperties": false,
+        "properties": {
+          "profile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Profile"
+          },
+          "room_id": {
+            "title": "Room Id",
+            "type": "string"
+          },
+          "archived": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Archived"
+          }
+        },
+        "required": [
+          "room_id"
+        ],
+        "title": "GroupsArchiveParams",
+        "type": "object"
+      },
+      "GroupsArchiveResult": {
+        "additionalProperties": false,
+        "properties": {
+          "room": {
+            "$ref": "#/components/schemas/Room"
+          }
+        },
+        "required": [
+          "room"
+        ],
+        "title": "GroupsArchiveResult",
+        "type": "object"
+      },
       "GroupsAttachmentDownloadParams": {
         "additionalProperties": false,
         "properties": {
@@ -19494,6 +19563,23 @@
             ],
             "default": null,
             "title": "Include Disbanded"
+          },
+          "archived": {
+            "anyOf": [
+              {
+                "enum": [
+                  "include",
+                  "exclude",
+                  "only"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Archived"
           },
           "limit": {
             "anyOf": [
@@ -33975,6 +34061,18 @@
             ],
             "default": null,
             "title": "Disbanded At"
+          },
+          "archived_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Archived At"
           },
           "latest_seq": {
             "anyOf": [

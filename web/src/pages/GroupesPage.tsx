@@ -7,10 +7,11 @@
  * state) over /api/ws, like the Desktop's bot rooms; the thread is refreshed by polling the
  * room log from the last seen sequence number.
  */
-import { ArrowUp, Check, Copy, Loader2, Plus, Reply, Share2, Square, UsersRound, Volume2, X } from "lucide-react";
+import { Archive, ArrowLeft, ArrowUp, Check, Copy, Loader2, Plus, Reply, Share2, Square, UsersRound, Volume2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Markdown } from "@/components/Markdown";
+import { MenuElement } from "@/components/mbiling/MenuElement";
 import { RechercheListe, correspond } from "@/components/mbiling/RechercheListe";
 import { api } from "@/lib/api";
 import type { ProfileInfo } from "@/lib/api";
@@ -30,6 +31,7 @@ interface Salon {
   name: string;
   members: Membre[];
   updated_at: number;
+  archived_at?: number | null;
 }
 
 interface Evenement {
@@ -301,6 +303,8 @@ export default function GroupesPage() {
   const [saisie, setSaisie] = useState("");
   const [creation, setCreation] = useState(false);
   const [filtre, setFiltre] = useState("");
+  // The list shows the archived groups instead of the current ones.
+  const [vueArchives, setVueArchives] = useState(false);
   const [reponse, setReponse] = useState<Reponse | null>(null);
   const saisieRef = useRef<HTMLTextAreaElement>(null);
   const curseur = useRef(0);
@@ -316,12 +320,12 @@ export default function GroupesPage() {
 
   const chargerSalons = useCallback(async () => {
     try {
-      const r = await requete<{ rooms: Salon[] }>("groups.list", { limit: 100 });
+      const r = await requete<{ rooms: Salon[] }>("groups.list", { limit: 100, archived: vueArchives ? "only" : "exclude" });
       setSalons(r.rooms ?? []);
     } catch (e) {
       setErreur(`Les groupes n'ont pas pu être chargés : ${e instanceof Error ? e.message : String(e)}`);
     }
-  }, [requete]);
+  }, [requete, vueArchives]);
 
   useEffect(() => {
     const gw = new GatewayClient();
@@ -423,6 +427,24 @@ export default function GroupesPage() {
     setChoisi(r.room.room_id);
   };
 
+  // The « … » menu of a row. Archiving or deleting the open group closes it (it leaves this list).
+  const actionsSalon = (s: Salon) => ({
+    renommer: async (nom: string) => {
+      await requete("groups.rename", { room_id: s.room_id, event_id: uuid(), name: nom });
+      await chargerSalons();
+    },
+    archiver: async (archive: boolean) => {
+      await requete("groups.archive", { room_id: s.room_id, archived: archive });
+      if (choisi === s.room_id) setChoisi(null);
+      await chargerSalons();
+    },
+    supprimer: async () => {
+      await requete("groups.disband", { room_id: s.room_id });
+      if (choisi === s.room_id) setChoisi(null);
+      await chargerSalons();
+    },
+  });
+
   const envoyer = async () => {
     const texte = saisie.trim();
     if (!texte || !choisi) return;
@@ -507,7 +529,7 @@ export default function GroupesPage() {
       {/* Groupes */}
       <aside className="mb-card hidden w-72 shrink-0 flex-col p-3 lg:flex">
         <div className="mb-2 flex items-center justify-between px-1">
-          <span className="text-[13.5px] font-semibold">Groupes</span>
+          <span className="text-[13.5px] font-semibold">{vueArchives ? "Groupes archivés" : "Groupes"}</span>
           <button
             type="button"
             onClick={() => setCreation(true)}
@@ -524,29 +546,48 @@ export default function GroupesPage() {
           {salons
             .filter((s) => correspond(`${s.name} ${s.members.map((m) => m.display_name || nomAgent(m.profile, agents)).join(" ")}`, filtre))
             .map((s) => (
-            <li key={s.room_id}>
-              <button
-                type="button"
-                onClick={() => setChoisi(s.room_id)}
-                className={cn(
-                  "flex w-full flex-col rounded-lg px-2 py-2 text-left transition-colors hover:bg-raised",
-                  choisi === s.room_id && "bg-raised",
-                )}
-              >
+            <li
+              key={s.room_id}
+              className={cn(
+                "group/ligne flex items-center gap-1 rounded-lg pr-1 transition-colors hover:bg-raised",
+                choisi === s.room_id && "bg-raised",
+              )}
+            >
+              <button type="button" onClick={() => setChoisi(s.room_id)} className="flex min-w-0 flex-1 flex-col px-2 py-2 text-left">
                 <span className="truncate text-[13px] text-foreground">{s.name}</span>
                 <span className="text-[11.5px] text-muted-foreground">
                   {s.members.length} agents · {ilYa(s.updated_at)}
                 </span>
               </button>
+              <MenuElement
+                nature="groupe"
+                nom={s.name}
+                archive={vueArchives}
+                className="opacity-0 group-hover/ligne:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100"
+                {...actionsSalon(s)}
+              />
             </li>
           ))}
           {filtre && salons.length > 0 && !salons.some((s) => correspond(`${s.name} ${s.members.map((m) => m.display_name || nomAgent(m.profile, agents)).join(" ")}`, filtre)) && (
             <li className="px-2 py-3 text-sm text-muted-foreground">Aucun groupe ne correspond.</li>
           )}
           {connecte && salons.length === 0 && (
-            <li className="px-2 py-3 text-sm text-muted-foreground">Aucun groupe. Créez-en un avec le bouton « + ».</li>
+            <li className="px-2 py-3 text-sm text-muted-foreground">
+              {vueArchives ? "Aucun groupe archivé." : "Aucun groupe. Créez-en un avec le bouton « + »."}
+            </li>
           )}
         </ul>
+        <button
+          type="button"
+          onClick={() => {
+            setVueArchives((v) => !v);
+            setChoisi(null);
+          }}
+          className="mt-2 flex items-center gap-2 rounded-lg px-2 py-2 text-[12.5px] text-muted-foreground transition-colors hover:bg-raised hover:text-foreground"
+        >
+          {vueArchives ? <ArrowLeft className="h-3.5 w-3.5" /> : <Archive className="h-3.5 w-3.5" />}
+          {vueArchives ? "Retour aux groupes" : "Groupes archivés"}
+        </button>
       </aside>
 
       {/* Fil du groupe */}

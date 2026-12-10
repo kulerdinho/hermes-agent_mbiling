@@ -20,7 +20,7 @@ method = _registry.method
 #: Wire order of ``groups.capabilities.methods``; every one runs on the RPC pool.
 _METHODS = (
     "groups.capabilities", "groups.list", "groups.create", "groups.state", "groups.send",
-    "groups.rename", "groups.context", "groups.log", "groups.disband", "groups.replicate", "groups.replica_state",
+    "groups.rename", "groups.archive", "groups.context", "groups.log", "groups.disband", "groups.replicate", "groups.replica_state",
     "groups.promote", "groups.demote", "groups.stop", "groups.retry", "groups.approve",
     "groups.peer.invite", "groups.peer.revoke", "groups.peer.register", "groups.attachment.upload",
     "groups.attachment.download")
@@ -359,7 +359,7 @@ def _(rid, params: dict, db_path) -> dict:
     offset = params.get("offset", 0)
     rooms = list_rooms(
         db_path, include_disbanded=params.get("include_disbanded") is True, limit=limit,
-        offset=offset)
+        offset=offset, archived=params.get("archived") or "include")
     next_offset = offset + limit if len(rooms) == limit else None
     from tui_gateway.methods_groups_forward import local_rooms
     return _ok(rid, {"rooms": local_rooms(rooms), "next_offset": next_offset})
@@ -527,6 +527,11 @@ _passthrough(
     "groups.rename", "gateway.hosted_rooms", "rename_room",
     """Rename one hosted room atomically with its replay event.""",
     code=5117, room_code=4117, params=("room_id", "event_id", "name"), wrap="room")
+_passthrough(
+    "groups.archive", "gateway.hosted_rooms", "set_room_archived",
+    """Archive (out of the default viewer list, history kept) or unarchive one hosted room.""",
+    code=5126, room_code=4128,
+    params=("room_id", ("archived", lambda p: p.get("archived", True))), wrap="room")
 _passthrough(
     "groups.context", "gateway.hosted_room_context", "set_room_context",
     """Set one hosted room's purpose, shared notes and routing (``everyone`` or ``lead``).""",
