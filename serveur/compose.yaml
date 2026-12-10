@@ -14,6 +14,8 @@ services:
       MBILING_DOMAINE: ${MBILING_DOMAINE:?voir .env.exemple}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Site public (pages statiques du dépôt, construites par site/construire.py).
+      - ../site:/srv/site:ro
       - passerelle_donnees:/data
     networks:
       - interne

@@ -16,6 +16,40 @@
 		respond "ok" 200
 	}
 
+	# Site public (dossier site/ du dépôt, monté en lecture seule) : c'est la racine pour un visiteur.
+	# Un compte déjà connecté (cookie de session de Mbiling Web) arrive directement dans Mbiling Web.
+	# Le site reste ouvert à tous sous /site/ ; ses offres et liens viennent de Management.
+	@visiteur {
+		path /
+		not header_regexp session Cookie (^|;\s*)(__Host-|__Secure-)?mbiling_session_at=
+	}
+	handle @visiteur {
+		root * /srv/site
+		rewrite * /index.html
+		file_server
+	}
+	@pages_site path /tarifs /telecharger /mentions-legales /confidentialite /conditions
+	handle @pages_site {
+		root * /srv/site
+		rewrite * {path}.html
+		file_server
+	}
+	handle /site/donnees.json {
+		rewrite * /management/public/site.json
+		reverse_proxy management:8100
+	}
+	handle /site {
+		redir * /site/ 308
+	}
+	handle /site/* {
+		# Sources des pages et script de construction : jamais servis (« uri » passe avant « respond »).
+		@prive path /site/sources/* /site/construire.py /sources/* /construire.py
+		respond @prive 404
+		uri strip_prefix /site
+		root * /srv/site
+		file_server
+	}
+
 	# Les routes d'administration du Relais ne sortent jamais du serveur.
 	handle /interne/* {
 		respond 404

@@ -4,7 +4,8 @@
 <h1>Plans</h1>
 <p class="aide">Un plan est une liste de droits. Chaque organisation a un plan (sinon le plan par défaut). Les droits qui portent sur
 l'agent (étapes, sous-agents, mémoire) sont imposés tout de suite aux cellules de l'organisation, sans redémarrage ; les
-« Réglages imposés » d'une organisation (écran Cellules) passent avant. Les prix viendront avec la facturation.</p>
+« Réglages imposés » d'une organisation (écran Cellules) passent avant. Le prix et la présentation de chaque plan
+sur le site public se règlent dans sa partie « Sur le site public ».</p>
 {% set modifiable = session.peut("plans.modifier") %}
 {% set oui_non = {True: "Oui", False: "Non"} %}
 
@@ -37,6 +38,34 @@ l'agent (étapes, sous-agents, mémoire) sont imposés tout de suite aux cellule
     {% endif %}
   </label>
   {% endfor %}
+  {% set c = p.commercial or {} %}
+  <input type="hidden" name="c:presence" value="1">
+  <p class="aide"><strong>Sur le site public</strong> (page Tarifs et accueil) : un plan n'y apparaît que s'il est visible.
+  Prix vide : « Sur demande » (ou le texte ci-dessous). Points vides : les droits du plan sont listés.</p>
+  <label>Visible sur le site
+    <select name="c:visible" {% if not modifiable %}disabled{% endif %}>
+      <option value="non" {% if not c.visible %}selected{% endif %}>Non</option>
+      <option value="oui" {% if c.visible %}selected{% endif %}>Oui</option>
+    </select>
+  </label>
+  <label>Ordre d'affichage <input name="c:ordre" inputmode="numeric" value="{{ c.ordre or 0 }}" {% if not modifiable %}disabled{% endif %}></label>
+  <label>Prix <input name="c:prix" inputmode="decimal" value="{{ c.prix if c.prix is not none else '' }}" placeholder="ex. 15000 ; 0 = gratuit" {% if not modifiable %}disabled{% endif %}></label>
+  <label>Devise <input name="c:devise" maxlength="3" value="{{ c.devise or '' }}" placeholder="ex. XOF" {% if not modifiable %}disabled{% endif %}></label>
+  <label>Période <input name="c:periode" maxlength="30" value="{{ c.periode or '' }}" placeholder="ex. mois" {% if not modifiable %}disabled{% endif %}></label>
+  <label>Texte à la place du prix <input name="c:prix_texte" maxlength="40" value="{{ c.prix_texte or '' }}" placeholder="ex. Sur devis" {% if not modifiable %}disabled{% endif %}></label>
+  <label>Accroche <input name="c:accroche" maxlength="160" value="{{ c.accroche or '' }}" placeholder="ex. Pour l'indépendant qui veut un assistant toujours là." {% if not modifiable %}disabled{% endif %}></label>
+  <label>Points mis en avant (un par ligne)
+    <textarea name="c:points" rows="4" {% if not modifiable %}disabled{% endif %}>{{ (c.points or []) | join("
+") }}</textarea>
+  </label>
+  <label>Mis en avant
+    <select name="c:vedette" {% if not modifiable %}disabled{% endif %}>
+      <option value="non" {% if not c.vedette %}selected{% endif %}>Non</option>
+      <option value="oui" {% if c.vedette %}selected{% endif %}>Oui</option>
+    </select>
+  </label>
+  <label>Ruban (plan mis en avant) <input name="c:ruban" maxlength="30" value="{{ c.ruban or '' }}" placeholder="ex. Le plus choisi" {% if not modifiable %}disabled{% endif %}></label>
+  <label>Texte du bouton <input name="c:bouton" maxlength="30" value="{{ c.bouton or '' }}" placeholder="ex. Choisir Solo" {% if not modifiable %}disabled{% endif %}></label>
   {% if modifiable %}<button type="submit">Enregistrer ce plan</button>{% endif %}
 </form>
 {% endfor %}

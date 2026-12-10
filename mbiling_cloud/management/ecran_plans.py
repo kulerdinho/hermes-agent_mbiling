@@ -15,6 +15,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import Response
 
 from .. import plans_droits
+from .ecran_site import verifier_commercial
 from .stockage import Stockage
 
 P = "/management"
@@ -26,7 +27,7 @@ _ALIAS = re.compile(r"^org-[a-z0-9-]{2,40}$")
 
 def installer(app: FastAPI, *, stockage: Stockage, page: Callable[..., Response], exiger: Callable[[Request, str], Any],
               csrf_valide: Callable[[Any, Any], bool], ip: Callable[[Request], str | None],
-              orchestrateur: httpx.Client, actif: bool, depart: Path) -> Callable[[], None]:
+              orchestrateur: httpx.Client, actif: bool, depart: Path, devise_defaut: str = "") -> Callable[[], None]:
     """Ajoute les routes ; rend la tâche de fond qui synchronise l'orchestrateur après un démarrage."""
     catalogue = plans_droits.charger_catalogue()
     if stockage.lire(CLE_PLANS) is None:
@@ -151,10 +152,17 @@ def installer(app: FastAPI, *, stockage: Stockage, page: Callable[..., Response]
         libelle = str(f.get("libelle", "")).strip()[:60]
         if not libelle:
             erreurs.append("Le nom du plan est obligatoire.")
+        avant = tous["plans"][plan_id]
+        # Partie « Sur le site public » : seulement si le formulaire la contient (sinon gardée telle quelle).
+        commercial = avant.get("commercial")
+        if "c:presence" in f:
+            commercial, erreurs_site = verifier_commercial(dict(f), devise_defaut)
+            erreurs += erreurs_site
         if erreurs:
             return ecran(session, 400, erreurs=erreurs)
-        avant = tous["plans"][plan_id]
         tous["plans"][plan_id] = {"libelle": libelle, "droits": droits}
+        if commercial is not None:
+            tous["plans"][plan_id]["commercial"] = commercial
         stockage.ecrire(CLE_PLANS, tous, session.email)
         return appliquer(session, request, "plan modifié", {"plan": plan_id, "avant": avant, "apres": tous["plans"][plan_id]},
                          lambda: pousser_plan(plan_id), f"Plan « {libelle} » enregistré et appliqué aux organisations qui l'ont.")
