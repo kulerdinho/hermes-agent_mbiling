@@ -134,7 +134,7 @@ export const fr = {
   'approbations.actionDemandee': 'Action demandée par l’agent',
   'approbations.agentInconnu': 'Agent',
   'approbations.aLInstant': 'à l’instant',
-  'approbations.ilYA': 'il y a',
+  'approbations.ilYA': 'il y a {duree}',
   'approbations.approuvee': 'Approuvé',
   'approbations.refusee': 'Refusé · l’agent est prévenu et s’adapte',
   'approbations.echec': 'La réponse n’a pas pu être envoyée. Réessayez.',
@@ -154,6 +154,8 @@ export const fr = {
   'reglages.modeSombre': 'Sombre',
   'reglages.modeClair': 'Clair',
   'reglages.modeSysteme': 'Système',
+  'reglages.langue': 'Langue',
+  'reglages.langueAide': 'La même langue sur Mbiling Web et Mbiling Desktop.',
   'reglages.notifApprobations': 'Demandes d’accord',
   'reglages.notifFin': 'Tâches terminées',
   'reglages.notifEchec': 'Échecs',
@@ -166,6 +168,15 @@ export const fr = {
   'reglages.notifRefusees': 'Les notifications sont désactivées pour Mbiling dans les réglages du téléphone.',
   'reglages.notifIndisponibles': 'Notifications indisponibles pour le moment.',
   'approbations.horsLigne': 'Hors ligne : les demandes en attente s’afficheront au retour du réseau.',
+  'modele.bouton': 'Modèle',
+  'modele.titre': 'Modèle de cette conversation',
+  'modele.aide': 'Le choix ne vaut que pour cette conversation. Vos favoris, choisis dans Mbiling Desktop, sont en tête.',
+  'modele.chargement': 'Chargement des modèles…',
+  'modele.erreur': 'Impossible de charger les modèles.',
+  'modele.favori': 'Favori',
+  'modele.confirmerTitre': 'Confirmer ce modèle ?',
+  'modele.confirmer': 'Confirmer',
+  'modele.echec': 'Le modèle n’a pas pu être changé.',
 } as const;
 
 export type CleTexte = keyof typeof fr;

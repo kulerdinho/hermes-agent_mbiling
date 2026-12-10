@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { FournisseurApprobations } from '@/approbations/ApprobationsContexte';
 import { FournisseurSession, useSession } from '@/auth/SessionContexte';
+import { FournisseurLangue } from '@/i18n/LangueContexte';
 import { FournisseurCanal } from '@/cloud/CanalContexte';
 import { FournisseurNotifications } from '@/notifications/NotificationsContexte';
 import { EcranVerrou } from '@/composants/EcranVerrou';
@@ -26,7 +27,9 @@ export default function Racine() {
           <FournisseurApprobations>
             <FournisseurNotifications>
               <FournisseurVerrou>
-                <Navigation />
+                <FournisseurLangue>
+                  <Navigation />
+                </FournisseurLangue>
               </FournisseurVerrou>
             </FournisseurNotifications>
           </FournisseurApprobations>

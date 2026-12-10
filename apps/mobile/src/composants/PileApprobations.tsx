@@ -19,8 +19,8 @@ type Props = {
 function ilYA(recueA: number, maintenantMs: number): string {
   const minutes = Math.max(0, Math.round((maintenantMs - recueA) / 60_000));
   if (minutes < 1) return t('approbations.aLInstant');
-  if (minutes < 60) return `${t('approbations.ilYA')} ${minutes} min`;
-  return `${t('approbations.ilYA')} ${Math.round(minutes / 60)} h`;
+  if (minutes < 60) return t('approbations.ilYA').replace('{duree}', `${minutes} min`);
+  return t('approbations.ilYA').replace('{duree}', `${Math.round(minutes / 60)} h`);
 }
 
 /**

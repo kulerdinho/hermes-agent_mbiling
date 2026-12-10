@@ -8,6 +8,7 @@ import { nomAgent } from '@/cloud/agents';
 import { useDiscussion } from '@/cloud/CanalContexte';
 import { AvatarAgent } from '@/composants/AvatarAgent';
 import { BulleDiscussion } from '@/composants/BulleDiscussion';
+import { ChoixModele } from '@/composants/ChoixModele';
 import { t } from '@/i18n';
 import { usePalette } from '@/theme/theme';
 import { famille } from '@/theme/typographie';
@@ -56,6 +57,7 @@ export default function EcranDiscussion() {
           </Text>
           <Text style={[styles.statut, { color: enCours && etat.canal === 'ouvert' ? c.succes : c.texteDiscret }]}>{statut}</Text>
         </View>
+        <ChoixModele discussion={discussion} />
       </View>
 
       {etat.chargement ? (

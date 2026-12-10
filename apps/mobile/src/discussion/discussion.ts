@@ -10,6 +10,8 @@ import {
   type SessionOuverte,
 } from '@/cloud/dialecte';
 
+import { confirmationDemandee, lireModeles, parametresChoix, type ChoixModele, type Modeles } from './modeles';
+
 import {
   VIDE,
   ajouterApprobation,
@@ -255,6 +257,22 @@ export class Discussion {
         });
     }
     return this.creationEnCours;
+  }
+
+  // --- Modèle de la conversation ------------------------------------------------------------
+
+  /** Les modèles proposés par la cellule pour cette conversation, favoris du compte d'abord. */
+  async modeles(favoris: Set<string>): Promise<Modeles> {
+    const session = await this.sessionPrete();
+    return lireModeles(await this.canal.requete('model.options', { session_id: session.id, profile: this.profil }), favoris);
+  }
+
+  /** Change le modèle de cette conversation seulement. Rend le message de confirmation si la
+   *  cellule en demande une (modèle coûteux) : rappeler alors avec `confirme`. */
+  async choisirModele(choix: ChoixModele, confirme = false): Promise<string | null> {
+    const session = await this.sessionPrete();
+    const r = await this.canal.requete('config.set', parametresChoix(session.id, this.profil, choix, confirme));
+    return confirmationDemandee(r);
   }
 
   async arreter(): Promise<void> {
