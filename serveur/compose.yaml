@@ -202,6 +202,10 @@ services:
       - ./comptes/royaume-mbiling.json:/opt/keycloak/data/import/royaume-mbiling.json:ro
       # Thème Mbiling des pages de connexion (couleurs, police et logo du site) ; choisi par comptes/configurer.sh.
       - ./comptes/themes/mbiling:/opt/keycloak/themes/mbiling:ro
+    # Fichiers temporaires vidés à chaque redémarrage : Keycloak y garde une copie compressée des CSS/JS
+    # du thème, qui survivrait sinon à une mise à jour du thème (même adresse, ancien contenu).
+    tmpfs:
+      - /opt/keycloak/data/tmp:uid=1000,gid=0,mode=0770
     ports:
       - "127.0.0.1:${MBILING_COMPTES_PORT_ADMIN}:8080"
     mem_limit: ${MBILING_COMPTES_MEMOIRE:?voir .env.exemple}
