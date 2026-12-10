@@ -1,8 +1,9 @@
 {
-  "_note": "Droits nommés dont sont faits les plans (1b.1). type : interrupteur (oui/non), limite (nombre ; vide = illimité), quota (quantité par période ; vide = illimité). « config » : réglage du moteur que ce droit impose aux cellules de l'organisation (plan de configuration, 1a.6). « applique » : où le droit est appliqué quand il ne passe pas par la configuration. « defaut » : valeur d'un droit absent d'un plan enregistré avant sa création. Lu par Management (écran Plans) et par l'orchestrateur.",
+  "_note": "Droits nommés dont sont faits les plans (1b.1). type : interrupteur (oui/non), limite (nombre ; vide = illimité), quota (quantité par période ; vide = illimité). « config » : réglage du moteur que ce droit impose aux cellules de l'organisation (plan de configuration, 1a.6). « applique » : où le droit est appliqué quand il ne passe pas par la configuration. « libelle_site » : nom montré aux visiteurs sur la page Tarifs du site public. « defaut » : valeur d'un droit absent d'un plan enregistré avant sa création. Lu par Management (écran Plans) et par l'orchestrateur.",
   "droits": [
     {
       "cle": "utilisateurs_max",
+      "libelle_site": "Membres de l'équipe",
       "libelle": "Membres au plus dans l'organisation",
       "type": "limite",
       "min": 1,
@@ -11,6 +12,7 @@
     },
     {
       "cle": "etapes_max",
+      "libelle_site": "Étapes par demande",
       "libelle": "Étapes au plus par demande",
       "type": "limite",
       "min": 5,
@@ -19,6 +21,7 @@
     },
     {
       "cle": "sous_agents_paralleles",
+      "libelle_site": "Sous-agents en parallèle",
       "libelle": "Sous-agents en parallèle",
       "type": "limite",
       "min": 1,
@@ -27,12 +30,14 @@
     },
     {
       "cle": "memoire_agent",
+      "libelle_site": "Mémoire entre les conversations",
       "libelle": "Mémoire de l'agent entre les conversations",
       "type": "interrupteur",
       "config": "memory.memory_enabled"
     },
     {
       "cle": "messageries",
+      "libelle_site": "Telegram, WhatsApp, Slack, Discord",
       "libelle": "Messageries (Telegram, Slack, Discord, WhatsApp)",
       "type": "interrupteur",
       "applique": "Non : ces messageries sont coupées dans la cellule, l'utilisateur ne peut pas les rallumer",
@@ -46,6 +51,7 @@
     },
     {
       "cle": "whatsapp_qr",
+      "libelle_site": "WhatsApp par code QR",
       "libelle": "WhatsApp par code QR (non officiel : le numéro peut être bloqué par WhatsApp)",
       "type": "interrupteur",
       "defaut": true,
@@ -56,6 +62,7 @@
     },
     {
       "cle": "credits_ia_mois",
+      "libelle_site": "Crédits d'IA par mois",
       "libelle": "Crédits d'IA inclus par mois",
       "type": "quota",
       "unite": "crédits",

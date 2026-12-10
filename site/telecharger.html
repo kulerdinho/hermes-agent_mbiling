@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Télécharger Mbiling — Desktop, Web et ligne de commande</title>
+  <meta name="description" content="Téléchargez Mbiling Desktop pour Windows, ouvrez Mbiling Web dans votre navigateur ou installez Mbiling CLI.">
+  <meta name="theme-color" content="#141317">
+  <meta property="og:title" content="Télécharger Mbiling — Desktop, Web et ligne de commande">
+  <meta property="og:description" content="Téléchargez Mbiling Desktop pour Windows, ouvrez Mbiling Web dans votre navigateur ou installez Mbiling CLI.">
+  <meta property="og:image" content="/site/assets/mbiling-320.png">
+  <link rel="icon" href="/site/assets/favicon.ico">
+  <link rel="stylesheet" href="/site/assets/site.css">
+  <script>document.documentElement.classList.add("js");try{if(localStorage.getItem("mbiling-site-theme")==="clair")document.documentElement.setAttribute("data-theme","clair")}catch(e){}</script>
+</head>
+<body>
+  <div class="decor" aria-hidden="true"></div>
+
+  <header class="entete">
+    <div class="conteneur">
+      <a class="marque" href="/" aria-label="Mbiling, accueil"><img src="/site/assets/mbiling-80.png" alt="" width="38" height="38"><b>Mbiling</b></a>
+      <nav class="nav" aria-label="Navigation principale">
+        <a href="/#fonctionnalites">Fonctionnalités</a>
+        <a href="/#fonctionnement">Comment ça marche</a>
+        <a href="/#controle">Centre de contrôle</a>
+        <a href="/#securite">Sécurité</a>
+        <a href="/tarifs">Tarifs</a>
+        <a href="/telecharger" aria-current="page">Télécharger</a>
+      </nav>
+      <div class="actions-entete">
+        <button class="bouton-icone" type="button" data-basculer-theme aria-label="Passer en clair ou en sombre"><svg><use href="/site/assets/icones.svg#lune"/></svg></button>
+        <a class="bouton bouton-discret" href="/login">Se connecter</a>
+        <a class="bouton bouton-or" href="/login" data-lien-commencer data-libelle-commencer="Commencer" data-libelle-ferme="Accéder à Mbiling">Commencer</a>
+        <button class="bouton-icone menu-mobile" type="button" aria-label="Ouvrir le menu" aria-expanded="false"><svg><use href="/site/assets/icones.svg#menu"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="tete-page">
+      <div class="conteneur">
+        <span class="surtitre apparait"><span class="pastille">Applications</span> Une connexion, et tout vous suit</span>
+        <h1 class="titre-hero apparait delai-1">Mbiling, <span class="or">là où vous travaillez</span>.</h1>
+        <p class="chapeau apparait delai-2">Installez Mbiling Desktop pour donner des mains à vos agents, ou ouvrez simplement Mbiling Web. Vous vous connectez avec votre compte : il n'y a aucune adresse ni aucun code à saisir.</p>
+      </div>
+    </section>
+
+    <section class="section" style="padding-top:1rem">
+      <div class="conteneur telechargement">
+        <article class="carte principal apparait">
+          <div class="icone"><svg><use href="/site/assets/icones.svg#ordinateur"/></svg></div>
+          <h2 class="titre-section" style="font-size:1.9rem;margin:0">Mbiling Desktop pour Windows</h2>
+          <p class="texte-section">L'application complète : discussion, Centre de contrôle, et les Mains, qui permettent à vos agents de travailler sur vos fichiers, vos commandes et votre navigateur, avec votre accord.</p>
+          <div class="hero-actions">
+            <a class="bouton bouton-or bouton-grand" href="#" data-telecharger-windows aria-disabled="true"><svg><use href="/site/assets/icones.svg#telecharger"/></svg><span>Télécharger pour Windows</span></a>
+          </div>
+          <div class="details-technique">
+            <div><span>Système</span><b id="windows-systeme">Windows 10 ou 11, 64 bits</b></div>
+            <div><span>Version</span><b id="windows-version">—</b></div>
+            <div><span>Taille</span><b id="windows-taille">—</b></div>
+            <div><span>Mises à jour</span><b>Proposées dans l'application</b></div>
+          </div>
+        </article>
+        <div class="grille" style="gap:1.1rem">
+          <article class="carte surface apparait delai-1">
+            <span class="badge">Sans installation</span>
+            <div class="icone"><svg><use href="/site/assets/icones.svg#globe"/></svg></div>
+            <h3>Mbiling Web</h3>
+            <p>Tout Mbiling dans votre navigateur, sur n'importe quel ordinateur. Idéal pour commencer.</p>
+            <div class="bas"><a class="lien-fleche" href="/login">Ouvrir Mbiling Web <svg><use href="/site/assets/icones.svg#fleche"/></svg></a></div>
+          </article>
+          <article class="carte surface apparait delai-2">
+            <span class="badge gris">Bientôt</span>
+            <div class="icone"><svg><use href="/site/assets/icones.svg#telephone"/></svg></div>
+            <h3>Mbiling Mobile</h3>
+            <p>Suivez vos agents et donnez vos accords depuis votre téléphone. Application en préparation.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" style="padding-top:0" id="cli">
+      <div class="conteneur duo">
+        <div class="apparait">
+          <span class="etiquette">Mbiling CLI</span>
+          <h2 class="titre-section">Pour les profils <span class="or">techniques</span>.</h2>
+          <p class="texte-section">La commande <code>mbiling</code> ouvre votre navigateur pour la connexion, puis discute avec vos agents depuis le terminal. Elle peut aussi prêter les Mains de la machine où elle tourne.</p>
+          <div data-bloc-cli hidden>
+            <div class="code-copie"><code id="commande-cli"></code><button type="button" data-copier="#commande-cli">Copier</button></div>
+          </div>
+          <ul class="liste-coches">
+            <li><svg><use href="/site/assets/icones.svg#coche"/></svg><div><b>mbiling connexion</b><span>Connexion par le navigateur, sans rien taper.</span></div></li>
+            <li><svg><use href="/site/assets/icones.svg#coche"/></svg><div><b>mbiling chat</b><span>Discutez avec l'agent de votre organisation.</span></div></li>
+            <li><svg><use href="/site/assets/icones.svg#coche"/></svg><div><b>mbiling mains</b><span>Inscrit la machine et lui donne des mains.</span></div></li>
+          </ul>
+        </div>
+        <div class="terminal apparait delai-1">
+          <div class="fenetre-barre"><i></i><i></i><i></i><span>Terminal</span></div>
+          <pre><span class="gris">$</span> mbiling connexion
+<span class="bleu">→</span> Ouverture du navigateur pour vous connecter…
+<span class="vert">✓</span> Connecté à votre espace Mbiling
+
+<span class="gris">$</span> mbiling chat
+<span class="ord">Vous</span>  Résume les emails importants d'hier
+<span class="ord">Assistant</span>  4 emails demandent une réponse aujourd'hui… <span class="curseur"></span></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" style="padding-top:0">
+      <div class="conteneur">
+        <div class="entete-section centre apparait">
+          <span class="etiquette">Installation</span>
+          <h2 class="titre-section">Trois minutes, montre en main.</h2>
+        </div>
+        <div class="grille grille-3 etapes">
+          <article class="carte etape apparait"><div class="chiffre">1</div><h3>Téléchargez et lancez</h3><p>Ouvrez le fichier téléchargé et suivez l'installation. Mbiling Desktop s'ouvre à la fin.</p></article>
+          <article class="carte etape apparait delai-1"><div class="chiffre">2</div><h3>Connectez-vous</h3><p>Cliquez sur « Se connecter » : votre navigateur s'ouvre, vous entrez dans votre compte, et l'application est reliée.</p></article>
+          <article class="carte etape apparait delai-2"><div class="chiffre">3</div><h3>Les Mains s'activent</h3><p>Votre PC s'inscrit tout seul. Il apparaît dans « Mes appareils », d'où vous pouvez lui retirer l'accès à tout moment.</p></article>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="pied">
+    <div class="conteneur">
+      <div class="colonnes">
+        <div>
+          <a class="marque" href="/"><img src="/site/assets/mbiling-80.png" alt="" width="38" height="38"><b>Mbiling</b></a>
+          <p class="devise">Des agents IA qui travaillent pour vous, sur votre PC comme dans le cloud.</p>
+        </div>
+        <div><h4>Produit</h4><ul>
+          <li><a href="/#fonctionnalites">Fonctionnalités</a></li>
+          <li><a href="/#controle">Centre de contrôle</a></li>
+          <li><a href="/#messageries">Messageries</a></li>
+          <li><a href="/tarifs">Tarifs</a></li>
+        </ul></div>
+        <div><h4>Applications</h4><ul>
+          <li><a href="/login">Mbiling Web</a></li>
+          <li><a href="/telecharger">Mbiling Desktop</a></li>
+          <li><a href="/telecharger#cli">Mbiling CLI</a></li>
+          <li><a href="/etat">État des services</a></li>
+        </ul></div>
+        <div><h4>Compte</h4><ul>
+          <li><a href="/login">Se connecter</a></li>
+          <li><a href="/compte">Mon compte</a></li>
+          <li><a href="/#faq">Questions fréquentes</a></li>
+          <li><a href="#" data-contact hidden>Nous écrire</a></li>
+        </ul></div>
+        <div><h4>Légal</h4><ul>
+          <li><a href="/mentions-legales">Mentions légales</a></li>
+          <li><a href="/confidentialite">Confidentialité</a></li>
+          <li><a href="/conditions">Conditions d'utilisation</a></li>
+        </ul></div>
+      </div>
+      <div class="bas-pied">
+        <span>© <span id="annee">2026</span> Mbiling. Tous droits réservés.</span>
+        <div class="reseaux" data-reseaux></div>
+      </div>
+    </div>
+  </footer>
+  <script src="/site/assets/site.js" defer></script>
+</body>
+</html>
