@@ -120,7 +120,7 @@ jobs:
         run: npx tsc -p . --noEmit
       - name: Tests des thèmes et des préférences partagées
         working-directory: apps/desktop
-        run: npx vitest run --project ui src/themes src/lib/ui-preferences
+        run: npx vitest run --project ui src/themes src/lib/ui-preferences src/app/settings/config-field
 
   valide:
     name: valide
