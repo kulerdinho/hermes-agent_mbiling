@@ -20,14 +20,20 @@ def publiques(client):
     return rep.json()
 
 
-def test_sans_reglage_aucune_offre_ne_sort(ecran):
+def plan(donnees, ident):
+    return next((p for p in donnees["plans"] if p["id"] == ident), None)
+
+
+def test_les_plans_de_depart_sortent_sans_prix_invente(ecran):
     ouvrir, _, _ = ecran
     donnees = publiques(ouvrir(["management-admin"]))
-    assert donnees["plans"] == []
+    # Essai, Solo et Équipe ont une présentation par défaut ; aucun prix tant que Management n'en fixe pas.
+    assert [p["id"] for p in donnees["plans"]] == ["essai", "solo", "equipe"]
+    assert all(not p["commercial"].get("prix") for p in donnees["plans"])
     assert {e["cle"] for e in donnees["catalogue"]} >= {"credits_ia_mois", "messageries"}
     assert donnees["catalogue"][0]["libelle_site"]
-    assert donnees["site"] == {"lien_commencer": "/login", "windows_systeme": "Windows 10 ou 11, 64 bits",
-                               "inscription_ouverte": False}
+    assert donnees["site"] == {"lien_connexion": "/auth/login?provider=self-hosted",
+                               "windows_systeme": "Windows 10 ou 11, 64 bits", "inscription_ouverte": False}
 
 
 def test_un_plan_visible_sort_avec_son_prix(ecran):
@@ -39,8 +45,7 @@ def test_un_plan_visible_sort_avec_son_prix(ecran):
     assert "Choisir Solo" in page and "Le plus choisi" in page
 
     donnees = publiques(client)
-    assert [p["id"] for p in donnees["plans"]] == ["solo"]
-    solo = donnees["plans"][0]
+    solo = plan(donnees, "solo")
     assert solo["commercial"] == {"vedette": True, "ordre": 2, "prix": 15000, "devise": "XOF", "prix_texte": "",
                                   "periode": "mois", "accroche": "Pour l'indépendant.", "ruban": "Le plus choisi",
                                   "bouton": "Choisir Solo", "points": ["Un agent", "Sa mémoire"]}
@@ -49,10 +54,10 @@ def test_un_plan_visible_sort_avec_son_prix(ecran):
 
     # Un enregistrement sans la partie « site public » (ancien formulaire) la garde intacte.
     client.post("/management/plans/solo", data={"csrf": jeton, "libelle": "Solo", "d:etapes_max": "160"})
-    assert publiques(client)["plans"][0]["commercial"]["prix"] == 15000
+    assert plan(publiques(client), "solo")["commercial"]["prix"] == 15000
     # Masqué : il disparaît du site.
     client.post("/management/plans/solo", data={"csrf": jeton, **FORMULAIRE_SOLO, "c:visible": "non"})
-    assert publiques(client)["plans"] == []
+    assert plan(publiques(client), "solo") is None
     assert journal(base)[-1] == "plan modifié"
 
 
@@ -62,7 +67,7 @@ def test_prix_et_devise_invalides_refuses(ecran):
     jeton = csrf(client.get("/management/plans").text)
     rep = client.post("/management/plans/solo", data={"csrf": jeton, **FORMULAIRE_SOLO, "c:prix": "-3", "c:devise": "FRANC"})
     assert rep.status_code == 400 and "nombre positif" in rep.text and "3 lettres" in rep.text
-    assert publiques(client)["plans"] == []
+    assert not plan(publiques(client), "solo")["commercial"].get("prix")  # rien n'a été enregistré
 
 
 def test_ecran_site_public(ecran):
@@ -80,12 +85,13 @@ def test_ecran_site_public(ecran):
     assert "adresse email invalide" in mauvais.text and "https://" in mauvais.text and "Nom | https://" in mauvais.text
 
     ok = client.post("/management/site", data={
-        "csrf": jeton, "contact_email": "contact@exemple.test", "lien_commencer": "/login",
+        "csrf": jeton, "contact_email": "contact@exemple.test", "lien_connexion": "/auth/login?provider=self-hosted",
+        "lien_commencer": "",
         "windows_url": "https://exemple.test/Mbiling.exe", "windows_version": "0.2.0", "windows_taille": "180 Mo",
         "windows_systeme": "", "commande_cli": "", "reseaux": "LinkedIn | https://linkedin.example/mbiling\n"})
     assert ok.status_code == 200 and "enregistrés" in ok.text
     site = publiques(client)["site"]
-    assert site == {"contact_email": "contact@exemple.test", "lien_commencer": "/login",
+    assert site == {"contact_email": "contact@exemple.test", "lien_connexion": "/auth/login?provider=self-hosted",
                     "windows_url": "https://exemple.test/Mbiling.exe", "windows_version": "0.2.0",
                     "windows_taille": "180 Mo", "reseaux": [{"nom": "LinkedIn", "url": "https://linkedin.example/mbiling"}],
                     "inscription_ouverte": False}

@@ -195,6 +195,9 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
         if mesures.get(alias, {}).get("atteint"):
             # Lu par le greffon des Mains de la cellule : plus de nouvelle demande à l'IA (1b.7).
             du_plan["mbiling.quota_atteint"] = str(reglages().get("quota_message") or "Quota atteint.")
+            if config.cellules.ia.get("url"):
+                # 1b.5 : seule l'IA de Mbiling est coupée ; la clé de l'utilisateur continue de marcher.
+                du_plan["mbiling.quota_ia"] = quotas.adresse(config.cellules.ia["url"])
         return {**effectifs(catalogue, stockage.imposes(TOUTES), {}), **du_plan,
                 **effectifs(catalogue, {}, stockage.imposes(alias))}
 
@@ -211,7 +214,7 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
             if not dossier.is_dir():
                 continue  # cellule jamais allumée, ou cellule d'accueil (ses données sont ailleurs)
             avant = mesures.get(alias, {}).get("atteint", False)
-            mesures[alias] = {**quotas.bilan(quotas.consommation(dossier, debut),
+            mesures[alias] = {**quotas.bilan(quotas.consommation(dossier, debut, config.cellules.ia.get("url")),
                                              droits_de(alias)["valeurs"].get("credits_ia_mois"), par_credit),
                               "mois": quotas.mois(maintenant), "mesure": maintenant}
             if mesures[alias]["atteint"] != avant:

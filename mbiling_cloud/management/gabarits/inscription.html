@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block titre %}Inscription{% endblock %}
+{% block contenu %}
+<h1>Inscription</h1>
+<p class="aide">Le bouton « Commencer » du site ouvre le formulaire d'inscription de Mbiling. Choisissez ici comment on peut
+créer un compte. L'interrupteur général reste « Inscription libre » dans <a href="{{ P }}/securite">Sécurité</a>
+(aujourd'hui : <strong>{% if securite.inscription_ouverte %}ouverte{% else %}fermée{% endif %}</strong>), comme Google
+({% if securite.google_actif and securite.google_creation %}proposé à l'inscription{% elif securite.google_actif %}connexion seulement, sans création de compte{% else %}désactivé{% endif %}).</p>
+{% set modifiable = session.peut("securite.modifier") %}
+<form method="post" action="{{ P }}/inscription" class="formulaire">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+
+  <h2 class="section">Façons de créer un compte</h2>
+  {% for cle, libelle in modes.items() %}
+  <label class="case"><input type="checkbox" name="mode_{{ cle }}" {% if cle in reglages.modes %}checked{% endif %} {% if not modifiable %}disabled{% endif %}>
+    {{ libelle }}</label>
+  {% endfor %}
+  <p class="aide">Pendant la saisie, le formulaire prévient aussitôt si l'email, le numéro ou le nom d'utilisateur est déjà pris.
+  Un compte sans email ni téléphone ne peut pas récupérer un mot de passe oublié : le formulaire le dit.
+  Téléphone : {% if sms_pret %}<strong>prêt</strong>{% else %}<strong>caché sur le site</strong> tant que le fournisseur de SMS n'est pas réglé ci-dessous{% endif %}.</p>
+  <label>{{ textes.indicatif_defaut[0] }}
+    <input name="indicatif_defaut" inputmode="numeric" maxlength="4" value="{{ reglages.indicatif_defaut }}" {% if not modifiable %}disabled{% endif %}>
+  </label>
+
+  <h2 class="section">Envoi des SMS</h2>
+  <label>Fournisseur
+    <select name="sms_fournisseur" {% if not modifiable %}disabled{% endif %}>
+      {% for cle, libelle in fournisseurs.items() %}<option value="{{ cle }}" {% if reglages.sms_fournisseur == cle %}selected{% endif %}>{{ libelle }}</option>{% endfor %}
+    </select>
+  </label>
+  {% for cle in ("sms_compte", "sms_expediteur", "sms_message") %}
+  <label>{{ textes[cle][0] }}
+    <input name="{{ cle }}" maxlength="{{ textes[cle][1] }}" autocomplete="off" value="{{ reglages[cle] }}" {% if not modifiable %}disabled{% endif %}>
+  </label>
+  {% endfor %}
+  <label>Secret du fournisseur (Twilio : Auth Token ; Orange : client_secret)
+    <input name="sms_secret" type="password" autocomplete="new-password" placeholder="{% if secret_sms %}enregistré — laisser vide pour le garder{% else %}aucun{% endif %}" {% if not modifiable %}disabled{% endif %}>
+    <span class="aide">Chiffré sur le serveur, jamais réaffiché.</span>
+  </label>
+
+  <h2 class="section">Limites contre les abus</h2>
+  {% for cle, (libelle, bas, haut) in nombres.items() %}
+  <label>{{ libelle }}
+    <input name="{{ cle }}" inputmode="numeric" required value="{{ reglages[cle] }}" {% if not modifiable %}disabled{% endif %}>
+  </label>
+  {% endfor %}
+
+  <h2 class="section">Adresses des API de SMS</h2>
+  {% for cle in ("twilio_api", "orange_api") %}
+  <label>{{ textes[cle][0] }}
+    <input name="{{ cle }}" maxlength="{{ textes[cle][1] }}" value="{{ reglages[cle] }}" {% if not modifiable %}disabled{% endif %}>
+  </label>
+  {% endfor %}
+
+  {% if modifiable %}<button type="submit">Enregistrer</button>{% endif %}
+</form>
+
+{% if modifiable and sms_pret %}
+<h2 class="section">Essayer l'envoi</h2>
+<form method="post" action="{{ P }}/inscription/essai-sms" class="formulaire">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <label>Numéro qui recevra un SMS de test
+    <input name="numero" inputmode="tel" placeholder="+225 07 00 00 00 00" required>
+  </label>
+  <button type="submit">Envoyer un SMS de test</button>
+</form>
+{% endif %}
+{% if reglages._modifie_le %}<p class="aide">Dernière modification : {{ reglages._modifie_par }}, {{ reglages._modifie_le | date }}.</p>{% endif %}
+{% endblock %}

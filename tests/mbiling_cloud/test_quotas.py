@@ -12,14 +12,18 @@ from mbiling_cloud.orchestrateur import quotas
 from tests.mbiling_cloud.test_orchestrateur import JETON, orch  # noqa: F401 — fixture
 
 MAINTENANT = 1_796_000_000.0  # novembre 2026
+IA_MBILING = "https://ia.exemple/v1"
 
 
 def base(chemin, sessions):
     chemin.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(chemin)
     db.execute("CREATE TABLE sessions (id TEXT, user_id TEXT, started_at REAL, input_tokens INTEGER, output_tokens INTEGER,"
-               " reasoning_tokens INTEGER, cache_write_tokens INTEGER, cache_read_tokens INTEGER, estimated_cost_usd REAL)")
-    db.executemany("INSERT INTO sessions VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", sessions)
+               " reasoning_tokens INTEGER, cache_write_tokens INTEGER, cache_read_tokens INTEGER, estimated_cost_usd REAL,"
+               " billing_base_url TEXT)")
+    # Par défaut, une session passe par l'IA de Mbiling (celle de la fixture de l'orchestrateur).
+    db.executemany("INSERT INTO sessions VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                   [s if len(s) == 10 else (*s, IA_MBILING + "/") for s in sessions])
     db.commit()
     db.close()
 
@@ -30,7 +34,12 @@ def test_consommation_par_agent_et_par_utilisateur(tmp_path):
                                  ("b", None, debut + 20, 200, 300, 0, 0, 0, 0.002),
                                  ("vieille", "u-marie", debut - 10, 99999, 0, 0, 0, 0, 1.0)])
     base(tmp_path / "profiles" / "compta" / "state.db", [("c", "u-paul", debut + 30, 400, 100, 400, 100, 0, 0.003)])
-    c = quotas.consommation(tmp_path, debut)
+    assert quotas.consommation(tmp_path, debut)["jetons"] == 3000  # sans adresse : tout compte
+    # 1b.5 : une session faite avec la clé de l'utilisateur ne coûte aucun crédit Mbiling.
+    base(tmp_path / "profiles" / "perso" / "state.db",
+         [("d", "u-paul", debut + 40, 50000, 0, 0, 0, 0, 0.5, "https://api.openai.com/v1")])
+    c = quotas.consommation(tmp_path, debut, IA_MBILING)
+    assert quotas.consommation(tmp_path, debut)["jetons"] == 53000
     assert c["jetons"] == 3000 and c["par_agent"] == {"principal": 2000, "compta": 1000}
     assert c["par_utilisateur"] == {"u-marie": 1500, "u-paul": 1000}  # cache lu non compté, session du mois passé non plus
     b = quotas.bilan(c, 3, 1000)
@@ -65,7 +74,9 @@ def test_quota_atteint_ecrit_dans_la_couche_imposee_puis_leve(orch, tmp_path):
 
     client.put("/interne/droits/org-test", json={"plan": "solo", "droits": {**droits, "credits_ia_mois": 5}}, headers=entete)
     assert client.get("/interne/consommation", headers=entete).json()["organisations"]["org-test"]["atteint"] is True
-    assert "quota" in yaml.safe_load(gere.read_text(encoding="utf-8"))["mbiling"]["quota_atteint"]
+    imposee = yaml.safe_load(gere.read_text(encoding="utf-8"))
+    assert "quota" in imposee["mbiling"]["quota_atteint"] and imposee["mbiling"]["quota_ia"] == IA_MBILING
+    assert "fallback_providers" not in imposee  # plus de secours vers l'IA de Mbiling, quota épuisé
     assert client.put("/interne/reglages", json={"quota_message": " "}, headers=entete).status_code == 400
     client.put("/interne/reglages", json={"jetons_par_credit": 10000}, headers=entete)  # 5000 jetons = 1 crédit
     assert client.get("/interne/consommation", headers=entete).json()["organisations"]["org-test"]["atteint"] is False
@@ -80,3 +91,8 @@ def test_le_greffon_refuse_les_nouvelles_demandes(monkeypatch):
     assert avant_demande(session_id="s") is None
     monkeypatch.setattr(managed_scope, "load_managed_config", lambda: {"mbiling": {"quota_atteint": "Quota atteint."}})
     assert avant_demande(session_id="s") == {"action": "block", "message": "Quota atteint."}
+    # 1b.5 : seule l'IA de Mbiling est coupée ; la clé de l'utilisateur passe.
+    monkeypatch.setattr(managed_scope, "load_managed_config",
+                        lambda: {"mbiling": {"quota_atteint": "Quota atteint.", "quota_ia": IA_MBILING}})
+    assert avant_demande(session_id="s", base_url=IA_MBILING + "/")["action"] == "block"
+    assert avant_demande(session_id="s", base_url="https://api.openai.com/v1") is None

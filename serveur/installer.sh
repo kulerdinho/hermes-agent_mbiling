@@ -50,6 +50,17 @@ set -a
 . "$env_fichier"
 set +a
 
+# Image construite en CI (1a.5) : publiée sur GitHub Packages, le serveur la télécharge au lieu de
+# la construire. Une image privée demande un jeton GitHub « read:packages » (MBILING_GHCR_JETON).
+case "$MBILING_IMAGE_MOTEUR" in
+ghcr.io/*)
+	if [ -n "${MBILING_GHCR_JETON:-}" ]; then
+		printf '%s' "$MBILING_GHCR_JETON" | sudo docker login ghcr.io -u "${MBILING_GHCR_UTILISATEUR:-mbiling}" --password-stdin >/dev/null
+	fi
+	sudo docker pull -q "$MBILING_IMAGE_MOTEUR"
+	;;
+esac
+
 # Empreinte du mot de passe, calculée par le moteur lui-même (scrypt), recalculée à chaque
 # installation pour suivre un changement de mot de passe. Entre apostrophes : elle contient des $.
 empreinte_mdp="$(printf '%s' "$MBILING_CONNEXION_MOT_DE_PASSE" | sudo docker run --rm -i -w /opt/mbiling \
@@ -156,6 +167,9 @@ ecrire_secrets_cellule() {
 	# Clé d'IA de test.
 	if [ -n "${MBILING_CLE_IA:-}" ] && [ -n "${MBILING_CLE_IA_VARIABLE:-}" ]; then
 		ecrire_secret_cellule "$MBILING_CLE_IA_VARIABLE" "$MBILING_CLE_IA"
+		# 1b.5 : la même clé sous son propre nom, pour l'IA d'essai imposée en secours ; une clé
+		# apportée par l'utilisateur sous OPENAI_API_KEY (ou autre) ne la remplace jamais.
+		ecrire_secret_cellule MBILING_IA_ESSAI_CLE "$MBILING_CLE_IA"
 	fi
 	# Navigateur du PC (lot 6) : l'adresse CDP passe par le Relais et porte son jeton interne.
 	ecrire_secret_cellule BROWSER_CDP_URL "http://relais:8000/cdp/$MBILING_RELAIS_JETON_INTERNE/$MBILING_ORGANISATION"
