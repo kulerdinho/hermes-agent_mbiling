@@ -82,6 +82,10 @@
 	handle /mbiling/consommation {
 		reverse_proxy orchestrateur:8120
 	}
+	# Paramètres du compte de Mbiling Web : plan, droits, abonnement et crédits de l'organisation.
+	handle /mbiling/compte {
+		reverse_proxy orchestrateur:8120
+	}
 	@compte path /compte /compte/*
 	handle @compte {
 		reverse_proxy compte:8110

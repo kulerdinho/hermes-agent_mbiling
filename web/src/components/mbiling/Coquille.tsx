@@ -15,7 +15,6 @@ import {
   KeyRound,
   LayoutDashboard,
   Gauge,
-  LogOut,
   Menu,
   MessageCircle,
   MessagesSquare,
@@ -24,14 +23,12 @@ import {
   PanelLeftOpen,
   Plug,
   Puzzle,
-  RotateCw,
   ScrollText,
   Settings,
   ShieldCheck,
   Sparkles,
   SquareKanban,
   Sun,
-  UserRound,
   UsersRound,
   Webhook,
   Wrench,
@@ -43,12 +40,11 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router";
 
-import { api } from "@/lib/api";
-import type { AuthMeResponse } from "@/lib/api";
 import { ilYa, type Activite, type Notification } from "@/lib/mbiling-activite";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/themes";
 
+import { BoutonCompte, FenetreParametres, PiedCompte } from "./ParametresCompte";
 import { Recherche } from "./Recherche";
 
 export interface EntreeMenu {
@@ -278,7 +274,7 @@ function lireDeplie(): boolean {
 
 /** Desktop menu: icons only, or icons + names once unfolded with the button next to the logo
  *  (the choice is remembered in this browser). */
-export function Rail({ groupes }: { groupes: EntreeMenu[][] }) {
+export function Rail({ groupes, redemarrer }: { groupes: EntreeMenu[][]; redemarrer?: () => void }) {
   const [deplie, setDeplie] = useState(lireDeplie);
   const basculer = () =>
     setDeplie((v) => {
@@ -332,6 +328,7 @@ export function Rail({ groupes }: { groupes: EntreeMenu[][] }) {
         {MENU_BAS.map((e) => (
           <LienRail key={e.chemin} entree={e} deplie={deplie} />
         ))}
+        <PiedCompte deplie={deplie} redemarrer={redemarrer} />
       </div>
     </nav>
   );
@@ -493,69 +490,6 @@ function BasculeTheme() {
   );
 }
 
-function Compte({ redemarrer }: { redemarrer: () => void }) {
-  const [moi, setMoi] = useState<AuthMeResponse | null>(null);
-  const [ouvert, setOuvert] = useState(false);
-  const ref = useClicDehors(ouvert, () => setOuvert(false));
-  useEffect(() => {
-    api.getAuthMe().then(setMoi).catch(() => setMoi(null));
-  }, []);
-  const nom = moi?.display_name || moi?.email || "";
-  const initiales =
-    nom
-      .split(/[\s@.]+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((m) => m[0]?.toUpperCase() ?? "")
-      .join("") || "M";
-  return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOuvert((v) => !v)}
-        aria-label="Mon compte"
-        className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-raised text-xs font-semibold text-foreground hover:border-[var(--mb-accent)]"
-      >
-        {initiales}
-      </button>
-      {ouvert && (
-        <div className="absolute right-0 top-11 z-50 w-64 rounded-2xl border border-border bg-popover p-2 shadow-2xl">
-          {nom && (
-            <div className="border-b border-border px-3 pb-2 pt-1">
-              <p className="truncate text-sm font-semibold">{moi?.display_name || nom}</p>
-              {moi?.email && <p className="truncate text-xs text-muted-foreground">{moi.email}</p>}
-            </div>
-          )}
-          <div className="flex flex-col py-1">
-            <a href="/compte/appareils" className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-raised">
-              <UserRound className="h-4 w-4 text-muted-foreground" /> Mon compte et mes appareils
-            </a>
-            <button
-              type="button"
-              onClick={() => {
-                setOuvert(false);
-                redemarrer();
-              }}
-              className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm hover:bg-raised"
-            >
-              <RotateCw className="h-4 w-4 text-muted-foreground" /> Redémarrer la passerelle
-            </button>
-            {moi && (
-              <button
-                type="button"
-                onClick={() => void api.logout()}
-                className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-[var(--mb-danger)] hover:bg-raised"
-              >
-                <LogOut className="h-4 w-4" /> Se déconnecter
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
 export function BarreHaut({
   activite,
   groupes,
@@ -592,7 +526,9 @@ export function BarreHaut({
         </span>
         <Cloche notifications={activite.notifications} />
         <BasculeTheme />
-        <Compte redemarrer={redemarrer} />
+        {/* Écrans larges : le compte est en bas du menu de gauche. */}
+        <BoutonCompte redemarrer={redemarrer} className="lg:hidden" />
+        <FenetreParametres />
       </div>
     </header>
   );

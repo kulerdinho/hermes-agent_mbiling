@@ -43,6 +43,11 @@ CREATE TABLE IF NOT EXISTS imposes (
     valeur TEXT NOT NULL,
     PRIMARY KEY (portee, cle)
 );
+CREATE TABLE IF NOT EXISTS plans_infos (
+    plan TEXT PRIMARY KEY,           -- présentation d'un plan pour ses clients (nom, prix), poussée par Management
+    libelle TEXT NOT NULL,
+    commercial TEXT NOT NULL DEFAULT '{}'
+);
 CREATE TABLE IF NOT EXISTS abonnements (
     alias TEXT PRIMARY KEY,          -- état poussé par Management (1b.2)
     etat TEXT NOT NULL,
@@ -152,6 +157,14 @@ class Stockage:
     def poser_droits(self, portee: str, plan: str, valeurs: dict[str, Any]) -> None:
         self._ecrire("INSERT INTO droits (portee, plan, valeurs) VALUES (?, ?, ?) ON CONFLICT(portee) DO UPDATE "
                      "SET plan = excluded.plan, valeurs = excluded.valeurs", portee, plan, json.dumps(valeurs))
+
+    def presentation(self, plan: str) -> dict[str, Any] | None:
+        lignes = self._lire("SELECT libelle, commercial FROM plans_infos WHERE plan = ?", plan)
+        return {"libelle": lignes[0][0], "commercial": json.loads(lignes[0][1])} if lignes else None
+
+    def poser_presentation(self, plan: str, libelle: str, commercial: dict[str, Any]) -> None:
+        self._ecrire("INSERT INTO plans_infos (plan, libelle, commercial) VALUES (?, ?, ?) ON CONFLICT(plan) DO UPDATE "
+                     "SET libelle = excluded.libelle, commercial = excluded.commercial", plan, libelle, json.dumps(commercial))
 
     def supprimer_droits(self, portee: str) -> None:
         self._ecrire("DELETE FROM droits WHERE portee = ?", portee)

@@ -484,3 +484,32 @@ def test_chaque_cellule_sur_son_reseau_isole(orch):
     assert rp["alias"]["mbiling-relais-1"] == ["relais"]
     rep = client.post(f"/interne/cellules/{paul}/supprimer", headers={"Authorization": f"Bearer {JETON}"})
     assert rep.status_code == 200 and f"mbiling_cellule_{paul}" not in docker.reseaux
+
+
+def test_mon_compte_donne_le_plan_ses_droits_et_l_abonnement_de_mon_organisation(orch):
+    client, comptes, _, _, app = orch
+    entete = {"Authorization": f"Bearer {JETON}"}
+    mettre_en_personnel(client)
+    jeton = comptes.jeton("u-lea")
+    assert client.get("/mbiling/compte").status_code == 401
+    # Rien de poussé : pas de plan, abonnement actif, crédits à zéro.
+    vide = client.get("/mbiling/compte", headers={"Authorization": f"Bearer {jeton}"}).json()
+    assert vide["plan"] is None and vide["abonnement"]["etat"] == "actif" and vide["consommation"]["credits"] == 0
+    assert vide["organisation"]["membres"] == 1
+    alias = app.state.stockage.organisation_de("u-lea")
+    droits = {"utilisateurs_max": 3, "etapes_max": 150, "sous_agents_paralleles": None, "memoire_agent": True,
+              "messageries": True, "credits_ia_mois": 5000}
+    assert client.put(f"/interne/droits/{alias}", headers=entete, json={
+        "plan": "solo", "droits": droits, "libelle": "Solo",
+        "commercial": {"prix": 15000, "devise": "XOF", "periode": "mois", "accroche": "pas transmis", "visible": True},
+    }).status_code == 200
+    client.put(f"/interne/abonnement/{alias}", json={"etat": "essai", "echeance": 1.8e9}, headers=entete)
+    compte = client.get("/mbiling/compte", headers={"Authorization": f"Bearer {jeton}"}).json()
+    assert compte["plan"] == {"id": "solo", "libelle": "Solo", "prix": 15000, "devise": "XOF", "periode": "mois"}
+    assert compte["abonnement"] == {"etat": "essai", "libelle": "Essai", "echeance": 1.8e9, "bloque": False}
+    par_cle = {d["cle"]: d for d in compte["droits"]}
+    assert par_cle["etapes_max"]["valeur"] == 150 and par_cle["etapes_max"]["libelle"] == "Étapes par demande"
+    assert par_cle["sous_agents_paralleles"]["valeur"] is None and par_cle["memoire_agent"]["valeur"] is True
+    # Un autre compte, dans une autre organisation, ne voit pas ce plan.
+    autre = client.get("/mbiling/compte", headers={"Authorization": f"Bearer {comptes.jeton('u-marc')}"}).json()
+    assert autre["plan"] is None

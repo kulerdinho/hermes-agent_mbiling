@@ -43,7 +43,9 @@ def installer(app: FastAPI, *, stockage: Stockage, page: Callable[..., Response]
 
     def pousser(nom: str, plan_id: str) -> None:
         plan = plans()["plans"][plan_id]
-        rep = orchestrateur.put(f"/interne/droits/{nom}", json={"plan": plan_id, "droits": plan["droits"]})
+        rep = orchestrateur.put(f"/interne/droits/{nom}", json={"plan": plan_id, "droits": plan["droits"],
+                                                                 "libelle": plan.get("libelle", plan_id),
+                                                                 "commercial": plan.get("commercial") or {}})
         if rep.status_code == 404:
             return  # organisation supprimée depuis : rien à appliquer
         rep.raise_for_status()

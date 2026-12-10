@@ -52,7 +52,8 @@ def test_plan_d_une_organisation_defaut_et_nouveau_plan(ecran):
     assert client.post("/management/plans/nouveau", data={"csrf": jeton, "id": "pro", "libelle": "Pro",
                                                            "copie_de": "equipe"}).status_code == 400
     assert client.post("/management/plans/defaut", data={"csrf": jeton, "plan": "pro"}).status_code == 200
-    assert poussees(orch)[-1][1:] == ("/interne/droits/toutes", {"plan": "pro", "droits": poussees(orch)[-1][2]["droits"]})
+    assert poussees(orch)[-1][1:] == ("/interne/droits/toutes", {"plan": "pro", "droits": poussees(orch)[-1][2]["droits"],
+                                                                 "libelle": "Pro", "commercial": {}})
     assert journal(base)[-1] == "plan par défaut changé"
 
 
