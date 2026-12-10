@@ -581,10 +581,12 @@ async def auth_password_login(request: Request, body: _PasswordLoginBody):
 @router.post("/auth/logout", name="auth_logout")
 async def auth_logout(request: Request):
     _at, rt = read_session_cookies(request, webapp_sign_in.cookie_gateway(request))
-    # Best-effort revoke on every provider; failures logged, never raised.
+    # Best-effort revoke on every provider; failures logged, never raised. In a worker thread:
+    # ending the IDP session makes the IDP call this server back (back-channel logout) before it
+    # answers, and a blocked event loop could not serve that call until the IDP's timeout.
     for provider in list_providers() if rt else ():
         try:
-            provider.revoke_session(refresh_token=rt)
+            await run_in_threadpool(provider.revoke_session, refresh_token=rt)
         except Exception as e:
             _log.warning("dashboard-auth: revoke on %r failed: %s", provider.name, e)
     sess = getattr(request.state, "session", None)
