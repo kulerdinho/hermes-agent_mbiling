@@ -114,6 +114,9 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Types du rendu
         working-directory: apps/desktop
+        # Le rendu du Desktop dépasse les 2 Go de mémoire par défaut de Node (16 Go sur ce runner).
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
         run: npx tsc -p . --noEmit
       - name: Tests des thèmes et des préférences partagées
         working-directory: apps/desktop
