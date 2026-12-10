@@ -20,6 +20,11 @@ import {
   UserRound,
   X,
   type LucideIcon,
+  MonitorSmartphone,
+  History,
+  Wallet,
+  ReceiptText,
+  Database,
 } from "lucide-react";
 import { useNavigate } from "react-router";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -169,7 +174,10 @@ function libelleOffre(compte: CompteMbiling | null): string {
 
 // --- Ouverture de la fenêtre --------------------------------------------------------------------
 
-export type Onglet = "compte" | "facturation" | "utilisation";
+/** Rubriques de Mon compte (servies par /compte), affichées dans la fenêtre sans leur propre menu. */
+const PAGES_COMPTE = ["appareils", "securite", "activite", "abonnement", "recus", "donnees"] as const;
+type PageCompte = (typeof PAGES_COMPTE)[number];
+export type Onglet = "compte" | "facturation" | "utilisation" | PageCompte;
 const EVENEMENT = "mbiling:parametres-compte";
 
 export function ouvrirParametres(onglet: Onglet = "compte") {
@@ -284,7 +292,7 @@ function ContenuMenu({ fermer, redemarrer }: { fermer: () => void; redemarrer?: 
         </LigneMenu>
       </div>
       <div className="flex flex-col border-t border-border py-1">
-        <LigneMenu icone={UserRound} onClick={puis(() => naviguer("/mon-compte"))}>
+        <LigneMenu icone={UserRound} onClick={puis(() => ouvrirParametres("appareils"))}>
           Mes appareils et ma sécurité
         </LigneMenu>
         {compte?.management && (
@@ -398,6 +406,37 @@ const ONGLETS: { id: Onglet; libelle: string; icone: LucideIcon }[] = [
   { id: "utilisation", libelle: "Utilisation", icone: Gauge },
 ];
 
+const ONGLETS_SECURITE: { id: PageCompte; libelle: string; icone: LucideIcon }[] = [
+  { id: "appareils", libelle: "Mes appareils", icone: MonitorSmartphone },
+  { id: "securite", libelle: "Sécurité", icone: ShieldCheck },
+  { id: "activite", libelle: "Activité", icone: History },
+  { id: "abonnement", libelle: "Mon abonnement", icone: Wallet },
+  { id: "recus", libelle: "Mes reçus", icone: ReceiptText },
+  { id: "donnees", libelle: "Mes données", icone: Database },
+];
+
+function estPageCompte(o: Onglet): o is PageCompte {
+  return (PAGES_COMPTE as readonly string[]).includes(o);
+}
+
+function BoutonOnglet({ o, actif, choisir }: { o: { id: Onglet; libelle: string; icone: LucideIcon }; actif: boolean; choisir: (o: Onglet) => void }) {
+  const Icone = o.icone;
+  return (
+    <button
+      type="button"
+      onClick={() => choisir(o.id)}
+      aria-current={actif ? "page" : undefined}
+      className={cn(
+        "flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors",
+        actif ? "bg-raised font-medium text-foreground" : "text-muted-foreground hover:bg-raised hover:text-foreground",
+      )}
+    >
+      <Icone className="h-4 w-4" strokeWidth={1.8} />
+      {o.libelle}
+    </button>
+  );
+}
+
 function Section({ titre, children, aide }: { titre: string; children: React.ReactNode; aide?: string }) {
   return (
     <section className="border-b border-border py-5 first:pt-0 last:border-b-0">
@@ -437,6 +476,19 @@ function BoutonLien({ href, children, principal = false, externe = false }: {
       {children}
       {externe && <ArrowUpRight className="h-3.5 w-3.5" />}
     </a>
+  );
+}
+
+/** Ouvre une rubrique de Mon compte dans cette même fenêtre. */
+function BoutonOngletCompte({ onglet, children }: { onglet: PageCompte; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={() => ouvrirParametres(onglet)}
+      className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-raised px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:border-[var(--mb-accent)]"
+    >
+      {children}
+    </button>
   );
 }
 
@@ -481,9 +533,9 @@ function OngletCompte({ e }: { e: Etat }) {
           </div>
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
-          <BoutonLien href="/compte/">Gérer mon compte</BoutonLien>
-          <BoutonLien href="/compte/appareils">Mes appareils</BoutonLien>
-          <BoutonLien href="/compte/securite">Sécurité</BoutonLien>
+          <BoutonOngletCompte onglet="appareils">Mes appareils</BoutonOngletCompte>
+          <BoutonOngletCompte onglet="securite">Sécurité</BoutonOngletCompte>
+          <BoutonOngletCompte onglet="donnees">Mes données</BoutonOngletCompte>
         </div>
       </Section>
       {e.compte && (
@@ -700,7 +752,8 @@ export function FenetreParametres() {
   }, [onglet !== null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!onglet) return null;
-  const actif = ONGLETS.find((o) => o.id === onglet) ?? ONGLETS[0];
+  const actif = [...ONGLETS, ...ONGLETS_SECURITE].find((o) => o.id === onglet) ?? ONGLETS[0];
+  const cadre = estPageCompte(actif.id);
   return createPortal(
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-0 sm:p-6">
       <button type="button" aria-label="Fermer" onClick={() => setOnglet(null)} className="absolute inset-0 bg-black/60" />
@@ -712,7 +765,7 @@ export function FenetreParametres() {
         aria-labelledby="titre-parametres-compte"
         className={cn(
           "relative flex h-full w-full flex-col overflow-hidden border-border bg-popover text-foreground shadow-2xl outline-none",
-          "sm:h-[min(640px,90vh)] sm:max-w-3xl sm:flex-row sm:rounded-2xl sm:border",
+          "sm:h-[min(760px,92vh)] sm:max-w-5xl sm:flex-row sm:rounded-2xl sm:border",
         )}
       >
         <aside className="flex shrink-0 flex-col gap-1 border-b border-border p-3 sm:w-52 sm:border-b-0 sm:border-r">
@@ -729,30 +782,19 @@ export function FenetreParametres() {
               <X className="h-4 w-4" />
             </button>
           </div>
-          <nav aria-label="Rubriques" className="flex gap-1 sm:flex-col">
-            {ONGLETS.map((o) => {
-              const Icone = o.icone;
-              return (
-                <button
-                  key={o.id}
-                  type="button"
-                  onClick={() => setOnglet(o.id)}
-                  aria-current={o.id === actif.id ? "page" : undefined}
-                  className={cn(
-                    "flex items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors",
-                    o.id === actif.id
-                      ? "bg-raised font-medium text-foreground"
-                      : "text-muted-foreground hover:bg-raised hover:text-foreground",
-                  )}
-                >
-                  <Icone className="h-4 w-4" strokeWidth={1.8} />
-                  {o.libelle}
-                </button>
-              );
-            })}
+          <nav aria-label="Rubriques" className="flex gap-1 overflow-x-auto sm:flex-col sm:overflow-visible">
+            {ONGLETS.map((o) => (
+              <BoutonOnglet key={o.id} o={o} actif={o.id === actif.id} choisir={setOnglet} />
+            ))}
+            <p className="mt-3 hidden px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground sm:block">
+              Appareils et sécurité
+            </p>
+            {ONGLETS_SECURITE.map((o) => (
+              <BoutonOnglet key={o.id} o={o} actif={o.id === actif.id} choisir={setOnglet} />
+            ))}
           </nav>
         </aside>
-        <div className="relative min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-8 sm:py-7">
+        <div className={cn("relative flex min-h-0 flex-1 flex-col overflow-y-auto px-5 py-5 sm:px-8 sm:py-7", cadre && "sm:pb-4")}>
           <button
             type="button"
             onClick={() => setOnglet(null)}
@@ -765,6 +807,13 @@ export function FenetreParametres() {
           {actif.id === "compte" && <OngletCompte e={e} />}
           {actif.id === "facturation" && <OngletFacturation e={e} />}
           {actif.id === "utilisation" && <OngletUtilisation e={e} />}
+          {cadre && (
+            // Page de Mon compte : dans un cadre, elle cache son menu (la fenêtre en tient lieu).
+            <iframe key={actif.id} title={actif.libelle} src={`/compte/${actif.id}`} className="min-h-[60vh] w-full flex-1 border-0 bg-transparent"
+              // Même schéma de couleurs que la page : le cadre reste transparent (fond de la fenêtre).
+              style={{ colorScheme: "dark" }}
+            />
+          )}
         </div>
       </div>
     </div>,

@@ -581,3 +581,28 @@ def test_all_providers_unreachable_returns_503(_gated_state):
     assert "unreachable" in r.text.lower()
 
 
+
+
+def test_logout_calls_the_idp_off_the_event_loop(gated_app, monkeypatch):
+    """Closing the IDP session makes the IDP call back this same server (back-channel logout)
+    before it answers: the call must run in a worker thread, or the blocked event loop cannot
+    serve that callback and every sign-out waits for the IDP's timeout (seconds)."""
+    import asyncio
+
+    from mbiling_cli.dashboard_auth import list_providers
+
+    _complete_stub_login(gated_app)
+    appels: list[str] = []
+
+    def revoke(*, refresh_token):
+        try:
+            asyncio.get_running_loop()
+            appels.append("dans la boucle")
+        except RuntimeError:
+            appels.append("hors de la boucle")
+
+    monkeypatch.setattr(list_providers()[0], "revoke_session", revoke)
+    out = gated_app.post("/auth/logout", follow_redirects=False)
+
+    assert out.status_code == 302, out.text
+    assert appels and set(appels) == {"hors de la boucle"}, appels

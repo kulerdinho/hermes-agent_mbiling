@@ -82,6 +82,18 @@ body.integre .marque, body.integre .retour, body.integre .titre-rail, body.integ
 body.integre nav { flex-direction: row; flex-wrap: wrap; gap: 4px; }
 body.integre nav a { padding: 5px 12px; border-radius: 999px; }
 body.integre main { max-width: none; padding: 16px 16px 32px; }
+/* Dans la fenêtre des paramètres du compte de Mbiling Web : même présentation que ses autres
+   rubriques (fond de la fenêtre, texte 14 px, sections séparées par un filet, boutons arrondis). */
+html:has(body.integre) { background: transparent; }
+body.sans-menu .rail { display: none; }
+body.sans-menu main { padding: 0 2px 24px; }
+body.sans-menu h1 { display: none; }
+body.sans-menu h2 { font-size: 15px; margin-top: 18px; }
+body.sans-menu .aide, body.sans-menu main > p { color: var(--doux); }
+body.sans-menu table { font-size: 13.5px; }
+body.sans-menu th { font-weight: 500; }
+body.sans-menu button, body.sans-menu .bouton { border-radius: 10px; font-weight: 500; }
+body.sans-menu button.secondaire, body.sans-menu .bouton.secondaire { background: var(--carte); }
 /* Page publique d'état des services : simple barre en haut. */
 .barre { display: flex; align-items: center; padding: 12px 24px; border-bottom: 1px solid var(--bord); background: var(--panneau); }
 .barre .marque { padding: 0; }

@@ -94,11 +94,10 @@ html[data-theme="clair"] .pf-v5-c-login__main { box-shadow: 0 30px 70px -35px rg
 .pf-v5-c-login__main-footer { padding: 0 2rem 1.75rem; }
 #kc-page-title, .pf-v5-c-title { font-family: var(--police); font-weight: 800; font-size: 1.6rem; letter-spacing: -0.02em; color: var(--texte); line-height: 1.2; }
 
-/* Choix de la langue : discret, à droite du titre. */
+/* Choix de la langue : jamais montré (pages en français ; demandé par l'utilisateur le 2026-12-10). */
 .pf-v5-c-login__main-header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
-.pf-v5-c-login__main-header-utilities .pf-v5-c-form-control { width: auto; min-width: 0; border-radius: 999px; }
-.pf-v5-c-login__main-header-utilities .pf-v5-c-form-control > select { padding: .3rem 2rem .3rem .8rem; font-size: .85rem; color: var(--discret); }
-html.dans-fenetre .pf-v5-c-login__main-header { padding-right: 3.5rem; }
+.pf-v5-c-login__main-header-utilities, #kc-locale, #kc-locale-dropdown { display: none !important; }
+html.dans-fenetre .pf-v5-c-login__main-header { padding-inline: 3rem; }
 
 /* Champs */
 .pf-v5-c-form__label-text, .pf-v5-c-form__label { color: var(--texte); font-weight: 600; font-size: .9rem; }
@@ -182,11 +181,12 @@ input:-webkit-autofill { -webkit-text-fill-color: var(--texte); -webkit-box-shad
 html.mbiling-redirection body { visibility: hidden; }
 
 /* Dans la fenêtre du site (iframe) : ni fond ni en-tête, la carte occupe toute la place. */
-html.dans-fenetre, html.dans-fenetre body { background: var(--carte); background-image: none; min-height: 0; height: auto; }
+/* Dans la fenêtre du site : transparent, l'aurore et le liseré de la fenêtre se voient derrière. */
+html.dans-fenetre, html.dans-fenetre body { background: transparent; background-image: none; min-height: 0; height: auto; }
 html.dans-fenetre .pf-v5-c-login { min-height: 0; padding: 0; }
 html.dans-fenetre .pf-v5-c-login__container { max-width: none; padding: 0; grid-template-columns: minmax(0, 1fr); }
 html.dans-fenetre #kc-header { display: none; }
-html.dans-fenetre .pf-v5-c-login__main { border: 0; border-radius: 0; box-shadow: none; margin: 0; }
+html.dans-fenetre .pf-v5-c-login__main { border: 0; border-radius: 0; box-shadow: none; margin: 0; background: transparent; }
 html.dans-fenetre .pf-v5-c-login__main-header { padding-top: 1.5rem; }
 
 @media (max-width: 480px) {
@@ -194,3 +194,29 @@ html.dans-fenetre .pf-v5-c-login__main-header { padding-top: 1.5rem; }
   .pf-v5-c-login__main-body { padding: .5rem 1.25rem 1.25rem; }
   .pf-v5-c-login__main-footer { padding: 0 1.25rem 1.5rem; }
 }
+
+/* En-tête : emblème Mbiling (logo dans un anneau doré qui tourne), puis la question et une ligne
+   d'accueil (posés par mbiling.js) — mêmes formes que la fenêtre d'inscription du site. */
+.pf-v5-c-login__main-header { flex-direction: column; justify-content: center; text-align: center; }
+.pf-v5-c-login__main-header > * { width: 100%; }
+.mbiling-embleme { position: relative; width: 74px; height: 74px; margin: 0 auto .85rem; display: grid; place-items: center; }
+.mbiling-embleme .anneau {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 55%, #f7dcae 78%, var(--or) 88%, transparent 100%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  animation: mbiling-tourne 2.8s linear infinite;
+}
+.mbiling-embleme .disque {
+  width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--or) 22%, var(--releve)), var(--panneau) 70%);
+  box-shadow: 0 0 0 1px var(--ligne), 0 0 36px -6px var(--lueur); animation: mbiling-respire 3.4s ease-in-out infinite;
+}
+.mbiling-embleme img { width: 44px; height: 44px; filter: drop-shadow(0 3px 8px rgba(227,173,106,.35)); }
+@keyframes mbiling-tourne { to { transform: rotate(360deg); } }
+@keyframes mbiling-respire { 50% { box-shadow: 0 0 0 1px var(--ligne), 0 0 52px -2px var(--lueur); transform: scale(1.03); } }
+#kc-page-title { background: var(--or-degrade-texte); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.mbiling-accueil { margin: .35rem 0 0; color: var(--discret); font-size: .95rem; }
+/* Connexion avec Google : en tête du formulaire, bien visible. */
+#kc-social-providers a.pf-v5-c-button { font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .mbiling-embleme .anneau, .mbiling-embleme .disque { animation: none; } }
