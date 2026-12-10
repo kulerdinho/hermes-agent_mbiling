@@ -307,6 +307,10 @@
   // « Commencer » : le formulaire d'inscription de Mbiling (Management → Inscription).
   const GOOGLE = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
   const MODES = { email: "Email", telephone: "Téléphone", identifiant: "Nom d'utilisateur" };
+  // Emblème : le logo dans un anneau doré qui tourne (mêmes formes que la page de connexion).
+  const EMBLEME = '<div class="embleme" aria-hidden="true"><span class="anneau"></span><span class="disque"><img src="/site/assets/mbiling-80.png" alt="" width="46" height="46"></span></div>';
+  const EMBLEME_MINI = '<img src="/site/assets/mbiling-80.png" alt="" width="22" height="22">';
+  const mouvementReduit = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const parametres = new URLSearchParams(window.location.search);
   const suite = (() => { const s = parametres.get("next") || ""; return /^\/(?!\/)/.test(s) ? s : ""; })();
   let fenetre = null;
@@ -388,57 +392,86 @@
     history.replaceState(null, "", window.location.pathname + window.location.hash);
   }
 
+  // Inscription en assistant : une question par étape. Les étapes suivent les réglages de
+  // Management → Inscription (façons de créer un compte ; pays, ville et téléphone obligatoires,
+  // facultatifs ou non demandés) ; le serveur revérifie tout à la création du compte.
   function dessinerInscription(zone) {
     const c = configuration;
     const modes = c.modes || [];
     let mode = modes[0];
     const minimum = c.mot_de_passe_min || 8;
-    // Coordonnées (pays, ville, code pays + téléphone) : obligatoires, facultatives ou non demandées,
-    // selon Management → Inscription.
     const regles = c.champs || {};
     const estDemande = (k) => regles[k] && regles[k] !== "masque";
+    const obligatoire = (k) => regles[k] === "obligatoire";
     const libelle = (k, texte) => `${texte}${regles[k] === "facultatif" ? " <small>(facultatif)</small>" : ""}`;
     const paysDefaut = (c.pays || []).find((p) => p.code === c.pays_defaut);
     const indicatifDefaut = paysDefaut ? paysDefaut.indicatif : (c.indicatif_defaut || "");
     const optionsPays = (c.pays || []).map((p) => `<option value="${echapper(p.code)}" data-indicatif="${echapper(p.indicatif)}"${
       p.code === c.pays_defaut ? " selected" : ""}>${echapper(p.nom)}</option>`).join("");
-    const coordonnees = `
-        ${estDemande("pays") || estDemande("ville") ? `<div class="deux-champs">
+
+    if (!modes.length) {
+      zone.innerHTML = `
+        <div class="tete-compte">${EMBLEME}<h2>Créons votre espace</h2></div>
+        ${c.google ? `<button class="bouton bouton-ligne google" type="button" data-google>${GOOGLE}Continuer avec Google</button>` : ""}
+        <p class="basculer">Déjà un compte ? <button type="button" data-vers-connexion>Se connecter</button></p>`;
+    } else {
+      zone.innerHTML = `
+      <div class="tete-compte">
+        ${EMBLEME}
+        <h2>Créons votre espace</h2>
+        <p class="sous-titre">Mbiling vous pose quelques questions.</p>
+      </div>
+      <form novalidate data-formulaire-inscription>
+        <div class="progression-etapes" aria-hidden="true"><div class="segments" data-segments></div><span data-numero-etape></span></div>
+        <div class="reponses" data-reponses></div>
+        <div class="bulle-mbiling" aria-live="polite"><span class="avatar">${EMBLEME_MINI}</span><div><p data-question></p><small data-aide></small></div></div>
+
+        <section class="etape-inscription" data-etape="nom">
+          <label class="champ"><span>Votre nom <small>(facultatif)</small></span><input name="nom" autocomplete="name" maxlength="80" placeholder="ex. Awa Koné"><small class="etat"></small></label>
+        </section>
+
+        <section class="etape-inscription" data-etape="lieu">
           ${estDemande("pays") ? `<label class="champ"><span>${libelle("pays", "Pays")}</span><select name="pays" autocomplete="country">${
             paysDefaut ? "" : '<option value="">Choisissez…</option>'}${optionsPays}</select><small class="etat"></small></label>` : ""}
           ${estDemande("ville") ? `<label class="champ"><span>${libelle("ville", "Ville")}</span><input name="ville" autocomplete="address-level2" maxlength="80" placeholder="ex. Abidjan"><small class="etat"></small></label>` : ""}
-        </div>` : ""}
-        ${estDemande("telephone") ? `<label class="champ" data-coord-tel><span>${libelle("telephone", "Téléphone")}</span>
-          <div class="ligne-tel"><input name="indicatif" inputmode="tel" maxlength="5" aria-label="Code pays" value="${indicatifDefaut ? `+${echapper(indicatifDefaut)}` : ""}" placeholder="+225"><input name="telephone_contact" type="tel" autocomplete="tel-national" inputmode="tel" placeholder="07 00 00 00 00" aria-label="Numéro de téléphone"></div>
-          <small class="etat"></small></label>` : ""}`;
-    zone.innerHTML = `
-      <h2>Créer votre compte</h2>
-      <p class="sous-titre">Quelques secondes, puis vous entrez dans Mbiling.</p>
-      ${c.google ? `<button class="bouton bouton-ligne google" type="button" data-google>${GOOGLE}Continuer avec Google</button>` : ""}
-      ${c.google && modes.length ? '<div class="separateur">ou</div>' : ""}
-      ${modes.length ? `
-      <form novalidate data-formulaire-inscription>
-        ${modes.length > 1 ? `<div class="onglets-mode" role="tablist">${modes.map((m) => `<button type="button" role="tab" data-mode="${m}">${MODES[m]}</button>`).join("")}</div>` : ""}
-        <label class="champ" data-champ="email"><span>Adresse email</span><input name="email" type="email" autocomplete="email" inputmode="email" placeholder="vous@exemple.com"><small class="etat"></small></label>
-        <div data-champ="telephone">
-          <label class="champ" data-champ-tel><span>Numéro de téléphone</span>
-            <div class="ligne-code"><input name="telephone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+${echapper(indicatifDefaut)} 07 00 00 00 00"><button class="bouton bouton-ligne" type="button" data-envoyer-code>Recevoir le code</button></div>
+        </section>
+
+        <section class="etape-inscription" data-etape="identite">
+          ${modes.length > 1 ? `<div class="onglets-mode" role="tablist">${modes.map((m) => `<button type="button" role="tab" data-mode="${m}">${MODES[m]}</button>`).join("")}</div>` : ""}
+          <label class="champ" data-champ="email"><span>Adresse email</span><input name="email" type="email" autocomplete="email" inputmode="email" placeholder="vous@exemple.com"><small class="etat"></small></label>
+          <div data-champ="telephone">
+            <label class="champ" data-champ-tel><span>Numéro de téléphone</span>
+              <div class="ligne-code"><input name="telephone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+${echapper(indicatifDefaut)} 07 00 00 00 00"><button class="bouton bouton-ligne" type="button" data-envoyer-code>Recevoir le code</button></div>
+              <small class="etat"></small></label>
+            <label class="champ" data-champ-code hidden><span>Code reçu par SMS</span><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 chiffres"><small class="etat"></small></label>
+          </div>
+          <div data-champ="identifiant">
+            <label class="champ"><span>Nom d'utilisateur</span><input name="identifiant" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ex. awa.kone"><small class="etat"></small></label>
+            <p class="avertissement">Sans email ni téléphone, un mot de passe oublié ne pourra pas être récupéré : notez-le bien.</p>
+          </div>
+        </section>
+
+        <section class="etape-inscription" data-etape="telephone">
+          <label class="champ" data-coord-tel><span>${libelle("telephone", "Téléphone")}</span>
+            <div class="ligne-tel"><input name="indicatif" inputmode="tel" maxlength="5" aria-label="Code pays" value="${indicatifDefaut ? `+${echapper(indicatifDefaut)}` : ""}" placeholder="+225"><input name="telephone_contact" type="tel" autocomplete="tel-national" inputmode="tel" placeholder="07 00 00 00 00" aria-label="Numéro de téléphone"></div>
             <small class="etat"></small></label>
-          <label class="champ" data-champ-code hidden><span>Code reçu par SMS</span><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 chiffres"><small class="etat"></small></label>
-        </div>
-        <div data-champ="identifiant">
-          <label class="champ"><span>Nom d'utilisateur</span><input name="identifiant" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ex. awa.kone"><small class="etat"></small></label>
-          <p class="avertissement">Sans email ni téléphone, un mot de passe oublié ne pourra pas être récupéré : notez-le bien.</p>
-        </div>
-        ${coordonnees}
-        <label class="champ"><span>Votre nom <small>(facultatif)</small></span><input name="nom" autocomplete="name" maxlength="80"><small class="etat"></small></label>
-        <label class="champ" data-champ-mdp><span>Mot de passe</span><input name="mot_de_passe" type="password" autocomplete="new-password" minlength="${minimum}"><small class="etat">${minimum} caractères au moins.</small></label>
-        <label class="champ" data-champ-confirmation><span>Confirmez le mot de passe</span><input name="confirmation" type="password" autocomplete="new-password"><small class="etat"></small></label>
+        </section>
+
+        <section class="etape-inscription" data-etape="mdp">
+          <label class="champ" data-champ-mdp><span>Mot de passe</span><input name="mot_de_passe" type="password" autocomplete="new-password" minlength="${minimum}"><span class="jauge" aria-hidden="true"><i data-jauge></i></span><small class="etat">${minimum} caractères au moins.</small></label>
+          <label class="champ" data-champ-confirmation><span>Confirmez le mot de passe</span><input name="confirmation" type="password" autocomplete="new-password"><small class="etat"></small></label>
+        </section>
+
         <label class="piege" aria-hidden="true">Site web <input name="site_web" tabindex="-1" autocomplete="off"></label>
         <p class="erreur-generale" data-erreur hidden></p>
-        <button class="bouton bouton-or bouton-grand" type="submit">Créer mon compte</button>
-      </form>` : ""}
+        <div class="actions-etape">
+          <button class="bouton bouton-ligne" type="button" data-retour>Retour</button>
+          <button class="bouton bouton-or" type="submit" data-suivant>Continuer</button>
+        </div>
+      </form>
+      ${c.google ? `<div class="separateur">ou</div><button class="bouton bouton-ligne google" type="button" data-google>${GOOGLE}Continuer avec Google</button>` : ""}
       <p class="basculer">Déjà un compte ? <button type="button" data-vers-connexion>Se connecter</button></p>`;
+    }
 
     zone.querySelector("[data-vers-connexion]").addEventListener("click", () => ouvrir("connexion"));
     zone.querySelector("[data-google]")?.addEventListener("click", async () => {
@@ -454,41 +487,90 @@
       champ.querySelector(".etat").textContent = texte || "";
     };
     const champDe = (nom) => form.querySelector(`[name="${nom}"]`).closest(".champ");
+    const montrerErreur = (texte) => { const p = form.querySelector("[data-erreur]"); p.textContent = texte; p.hidden = !texte; };
     const pris = {};
+
+    // --- Étapes ---------------------------------------------------------------------------------
+    const etapesVisibles = () => ["nom",
+      ...(estDemande("pays") || estDemande("ville") ? ["lieu"] : []),
+      "identite",
+      ...(estDemande("telephone") && mode !== "telephone" ? ["telephone"] : []),
+      "mdp"];
+    let courante = "nom";
+    const prenom = () => (form.elements.nom.value.trim().split(/\s+/)[0] || "").slice(0, 30);
+    // Ce que Mbiling demande à chaque étape (et une ligne d'aide).
+    const questions = {
+      nom: () => ["Bonjour, je suis Mbiling. Comment vous appelez-vous ?", "Quelques questions, et votre espace est prêt."],
+      lieu: () => [prenom() ? `Enchanté, ${prenom()} ! Où êtes-vous ?` : "Enchanté ! Où êtes-vous ?",
+        "Pour l'heure et les moyens de paiement de votre pays."],
+      identite: () => ["Avec quoi voulez-vous vous connecter ?", "C'est ce que vous taperez pour entrer dans Mbiling."],
+      telephone: () => [`À quel numéro peut-on vous joindre${prenom() ? `, ${prenom()}` : ""} ?`,
+        "Le code pays suit votre pays ; vous pouvez le changer."],
+      mdp: () => ["Dernière question : choisissez votre mot de passe.", `${minimum} caractères au moins. Plus il est long, plus il est sûr.`],
+    };
+    // Réponses déjà données, en pastilles : un clic ramène à la question.
+    const reponseDe = (nom) => {
+      if (nom === "nom") return form.elements.nom.value.trim();
+      if (nom === "lieu") return [form.elements.pays?.selectedOptions[0]?.textContent, form.elements.ville?.value.trim()].filter(Boolean).join(" · ");
+      if (nom === "identite") return form.elements[mode]?.value.trim();
+      if (nom === "telephone") { const n = form.elements.telephone_contact.value.trim(); return n ? `${indicatifChoisi()} ${n}` : ""; }
+      return "";
+    };
+    let saisieQuestion = null;
+    const poserQuestion = (nom) => {
+      const [texte, aide] = questions[nom]();
+      const bulle = form.querySelector(".bulle-mbiling");
+      const q = form.querySelector("[data-question]");
+      const a = form.querySelector("[data-aide]");
+      clearTimeout(saisieQuestion);
+      if (mouvementReduit()) { q.textContent = texte; a.textContent = aide; return; }
+      bulle.classList.add("ecrit");
+      q.textContent = ""; a.textContent = "";
+      saisieQuestion = setTimeout(() => {
+        bulle.classList.remove("ecrit");
+        q.textContent = texte; a.textContent = aide;
+        bulle.classList.remove("apparait"); void bulle.offsetWidth; bulle.classList.add("apparait");
+      }, 520);
+    };
+    const afficherEtape = (nom, focus = true) => {
+      const liste = etapesVisibles();
+      const avant = liste.indexOf(courante);
+      courante = nom;
+      const rang = liste.indexOf(nom);
+      form.querySelectorAll("[data-etape]").forEach((s) => {
+        s.hidden = s.dataset.etape !== nom;
+        s.classList.remove("vers-avant", "vers-arriere");
+        if (!s.hidden && avant !== rang) s.classList.add(rang > avant ? "vers-avant" : "vers-arriere");
+      });
+      form.querySelector("[data-numero-etape]").textContent = `${rang + 1} / ${liste.length}`;
+      form.querySelector("[data-segments]").innerHTML = liste.map((_, i) => `<i class="${i < rang ? "fait" : i === rang ? "courant" : ""}"></i>`).join("");
+      form.querySelector("[data-reponses]").innerHTML = liste.slice(0, rang).map((e) => [e, reponseDe(e)]).filter(([, v]) => v)
+        .map(([e, v]) => `<button type="button" class="pastille-reponse" data-revenir="${e}" title="Modifier">${echapper(v)}</button>`).join("");
+      if (avant !== rang || !form.querySelector("[data-question]").textContent) poserQuestion(nom);
+      form.querySelector("[data-retour]").hidden = rang === 0;
+      form.querySelector("[data-suivant]").textContent = rang === liste.length - 1 ? "Créer mon compte" : "Continuer →";
+      montrerErreur("");
+      if (focus) {
+        const section = form.querySelector(`[data-etape="${nom}"]`);
+        [...section.querySelectorAll("input, select")].find((el) => !el.closest("[hidden]"))?.focus();
+      }
+    };
+    const etapeDuChamp = (nom) => {
+      if (["pays", "ville"].includes(nom)) return "lieu";
+      if (["indicatif", "telephone_contact"].includes(nom)) return mode === "telephone" ? "lieu" : "telephone";
+      if (["mot_de_passe", "confirmation"].includes(nom)) return "mdp";
+      if (nom === "nom") return "nom";
+      return "identite";
+    };
 
     const choisirMode = (m) => {
       mode = m;
       form.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.mode === m)));
       form.querySelectorAll("[data-champ]").forEach((el) => { el.hidden = el.dataset.champ !== m; });
-      // En inscription par téléphone, le numéro vérifié par SMS sert de téléphone.
-      const tel = form.querySelector("[data-coord-tel]");
-      if (tel) tel.hidden = m === "telephone";
-      form.querySelector("[data-erreur]").hidden = true;
+      montrerErreur("");
+      afficherEtape(courante, false);  // le nombre d'étapes change (téléphone vérifié par SMS)
     };
-    form.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => choisirMode(b.dataset.mode)));
-    choisirMode(mode);
-
-    // « Déjà pris ? » pendant la saisie : réponse claire tout de suite.
-    let attente = null;
-    let demande = 0;
-    const verifier = (nom) => {
-      const champ = champDe(nom);
-      const valeur = form.elements[nom].value.trim();
-      clearTimeout(attente);
-      delete pris[nom];
-      if (!valeur) { etat(champ, "", ""); return; }
-      etat(champ, "", "Vérification…");
-      attente = setTimeout(async () => {
-        const numero = ++demande;
-        const r = await fetch(`/management/public/inscription/disponible?champ=${nom}&valeur=${encodeURIComponent(valeur)}`, { cache: "no-store" })
-          .then((x) => x.json()).catch(() => null);
-        if (numero !== demande || !r) { if (!r) etat(champ, "", ""); return; }
-        if (r.erreur) { etat(champ, "", r.erreur); return; }
-        if (r.disponible) etat(champ, "ok", nom === "identifiant" ? "Ce nom est libre." : "C'est bon, aucun compte ne l'utilise.");
-        else { pris[nom] = r.message; etat(champ, "erreur", r.message); }
-      }, 450);
-    };
-    ["email", "identifiant", "telephone"].forEach((nom) => form.elements[nom]?.addEventListener("input", () => verifier(nom)));
+    form.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => { choisirMode(b.dataset.mode); form.elements[b.dataset.mode]?.focus(); }));
 
     // Le code pays suit le pays choisi (il reste modifiable).
     const indicatifChoisi = () => {
@@ -503,7 +585,34 @@
       if (form.elements.telephone) form.elements.telephone.placeholder = `+${option?.dataset.indicatif || ""} 07 00 00 00 00`;
       etat(champDe("pays"), "", "");
     });
-    ["ville", "telephone_contact"].forEach((nom) => form.elements[nom]?.addEventListener("input", () => etat(champDe(nom), "", "")));
+    ["ville", "telephone_contact", "indicatif"].forEach((nom) => form.elements[nom]?.addEventListener("input", () => etat(champDe(nom), "", "")));
+
+    // « Déjà pris ? » pendant la saisie : réponse claire tout de suite.
+    let attente = null;
+    let demande = 0;
+    const disponibilite = async (nom, valeur) => fetch(
+      `/management/public/inscription/disponible?champ=${nom}&valeur=${encodeURIComponent(valeur)}`, { cache: "no-store" })
+      .then((x) => x.json()).catch(() => null);
+    const montrerDisponibilite = (nom, r) => {
+      const champ = champDe(nom);
+      if (!r) { etat(champ, "", ""); return true; }
+      if (r.erreur) { etat(champ, "erreur", r.erreur); return false; }
+      if (r.disponible) { etat(champ, "ok", nom === "identifiant" ? "Ce nom est libre." : "C'est bon, aucun compte ne l'utilise."); return true; }
+      pris[nom] = r.message; etat(champ, "erreur", r.message); return false;
+    };
+    const verifier = (nom) => {
+      const valeur = form.elements[nom].value.trim();
+      clearTimeout(attente);
+      delete pris[nom];
+      if (!valeur) { etat(champDe(nom), "", ""); return; }
+      etat(champDe(nom), "", "Vérification…");
+      attente = setTimeout(async () => {
+        const numero = ++demande;
+        const r = await disponibilite(nom, valeur);
+        if (numero === demande) montrerDisponibilite(nom, r);
+      }, 450);
+    };
+    ["email", "identifiant", "telephone"].forEach((nom) => form.elements[nom]?.addEventListener("input", () => verifier(nom)));
 
     const mdp = form.elements.mot_de_passe;
     const conf = form.elements.confirmation;
@@ -511,14 +620,22 @@
       const champ = champDe("mot_de_passe");
       if (!mdp.value) etat(champ, "", `${minimum} caractères au moins.`);
       else if (mdp.value.length < minimum) etat(champ, "erreur", `Encore ${minimum - mdp.value.length} caractère(s) au moins.`);
-      else etat(champ, "ok", "Longueur suffisante.");
+      else etat(champ, "ok", ["Correct.", "Correct.", "Bien.", "Solide.", "Excellent !"][Math.min(4, Number(jauge?.dataset.niveau || 0))]);
       if (conf.value) etat(champDe("confirmation"), conf.value === mdp.value ? "ok" : "erreur",
         conf.value === mdp.value ? "Les deux mots de passe sont identiques." : "Les deux mots de passe sont différents.");
     };
+    const jauge = form.querySelector("[data-jauge]");
+    const mesurer = () => {
+      const v = mdp.value;
+      const points = !v ? 0 : Math.min(4, (v.length >= minimum) + (v.length >= minimum + 4) + (/[a-z]/.test(v) && /[A-Z]/.test(v))
+        + /\d/.test(v) + /[^\w\s]/.test(v));
+      jauge.style.width = `${(points / 4) * 100}%`;
+      jauge.dataset.niveau = String(points);
+    };
+    mdp.addEventListener("input", mesurer);
     mdp.addEventListener("input", verifierMdp);
     conf.addEventListener("input", verifierMdp);
 
-    const montrerErreur = (texte) => { const p = form.querySelector("[data-erreur]"); p.textContent = texte; p.hidden = !texte; };
     const poster = (url, corps) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(corps) })
       .then(async (r) => ({ statut: r.status, corps: await r.json().catch(() => ({})) }))
       .catch(() => ({ statut: 0, corps: { erreur: "Connexion impossible. Vérifiez votre accès à internet et réessayez." } }));
@@ -544,33 +661,98 @@
       }
     });
 
+    // Contrôle d'une étape avant de passer à la suivante (le serveur refait tout à la fin).
+    const refuser = (nom, texte) => { etat(champDe(nom), "erreur", texte); form.elements[nom].focus(); return false; };
+    const etapeValide = async (nom) => {
+      if (nom === "lieu") {
+        if (form.elements.pays && obligatoire("pays") && !form.elements.pays.value) return refuser("pays", "Choisissez votre pays.");
+        const ville = form.elements.ville?.value.trim() || "";
+        if (form.elements.ville && obligatoire("ville") && !ville) return refuser("ville", "Indiquez votre ville.");
+        if (ville && !/^[^\d_]*\p{L}[^\d_]*$/u.test(ville)) return refuser("ville", "Écrivez le nom de votre ville en lettres.");
+      }
+      if (nom === "identite") {
+        const valeur = form.elements[mode].value.trim();
+        if (!valeur) return refuser(mode, mode === "email" ? "Indiquez votre adresse email." : mode === "telephone" ? "Indiquez votre numéro." : "Choisissez un nom d'utilisateur.");
+        if (pris[mode]) return refuser(mode, pris[mode]);
+        if (mode === "telephone") {
+          if (form.querySelector("[data-champ-code]").hidden) return refuser("telephone", "Demandez d'abord le code par SMS.");
+          if (!/^\d{6}$/.test(form.elements.code.value.trim())) { etat(form.querySelector("[data-champ-code]"), "erreur", "Écrivez les 6 chiffres reçus."); form.elements.code.focus(); return false; }
+          return true;
+        }
+        clearTimeout(attente);
+        etat(champDe(mode), "", "Vérification…");
+        const r = await disponibilite(mode, valeur);
+        if (!montrerDisponibilite(mode, r)) { form.elements[mode].focus(); return false; }
+        if (r && r.format === false) return refuser(mode, r.message);
+      }
+      if (nom === "telephone") {
+        const numero = form.elements.telephone_contact.value.trim();
+        if (obligatoire("telephone") && !numero) return refuser("telephone_contact", "Indiquez votre numéro de téléphone.");
+        if (numero && (numero.replace(/\D/g, "").length < 6)) return refuser("telephone_contact", "Ce numéro paraît trop court.");
+        if (numero && !/^\+?\d{1,4}$/.test(indicatifChoisi().replace(/\s/g, ""))) return refuser("indicatif", "Le code pays s'écrit comme +225.");
+      }
+      if (nom === "mdp") {
+        if (mdp.value.length < minimum) { verifierMdp(); mdp.focus(); return false; }
+        if (mdp.value !== conf.value) { etat(champDe("confirmation"), "erreur", "Les deux mots de passe sont différents."); conf.focus(); return false; }
+      }
+      return true;
+    };
+
+    form.querySelector("[data-reponses]").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-revenir]");
+      if (b) afficherEtape(b.dataset.revenir);
+    });
+    form.querySelector("[data-retour]").addEventListener("click", () => {
+      const liste = etapesVisibles();
+      afficherEtape(liste[Math.max(0, liste.indexOf(courante) - 1)]);
+    });
+
+    let occupe = false;
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (occupe) return;
       montrerErreur("");
-      if (pris[mode]) { montrerErreur(pris[mode]); return; }
-      if (mdp.value.length < minimum) { verifierMdp(); mdp.focus(); return; }
-      if (mdp.value !== conf.value) { etat(champDe("confirmation"), "erreur", "Les deux mots de passe sont différents."); conf.focus(); return; }
-      const bouton = form.querySelector('[type="submit"]');
+      const bouton = form.querySelector("[data-suivant]");
+      occupe = true;
       bouton.disabled = true;
+      const valide = await etapeValide(courante);
+      const liste = etapesVisibles();
+      if (!valide || courante !== liste[liste.length - 1]) {
+        occupe = false;
+        bouton.disabled = false;
+        if (valide) afficherEtape(liste[liste.indexOf(courante) + 1]);
+        return;
+      }
       bouton.textContent = "Création du compte…";
       const corps = { mode, [mode]: form.elements[mode].value, nom: form.elements.nom.value, mot_de_passe: mdp.value,
         code: form.elements.code?.value || "", site_web: form.elements.site_web.value,
         pays: form.elements.pays?.value || "", ville: form.elements.ville?.value || "",
-        indicatif: indicatifChoisi(), telephone_contact: form.elements.telephone_contact?.value || "" };
+        indicatif: indicatifChoisi(), telephone_contact: mode === "telephone" ? "" : (form.elements.telephone_contact?.value || "") };
       const r = await poster("/management/public/inscription", corps);
+      occupe = false;
       bouton.disabled = false;
       bouton.textContent = "Créer mon compte";
       if (r.statut === 201) {
         memoriser("mbiling-identifiant", { v: r.corps.identifiant });
-        zone.innerHTML = `<div class="reussite"><b>Votre compte est créé.</b><p class="sous-titre">${
+        const eclats = Array.from({ length: 18 }, (_, i) => `<i style="--a:${i * 20}deg;--d:${70 + (i % 3) * 22}px"></i>`).join("");
+        zone.innerHTML = `<div class="reussite"><div class="eclat">${EMBLEME}<span class="eclats">${eclats}</span></div>
+          <b>${prenom() ? `Bienvenue, ${echapper(prenom())} !` : "Bienvenue !"}</b><p class="sous-titre">Votre compte est créé. ${
           r.corps.verification_email ? "Connectez-vous : un email vous demandera ensuite de confirmer votre adresse." : "Connectez-vous avec votre mot de passe pour entrer dans Mbiling."}</p></div>`;
-        setTimeout(() => ouvrir("connexion"), 1400);
+        setTimeout(() => ouvrir("connexion"), mouvementReduit() ? 1400 : 2600);
         return;
       }
-      const champ = r.corps.champ && (r.corps.champ === "code" ? form.querySelector("[data-champ-code]") : champDe(r.corps.champ === mode ? mode : r.corps.champ));
-      if (champ) { etat(champ, "erreur", r.corps.erreur); champ.querySelector("input, select")?.focus(); }
-      else montrerErreur(r.corps.erreur || "La création du compte a échoué. Réessayez dans un instant.");
+      // Erreur du serveur : retour à l'étape du champ en cause.
+      const nomChamp = r.corps.champ;
+      if (nomChamp) {
+        afficherEtape(etapeDuChamp(nomChamp), false);
+        const champ = nomChamp === "code" ? form.querySelector("[data-champ-code]") : form.querySelector(`[name="${nomChamp}"]`)?.closest(".champ");
+        if (champ) { etat(champ, "erreur", r.corps.erreur); champ.querySelector("input, select")?.focus(); return; }
+      }
+      montrerErreur(r.corps.erreur || "La création du compte a échoué. Réessayez dans un instant.");
     });
+
+    choisirMode(mode);
+    afficherEtape("nom");
   }
 
   const annee = document.getElementById("annee");
