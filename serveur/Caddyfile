@@ -16,9 +16,101 @@
 		respond "ok" 200
 	}
 
+	# Site public (dossier site/ du dépôt, monté en lecture seule) : c'est la racine pour un visiteur.
+	# Un compte déjà connecté (cookie de session de Mbiling Web) arrive directement dans Mbiling Web.
+	# Le site reste ouvert à tous sous /site/ ; ses offres et liens viennent de Management.
+	@visiteur {
+		path /
+		not header_regexp session Cookie (^|;\s*)(__Host-|__Secure-)?mbiling_session_at=
+	}
+	handle @visiteur {
+		root * /srv/site
+		rewrite * /index.html
+		file_server
+	}
+	@pages_site path /tarifs /telecharger /mentions-legales /confidentialite /conditions
+	handle @pages_site {
+		root * /srv/site
+		rewrite * {path}.html
+		file_server
+	}
+	handle /site/donnees.json {
+		rewrite * /management/public/site.json
+		reverse_proxy management:8100
+	}
+	handle /site {
+		redir * /site/ 308
+	}
+	handle /site/* {
+		# Sources des pages et script de construction : jamais servis (« uri » passe avant « respond »).
+		@prive path /site/sources/* /site/construire.py /sources/* /construire.py
+		respond @prive 404
+		uri strip_prefix /site
+		root * /srv/site
+		file_server
+	}
+
 	# Les routes d'administration du Relais ne sortent jamais du serveur.
 	handle /interne/* {
 		respond 404
+	}
+
+	# Serveur de comptes (phase 1) : seules les pages des utilisateurs du royaume « mbiling »
+	# sortent. L'administration et le royaume d'administration (master) restent internes : on
+	# les ouvre par un tunnel SSH vers 127.0.0.1:MBILING_COMPTES_PORT_ADMIN.
+	handle /comptes/* {
+		@comptes_interne path /comptes/admin /comptes/admin/* /comptes/realms/master /comptes/realms/master/*
+		# « respond » passe avant « reverse_proxy » dans l'ordre des directives de Caddy.
+		respond @comptes_interne 404
+		reverse_proxy comptes:8080
+	}
+
+	# Management : l'espace d'administration (accès réservé, vérifié par le service lui-même).
+	@management path /management /management/*
+	handle @management {
+		reverse_proxy management:8100
+	}
+	# Page d'état publique des services (1e.4), servie par Management sans connexion.
+	handle /etat {
+		reverse_proxy management:8100
+	}
+	# État d'abonnement du compte connecté (1b.2), pour le bandeau de Mbiling Web.
+	handle /mbiling/abonnement {
+		reverse_proxy orchestrateur:8120
+	}
+	# Crédits d'IA du mois de l'organisation du compte connecté (1b.7), pour le Centre de contrôle.
+	handle /mbiling/consommation {
+		reverse_proxy orchestrateur:8120
+	}
+	# Paramètres du compte de Mbiling Web : plan, droits, abonnement et crédits de l'organisation.
+	handle /mbiling/compte {
+		reverse_proxy orchestrateur:8120
+	}
+	@compte path /compte /compte/*
+	handle @compte {
+		reverse_proxy compte:8110
+	}
+	# Déconnexion poussée : seul le serveur de comptes l'envoie, par le réseau interne.
+	handle /auth/backchannel-logout {
+		respond 404
+	}
+
+	# Adresses publiques entrantes (1d.4) : /entrant/<organisation>/webhooks/<nom> va au récepteur de
+	# webhooks (port 8644) de la cellule de l'organisation. L'orchestrateur choisit (et réveille) la
+	# cellule ; chaque webhook vérifie sa signature dans la cellule.
+	handle_path /entrant/* {
+		route {
+			request_header -X-Mbiling-Cellule
+			forward_auth orchestrateur:8120 {
+				uri /aiguiller-entrant
+				copy_headers X-Mbiling-Cellule
+			}
+			uri path_regexp ^/[^/]+ ""
+			# WhatsApp officiel (API Cloud de Meta, 1d.2) a son propre récepteur dans la cellule.
+			@whatsapp path /whatsapp/*
+			reverse_proxy @whatsapp {http.request.header.X-Mbiling-Cellule}:8090
+			reverse_proxy {http.request.header.X-Mbiling-Cellule}:8644
+		}
 	}
 
 	# Les Mains (PC de l'utilisateur) se connectent au Relais en WebSocket.
@@ -26,8 +118,19 @@
 		reverse_proxy relais:8000
 	}
 
-	# Tout le reste va à la cellule (API et WebSocket du Desktop, protégés par son jeton).
+	# Tout le reste va à la cellule de l'organisation du compte (API et WebSocket du Desktop, protégés
+	# par la cellule elle-même). L'orchestrateur choisit la cellule (et la réveille au besoin) ; le
+	# client ne peut pas la choisir : son propre en-tête X-Mbiling-Cellule est d'abord retiré.
+	# « route » garde l'ordre écrit : sinon Caddy passe request_header APRÈS forward_auth et
+	# effacerait l'en-tête que l'orchestrateur vient de poser.
 	handle {
-		reverse_proxy cellule:9119
+		route {
+			request_header -X-Mbiling-Cellule
+			forward_auth orchestrateur:8120 {
+				uri /aiguiller
+				copy_headers X-Mbiling-Cellule
+			}
+			reverse_proxy {http.request.header.X-Mbiling-Cellule}:9119
+		}
 	}
 }

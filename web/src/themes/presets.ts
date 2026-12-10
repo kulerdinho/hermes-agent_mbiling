@@ -65,20 +65,49 @@ export function webPresetFromShared(
 // Themes
 // ---------------------------------------------------------------------------
 
+/** Mbiling look: neutral greys for structure, the brand gold only as an accent
+ *  (logo, active item, focus). Inter when installed, else the platform UI font. */
+const MBILING_TYPOGRAPHY: ThemeTypography = {
+  fontSans:
+    '"InterVariable", "Inter", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif',
+  fontMono: SYSTEM_MONO,
+  baseSize: "14px",
+  lineHeight: "1.5",
+  letterSpacing: "0",
+};
+
+/** Mbiling (default): warm charcoal canvas, slightly lighter panels, the brand's
+ *  gold-peach accent. Panels/cards/borders derive from the palette (index.css). */
 export const defaultTheme: DashboardTheme = {
   name: "default",
-  label: "Mbiling Teal",
-  description: "Classic dark teal — the canonical Mbiling look",
+  label: "Mbiling",
+  description: "Sombre et chaleureux, accent or Mbiling",
   palette: {
-    background: { hex: "#041c1c", alpha: 1 },
-    midground: { hex: "#ffe6cb", alpha: 1 },
+    background: { hex: "#141317", alpha: 1 },
+    midground: { hex: "#ece8ee", alpha: 1 },
     foreground: { hex: "#ffffff", alpha: 0 },
-    warmGlow: "rgba(255, 189, 56, 0.35)",
-    noiseOpacity: 1,
+    warmGlow: "rgba(227, 173, 106, 0.35)",
+    noiseOpacity: 0,
   },
-  typography: DEFAULT_TYPOGRAPHY,
-  layout: DEFAULT_LAYOUT,
-  terminalBackground: "#000000",
+  typography: MBILING_TYPOGRAPHY,
+  layout: { radius: "0.75rem", density: "comfortable" },
+  terminalBackground: "#121115",
+};
+
+export const mbilingLightTheme: DashboardTheme = {
+  name: "mbiling-clair",
+  label: "Mbiling clair",
+  description: "La même interface, en clair",
+  palette: {
+    background: { hex: "#f4f3f1", alpha: 1 },
+    midground: { hex: "#1c1a1f", alpha: 1 },
+    foreground: { hex: "#ffffff", alpha: 0 },
+    warmGlow: "rgba(176, 132, 40, 0.35)",
+    noiseOpacity: 0,
+  },
+  typography: MBILING_TYPOGRAPHY,
+  layout: { radius: "0.75rem", density: "comfortable" },
+  terminalBackground: "#1b1a1e",
 };
 
 export const midnightTheme: DashboardTheme = {
@@ -229,12 +258,12 @@ export const nousBlueTheme: DashboardTheme = {
  */
 export const defaultLargeTheme: DashboardTheme = {
   name: "default-large",
-  label: "Mbiling Teal (Large)",
-  description: "Mbiling Teal with bigger fonts and roomier spacing",
+  label: "Mbiling (grand)",
+  description: "Mbiling, texte plus grand et plus aéré",
   palette: defaultTheme.palette,
   typography: {
-    ...DEFAULT_TYPOGRAPHY,
-    baseSize: "18px",
+    ...MBILING_TYPOGRAPHY,
+    baseSize: "16px",
     lineHeight: "1.65",
   },
   layout: {
@@ -245,6 +274,7 @@ export const defaultLargeTheme: DashboardTheme = {
 
 export const BUILTIN_THEMES: Record<string, DashboardTheme> = {
   default: defaultTheme,
+  "mbiling-clair": mbilingLightTheme,
   "default-large": defaultLargeTheme,
   "nous-blue": nousBlueTheme,
   midnight: midnightTheme,

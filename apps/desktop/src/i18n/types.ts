@@ -973,6 +973,8 @@ export interface Translations extends NoticeTranslations {
     }
     about: { updates: string; channel: UpdateChannelCopy }
     config: {
+      /** Note under a setting the Mbiling administrator imposes (optional: falls back to English). */
+      managedByAdmin?: string
       minimizeToTrayTitle: string
       minimizeToTrayDesc: string
       minimizeToTrayUnavailable: string

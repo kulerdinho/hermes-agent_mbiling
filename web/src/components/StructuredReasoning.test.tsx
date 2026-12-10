@@ -21,7 +21,7 @@ describe("StructuredReasoning", () => {
     expect(html).toContain("prose");
     expect(html).toContain("Action");
     expect(html).toContain("tool_call");
-    expect(html).toContain("Result");
+    expect(html).toContain("Résultat");
     expect(html).toContain("{&quot;ok&quot;:true}");
   });
 });

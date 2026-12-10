@@ -88,7 +88,7 @@ afterEach(async () => {
 describe("page header ownership", () => {
   it("keeps the actual Channels restart action on a direct load", async () => {
     await renderAt("/channels");
-    expect(header().textContent).toContain("Restart gateway");
+    expect(header().textContent).toContain("Redémarrer la passerelle");
   });
 
   it("replaces all slots on navigation and clears them for an empty route", async () => {
@@ -97,11 +97,11 @@ describe("page header ownership", () => {
     expect(header().textContent).toContain("Other page");
     expect(header().textContent).toContain("Other detail");
     expect(header().textContent).toContain("Other action");
-    expect(header().textContent).not.toContain("Restart gateway");
+    expect(header().textContent).not.toContain("Redémarrer la passerelle");
     await click("Empty");
     expect(header().textContent).toBe("/empty");
     await click("Channels");
-    expect(header().textContent).toContain("Restart gateway");
+    expect(header().textContent).toContain("Redémarrer la passerelle");
     expect(header().textContent).not.toContain("Other action");
   });
 
@@ -109,7 +109,7 @@ describe("page header ownership", () => {
     await renderAt("/files");
     expect(header().textContent).toContain("/srv/files");
     await click("Channels");
-    expect(header().textContent).toContain("Restart gateway");
+    expect(header().textContent).toContain("Redémarrer la passerelle");
     expect(header().textContent).not.toContain("/srv/files");
   });
 

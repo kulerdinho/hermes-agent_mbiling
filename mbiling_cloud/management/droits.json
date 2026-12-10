@@ -1,0 +1,154 @@
+{
+  "_note": "Rôles de Management et leurs permissions (valeurs de départ). Les rôles sont des rôles du royaume « mbiling » du serveur de comptes. « * » = toutes les permissions. « comptes.suspendre_management » (suspendre un compte qui a lui-même un rôle Management) n'est donné qu'au Super-admin. « securite_defauts » : valeurs de départ de l'écran « Sécurité » (ensuite réglées dans Management). « taches_secondes » : rythme de la copie du journal des comptes et des suppressions de comptes échues. « surveillance_defauts » : seuils et rappel de départ de l'écran « Surveillance » (ensuite réglés dans Management). « surveillance_services » : services vérifiés à chaque tour (adresse interne ; une réponse sous 500 = en marche), affichés sur la page d'état publique /etat. « surveillance_disques » : dossiers dont le disque est mesuré. « sauvegarde_defauts » : durées de conservation de départ des sauvegardes (jours pour les complètes, heures pour celles des bases), ensuite réglées dans Management → Surveillance. « abonnement_defauts » : durées de départ des états d'abonnement (essai, rappel, grâce, suspension ; en jours), ensuite réglées dans Management → Abonnements. « registre_lignes » : écritures montrées par l'écran Registre ; « registre_devise_defaut » : devise proposée pour une écriture manuelle. « paiements_defauts » : réglages de départ des paiements en ligne (fournisseur actif, « aucun » = fermé ; durée payée par paiement en jours ; attente avant rapprochement en minutes), ensuite réglés dans Management → Paiements. « pawapay_defauts » : réglages de départ de l'adaptateur pawaPay (environnement sandbox ou production, langue de la page de paiement, motif affiché, pays imposé facultatif, délai des appels, adresses de l'API) ; le jeton d'API se saisit dans Management → Paiements, chiffré. « site_defauts » : valeurs de départ de l'écran « Site public » (ensuite réglées dans Management). « facturation_defauts » : mentions de départ des reçus (émetteur, adresse, identifiants légaux, mentions), ensuite réglées dans Management → Registre.",
+  "session_minutes": 480,
+  "journal_lignes": 200,
+  "comptes_recherche_max": 50,
+  "compte_journal_lignes": 50,
+  "roles": {
+    "management-superadmin": {
+      "libelle": "Super-admin",
+      "permissions": [
+        "*"
+      ]
+    },
+    "management-admin": {
+      "libelle": "Admin",
+      "permissions": [
+        "accueil.voir",
+        "email.voir",
+        "email.modifier",
+        "journal.voir",
+        "comptes.voir",
+        "comptes.suspendre",
+        "securite.voir",
+        "securite.modifier",
+        "cellules.voir",
+        "cellules.modifier",
+        "surveillance.voir",
+        "surveillance.modifier",
+        "plans.voir",
+        "plans.modifier",
+        "abonnements.voir",
+        "abonnements.modifier",
+        "registre.voir",
+        "registre.ecrire",
+        "consommation.voir",
+        "consommation.modifier",
+        "site.voir",
+        "site.modifier"
+      ]
+    },
+    "management-support": {
+      "libelle": "Support",
+      "permissions": [
+        "accueil.voir",
+        "email.voir",
+        "journal.voir",
+        "comptes.voir",
+        "securite.voir",
+        "cellules.voir",
+        "surveillance.voir",
+        "plans.voir",
+        "abonnements.voir",
+        "registre.voir",
+        "consommation.voir",
+        "site.voir"
+      ]
+    },
+    "management-lecteur": {
+      "libelle": "Lecteur",
+      "permissions": [
+        "accueil.voir",
+        "email.voir"
+      ]
+    }
+  },
+  "site_defauts": {
+    "lien_commencer": "/login",
+    "windows_systeme": "Windows 10 ou 11, 64 bits"
+  },
+  "taches_secondes": 60,
+  "securite_defauts": {
+    "double_auth_obligatoire": false,
+    "inscription_ouverte": false,
+    "suppression_jours": 30,
+    "evenements_jours": 365,
+    "reauthentification_minutes": 5,
+    "google_actif": false,
+    "google_client_id": "",
+    "google_creation": false
+  },
+  "surveillance_defauts": {
+    "memoire_pct": 70,
+    "disque_pct": 70,
+    "rappel_minutes": 360,
+    "destinataires": ""
+  },
+  "surveillance_services": [
+    {
+      "nom": "Site et application",
+      "url": "http://passerelle:8090/sante"
+    },
+    {
+      "nom": "Cellule d'accueil",
+      "url": "http://cellule:9119/api/status"
+    },
+    {
+      "nom": "Connexion (serveur de comptes)",
+      "url": "http://comptes:8080/comptes/realms/mbiling/.well-known/openid-configuration"
+    },
+    {
+      "nom": "Mon compte",
+      "url": "http://compte:8110/compte/sante"
+    },
+    {
+      "nom": "Relais des Mains",
+      "url": "http://relais:8000/sante"
+    },
+    {
+      "nom": "Orchestrateur des cellules",
+      "url": "http://orchestrateur:8120/sante"
+    }
+  ],
+  "surveillance_disques": [
+    {
+      "nom": "Données du serveur",
+      "chemin": "/opt/data"
+    }
+  ],
+  "sauvegarde_defauts": {
+    "jours_complete": 14,
+    "heures_bases": 48
+  },
+  "registre_lignes": 200,
+  "registre_devise_defaut": "XOF",
+  "paiements_defauts": {"fournisseur": "aucun", "periode_jours": 30, "attente_minutes": 15},
+  "pawapay_defauts": {"environnement": "sandbox", "langue": "FR", "raison": "Abonnement Mbiling", "pays": "",
+                      "delai_secondes": 30,
+                      "urls": {"sandbox": "https://api.sandbox.pawapay.io", "production": "https://api.pawapay.io"}},
+  "facturation_defauts": {
+    "emetteur": "Mbiling",
+    "adresse": "",
+    "identifiants": "",
+    "mentions": "Reçu de paiement. Conservez-le : il vaut justificatif."
+  },
+  "abonnement_defauts": {
+    "essai_jours": 14,
+    "rappel_jours": 3,
+    "grace_jours": 7,
+    "suspension_jours": 30
+  },
+  "quota_defauts": {
+    "alerte_pourcent": 80
+  },
+  "quota_textes": {
+    "alerte": {
+      "sujet": "Mbiling : {pourcent} % des crédits d'IA de {organisation} utilisés",
+      "corps": "Bonjour,\n\nL'organisation {organisation} a utilisé {credits} crédits d'IA sur les {quota} inclus ce mois-ci ({pourcent} %).\nQuand le quota sera atteint, l'agent ne prendra plus de nouvelle demande jusqu'au 1er du mois prochain.\n\nL'équipe Mbiling"
+    },
+    "atteint": {
+      "sujet": "Mbiling : quota de crédits d'IA atteint pour {organisation}",
+      "corps": "Bonjour,\n\nL'organisation {organisation} a utilisé les {quota} crédits d'IA inclus ce mois-ci. L'agent ne prend plus de nouvelle demande jusqu'au 1er du mois prochain.\nPour continuer dès maintenant, contactez l'équipe Mbiling.\n\nL'équipe Mbiling"
+    }
+  }
+}

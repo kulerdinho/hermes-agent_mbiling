@@ -45,6 +45,11 @@ Git is a platform exception: Windows stages Git for Windows with Bash.
 POSIX targets use system Git. A Mac without Command Line Tools can therefore
 need them for Git-dependent operations.
 
+Mbiling's Mains (the PC side of a Cloud agent) need both on Windows: run
+`node scripts/fetch-portable-git.mjs` and `node scripts/fetch-portable-python.mjs`
+before packaging. They ship as `resources/git` and `resources/python`; the Mains
+put that Python first on Bash's PATH as `python3`/`python` for `execute_code`.
+
 User data remains outside the package. Optional additions use writable PM
 storage and complete Python environment generations, not writes into the app.
 See [Package management](../../website/docs/reference/package-management.md).

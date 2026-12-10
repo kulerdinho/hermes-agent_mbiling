@@ -13,18 +13,18 @@ export interface AuxTaskMeta {
 // not listed here: the backend appends them to `/api/model/auxiliary` with the
 // plugin's own `label`/`hint` and `auxTaskRows` folds them in after these.
 export const BUILTIN_AUX_TASKS: readonly AuxTaskMeta[] = [
-  { key: "vision", label: "Vision", hint: "Image analysis" },
-  { key: "compression", label: "Compression", hint: "Context compaction" },
-  { key: "skills_hub", label: "Skills Hub", hint: "Skill search" },
-  { key: "approval", label: "Approval", hint: "Smart auto-approve" },
-  { key: "mcp", label: "MCP", hint: "MCP tool routing" },
-  { key: "title_generation", label: "Title Gen", hint: "Session titles" },
-  { key: "review", label: "Review", hint: "/review subagent" },
-  { key: "voice_chat", label: "Voice Chat", hint: "Spoken voice-mode replies" },
-  { key: "triage_specifier", label: "Triage Specifier", hint: "Kanban spec fleshing" },
-  { key: "kanban_decomposer", label: "Kanban Decomposer", hint: "Task decomposition" },
-  { key: "profile_describer", label: "Profile Describer", hint: "Auto profile descriptions" },
-  { key: "curator", label: "Curator", hint: "Skill-usage review" },
+  { key: "vision", label: "Vision", hint: "Analyse d'images" },
+  { key: "compression", label: "Compression", hint: "Résumé du contexte" },
+  { key: "skills_hub", label: "Catalogue de compétences", hint: "Recherche de compétences" },
+  { key: "approval", label: "Autorisations", hint: "Approbation automatique intelligente" },
+  { key: "mcp", label: "MCP", hint: "Choix des outils MCP" },
+  { key: "title_generation", label: "Titres", hint: "Titres des conversations" },
+  { key: "review", label: "Relecture", hint: "Sous-agent /review" },
+  { key: "voice_chat", label: "Discussion vocale", hint: "Réponses parlées en mode vocal" },
+  { key: "triage_specifier", label: "Précision des tâches", hint: "Détaille les tâches du tableau" },
+  { key: "kanban_decomposer", label: "Découpage des tâches", hint: "Découpe une tâche en sous-tâches" },
+  { key: "profile_describer", label: "Description des agents", hint: "Décrit automatiquement les agents" },
+  { key: "curator", label: "Curateur", hint: "Revue de l'usage des compétences" },
 ] as const;
 
 /**

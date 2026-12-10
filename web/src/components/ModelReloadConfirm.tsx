@@ -29,13 +29,13 @@ export function ModelReloadConfirm({
 }) {
   const body =
     description ??
-    `Switching to ${model ?? ""} starts a fresh chat. Your current chat stays in your Sessions list and the agent's memory is kept. Reload now to apply it?`;
+    `Passer à ${model ?? ""} ouvre une nouvelle conversation. La conversation en cours reste dans votre liste de conversations et la mémoire de l'agent est conservée. Recharger maintenant pour l'appliquer ?`;
   return (
     <ConfirmDialog
       open={model !== null}
-      title="Switch model?"
+      title="Changer de modèle ?"
       description={notice ? `${body}\n\n⚠ ${notice}` : body}
-      confirmLabel="Reload"
+      confirmLabel="Recharger"
       onConfirm={() => window.location.reload()}
       onCancel={onCancel}
     />

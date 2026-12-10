@@ -1,0 +1,62 @@
+{
+  "_note": "Assistants pas à pas de la page Canaux (1d.3). Une entrée par messagerie : intro, étapes (texte, lien facultatif), note de fin. Les champs à remplir viennent du formulaire lui-même.",
+  "telegram": {
+    "titre": "Utiliser votre propre bot Telegram",
+    "intro": "Connectez un bot qui vous appartient déjà, ou créez-en un dans Telegram avant de remplir ce formulaire.",
+    "etapes": [
+      {"texte": "Ouvrez @BotFather dans Telegram, envoyez /newbot, puis choisissez un nom et un identifiant se terminant par « bot ».", "lien": "https://t.me/BotFather", "libelle_lien": "Ouvrir @BotFather"},
+      {"texte": "Copiez le jeton complet que BotFather vous donne (de la forme 123456789:ABC…) et collez-le dans le champ du jeton ci-dessous."},
+      {"texte": "Écrivez à @userinfobot pour connaître votre identifiant Telegram numérique, puis ajoutez-le aux utilisateurs autorisés pour un accès immédiat.", "lien": "https://t.me/userinfobot", "libelle_lien": "Trouver mon identifiant"},
+      {"texte": "Enregistrez, puis écrivez à votre bot dans Telegram : il répond en quelques secondes."}
+    ],
+    "note": "Vous pouvez laisser la liste des utilisateurs autorisés vide. Mbiling enverra alors à chaque nouvel interlocuteur en message privé un code à approuver depuis la page Appareils."
+  },
+  "discord": {
+    "titre": "Brancher votre bot Discord",
+    "intro": "Il faut une application Discord avec un bot, invitée sur votre serveur.",
+    "etapes": [
+      {"texte": "Ouvrez le portail des développeurs Discord, cliquez sur « New Application » et donnez-lui un nom.", "lien": "https://discord.com/developers/applications", "libelle_lien": "Ouvrir le portail Discord"},
+      {"texte": "Dans l'onglet « Bot », cliquez sur « Reset Token », copiez le jeton et collez-le dans le champ du jeton ci-dessous."},
+      {"texte": "Toujours dans « Bot », activez « Message Content Intent » (sans lui, le bot ne lit pas les messages)."},
+      {"texte": "Dans « OAuth2 → URL Generator », cochez « bot », puis les permissions « Send Messages » et « Read Message History ». Ouvrez l'adresse générée pour inviter le bot sur votre serveur."},
+      {"texte": "Pour limiter l'accès, activez le mode développeur de Discord (Paramètres → Avancés), faites un clic droit sur votre nom, « Copier l'identifiant », et ajoutez-le aux utilisateurs autorisés."}
+    ],
+    "note": "Le bot répond en message privé et sur les salons où il est mentionné."
+  },
+  "slack": {
+    "titre": "Brancher votre application Slack",
+    "intro": "Mbiling se connecte à Slack en « Socket Mode » : aucune adresse publique n'est nécessaire.",
+    "etapes": [
+      {"texte": "Ouvrez la page des applications Slack, « Create New App » → « From scratch », et choisissez votre espace de travail.", "lien": "https://api.slack.com/apps", "libelle_lien": "Ouvrir les applications Slack"},
+      {"texte": "Dans « Socket Mode », activez-le et créez un jeton d'application avec la portée connections:write. Il commence par xapp- : collez-le dans le champ du jeton d'application."},
+      {"texte": "Dans « OAuth & Permissions », ajoutez les portées de bot chat:write, app_mentions:read, im:history, im:read et im:write."},
+      {"texte": "Dans « Event Subscriptions », activez les événements et abonnez le bot à app_mention et message.im."},
+      {"texte": "Installez l'application dans l'espace de travail, copiez le « Bot User OAuth Token » (xoxb-…) et collez-le dans le champ du jeton du bot."},
+      {"texte": "Pour limiter l'accès, ouvrez votre profil Slack, menu « ⋮ » → « Copier l'identifiant du membre », et ajoutez-le aux utilisateurs autorisés."}
+    ],
+    "note": "Après l'installation, écrivez au bot en message direct ou mentionnez-le dans un canal où il a été ajouté."
+  },
+  "whatsapp_cloud": {
+    "titre": "Brancher WhatsApp officiel (API Cloud de Meta)",
+    "intro": "Le mode officiel de WhatsApp pour les entreprises : aucun risque de blocage du numéro, mais il faut un compte Meta Business et un numéro dédié.",
+    "etapes": [
+      {"texte": "Ouvrez le portail des développeurs Meta, créez une application de type « Business » et ajoutez-lui le produit WhatsApp.", "lien": "https://developers.facebook.com/apps", "libelle_lien": "Ouvrir le portail Meta"},
+      {"texte": "Dans WhatsApp → « API Setup », copiez l'identifiant du numéro (Phone number ID) et un jeton d'accès permanent (créé pour un utilisateur système dans les paramètres Business) : collez-les ci-dessous."},
+      {"texte": "Choisissez un jeton de vérification (un mot de passe de votre choix), saisissez-le ci-dessous, puis copiez le secret de l'application (App Secret, dans « Paramètres → Général »)."},
+      {"texte": "Dans WhatsApp → « Configuration » → Webhook, indiquez l'URL de rappel {adresse_publique}/whatsapp/webhook et le même jeton de vérification, puis abonnez-vous au champ « messages »."},
+      {"texte": "Enregistrez ici, puis envoyez un message WhatsApp au numéro : l'agent répond."}
+    ],
+    "note": "Meta n'autorise l'agent à écrire le premier qu'avec des modèles de message approuvés ; il répond librement pendant 24 heures après chaque message reçu."
+  },
+  "whatsapp": {
+    "titre": "Brancher WhatsApp par code QR",
+    "intro": "Mbiling relie un numéro WhatsApp par code QR, comme WhatsApp Web. Utilisez de préférence un numéro dédié : WhatsApp peut restreindre les comptes pilotés par un programme.",
+    "etapes": [
+      {"texte": "Choisissez le numéro à relier (un téléphone avec WhatsApp installé)."},
+      {"texte": "Ajoutez votre propre numéro, au format international sans + (par exemple 24177000000), aux utilisateurs autorisés."},
+      {"texte": "Enregistrez, puis lancez l'appairage : un code QR s'affiche."},
+      {"texte": "Sur le téléphone : WhatsApp → Réglages → Appareils connectés → « Connecter un appareil », puis scannez le code."}
+    ],
+    "note": "Le lien reste actif tant que le téléphone se connecte à Internet au moins une fois toutes les deux semaines."
+  }
+}

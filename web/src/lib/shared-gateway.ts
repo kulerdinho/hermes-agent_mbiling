@@ -17,24 +17,24 @@ export function sharedGatewayProfiles(
 }
 
 export function sharedGatewayRestartDescription(profiles: string[]): string {
-  return `All bots on this device reconnect: ${profiles.join(", ")}`;
+  return `Tous les bots de cet appareil se reconnectent : ${profiles.join(", ")}`;
 }
 
 export function sharedGatewayRestartedMessage(count: number): string {
-  return `Shared gateway restarted (${count} ${count === 1 ? "bot" : "bots"})`;
+  return `Passerelle partagée redémarrée (${count} ${count === 1 ? "bot" : "bots"})`;
 }
 
 /** Raw `gateway_state` values (gateway/status.py) → what they mean for the user. */
 const GATEWAY_STATE_COPY: Record<string, string> = {
-  running: "Running — messaging channels are online",
-  starting: "Starting up",
-  degraded: "Running with some channels offline — see Logs",
-  stopped: "Stopped — messaging channels are offline",
-  startup_failed: "Failed to start — see Logs",
+  running: "En marche : les messageries sont en ligne",
+  starting: "Démarrage en cours",
+  degraded: "En marche, mais certaines messageries sont hors ligne : voir les journaux",
+  stopped: "Arrêtée : les messageries sont hors ligne",
+  startup_failed: "Échec du démarrage : voir les journaux",
 };
 
 /** A `degraded` record of a dead process is a watchdog exit, not a live gateway with channels down. */
-const GATEWAY_EXITED_DEGRADED_COPY = "Exited: a watchdog stopped a wedged gateway — see Logs";
+const GATEWAY_EXITED_DEGRADED_COPY = "Arrêtée : la surveillance a coupé une passerelle bloquée. Voir les journaux";
 
 /** Plain description of the gateway's state; null/unknown falls back to running/stopped. */
 export function gatewayStateDescription(
@@ -52,9 +52,9 @@ export function gatewayStateNeedsLogs(state: string | null | undefined): boolean
 }
 
 const GATEWAY_VERB_COPY: Record<"start" | "stop" | "restart", string> = {
-  start: "Could not start the gateway",
-  stop: "Could not stop the gateway",
-  restart: "Could not restart the gateway",
+  start: "La passerelle n'a pas pu démarrer",
+  stop: "La passerelle n'a pas pu s'arrêter",
+  restart: "La passerelle n'a pas pu redémarrer",
 };
 
 /** Toast for a failed Start/Stop/Restart: lead with the outcome, then the detail, then the fix.

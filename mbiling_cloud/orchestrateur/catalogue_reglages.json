@@ -1,0 +1,68 @@
+{
+  "_note": "Réglages du moteur qu'un administrateur peut imposer aux cellules (1a.6), dans Management → Cellules → Réglages imposés. « defaut » : valeur de départ pour toutes les organisations (null : libre, chaque utilisateur choisit). « toujours_impose » : ne peut pas être laissé libre. Une organisation peut remplacer la valeur commune. Le terminal (les Mains du PC) est toujours imposé, hors catalogue.",
+  "reglages": [
+    {
+      "cle": "approvals.mode",
+      "libelle": "Approbation des commandes à risque",
+      "aide": "L'utilisateur ne peut ni le changer dans ses réglages ni passer en mode YOLO.",
+      "type": "choix",
+      "options": {
+        "manual": "Manuelle : l'utilisateur confirme chaque commande à risque",
+        "smart": "Assistée : une IA laisse passer le sans-risque et demande pour le reste",
+        "off": "Aucune : les commandes s'exécutent sans confirmation"
+      },
+      "defaut": "manual",
+      "toujours_impose": true
+    },
+    {
+      "cle": "mains.approbation",
+      "libelle": "Approbation des actions sur le PC",
+      "aide": "Concerne ce que l'agent fait sur l'ordinateur de l'utilisateur (les Mains). Les lectures restent libres.",
+      "type": "choix",
+      "options": {
+        "risque": "Actions risquées seulement : la règle d'approbation ci-dessus s'applique",
+        "ecritures": "Toute action : chaque commande et chaque écriture de fichier sur le PC est confirmée"
+      },
+      "defaut": "risque"
+    },
+    {
+      "cle": "mains.vue_navigateur",
+      "libelle": "Vue en direct du navigateur du PC",
+      "aide": "Centre de contrôle : voir l'onglet que l'agent pilote sur le PC et en prendre la main. Non : la vue est coupée.",
+      "type": "booleen",
+      "defaut": null
+    },
+    {
+      "cle": "approvals.cron_mode",
+      "libelle": "Tâches planifiées : commandes à risque",
+      "aide": "Personne n'est là pour confirmer pendant une tâche planifiée.",
+      "type": "choix",
+      "options": {
+        "deny": "Refusées : l'agent cherche une autre façon de faire",
+        "approve": "Acceptées sans confirmation"
+      },
+      "defaut": "deny"
+    },
+    {
+      "cle": "agent.max_turns",
+      "libelle": "Étapes au plus par demande",
+      "aide": "Au-delà, l'agent s'arrête et rend la main. Vide : sans limite imposée.",
+      "type": "entier",
+      "min": 5,
+      "max": 1000,
+      "defaut": null
+    },
+    {
+      "cle": "memory.memory_enabled",
+      "libelle": "Mémoire de l'agent entre les conversations",
+      "type": "booleen",
+      "defaut": null
+    },
+    {
+      "cle": "memory.write_approval",
+      "libelle": "Confirmer chaque écriture dans la mémoire",
+      "type": "booleen",
+      "defaut": null
+    }
+  ]
+}

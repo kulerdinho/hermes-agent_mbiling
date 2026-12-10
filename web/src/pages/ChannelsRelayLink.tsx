@@ -86,7 +86,7 @@ export function RelayLinkPanel({
         if (state.state === "refused") {
           setLink(null);
           setQrDataUrl("");
-          setError(`${platform.name} refused the link${state.reason ? ` (${state.reason})` : ""}. Get a new code and try again.`);
+          setError(`${platform.name} a refusé la liaison${state.reason ? ` (${state.reason})` : ""}. Obtenez un nouveau code et réessayez.`);
           return;
         }
         // Reload before closing the code: closing re-runs this effect and cancels the rest of it.
@@ -97,12 +97,12 @@ export function RelayLinkPanel({
         if (!after) return;
         // `inactive` alone means used, expired or unknown: only a new account id proves the link.
         if (after.some((account) => !linkedBefore.current.has(account.platformUserId))) {
-          showToast(`${platform.name} account linked. Message the bot to talk to your agent.`, "success");
+          showToast(`Compte ${platform.name} associé. Écrivez au bot pour parler à votre agent.`, "success");
         } else if (hasExpired(link)) {
-          setError("That code expired before it was used. Get a new code and try again.");
+          setError("Ce code a expiré avant d'être utilisé. Obtenez un nouveau code et réessayez.");
         } else {
           setNotice(
-            `The code is no longer active and no new account appeared. If your ${platform.name} account isn't listed, get a new code and try again.`,
+            `Le code n'est plus actif et aucun nouveau compte n'est apparu. Si votre compte ${platform.name} n'est pas dans la liste, obtenez un nouveau code et réessayez.`,
           );
         }
       } catch (pollError) {
@@ -159,9 +159,9 @@ export function RelayLinkPanel({
     if (!link) return;
     try {
       await navigator.clipboard.writeText(link.command);
-      showToast("Copied", "success");
+      showToast("Message copié", "success");
     } catch {
-      showToast(`Copy failed. Type ${link.command} instead.`, "error");
+      showToast(`Copie impossible. Saisissez plutôt ${link.command}.`, "error");
     }
   };
 
@@ -173,19 +173,19 @@ export function RelayLinkPanel({
         <Badge tone="secondary">Team Gateway</Badge>
         <span className="text-xs text-muted-foreground">
           {portalUrl
-            ? `${platform.name} reaches this agent through the shared Mbiling bot. This agent's accounts are linked from Nous Portal.`
-            : `${platform.name} reaches this agent through the shared Mbiling bot. Link your ${platform.name} account to it; no bot token needed.`}
+            ? `${platform.name} joint cet agent via le bot Mbiling partagé. Les comptes de cet agent s'associent depuis Nous Portal.`
+            : `${platform.name} joint cet agent via le bot Mbiling partagé. Associez-y votre compte ${platform.name} : aucun jeton de bot n'est nécessaire.`}
         </span>
       </div>
 
       {accounts && accounts.length > 0 && (
         <ul className="flex flex-col gap-1">
           {accounts.map((account) => (
-            <li key={account.platformUserId} className="flex items-center justify-between gap-2 text-sm">
+            <li key={account.platformUserId} className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-1.5 text-sm">
               <span className="truncate">{accountLabel(account)}</span>
               {!portalUrl && (
                 <Button ghost size="sm" onClick={() => void unlink(account)}>
-                  Unlink
+                  Dissocier
                 </Button>
               )}
             </li>
@@ -196,56 +196,56 @@ export function RelayLinkPanel({
       {portalUrl ? (
         <Button
           size="sm"
-          className="w-fit uppercase"
+          className="w-fit"
           onClick={() => window.open(portalUrl, "_blank", "noopener,noreferrer")}
           prefix={<ExternalLink className="h-4 w-4" />}
         >
-          Link accounts in Nous Portal
+          Associer des comptes dans Nous Portal
         </Button>
       ) : link ? (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
           {qrDataUrl && (
             <img
               src={qrDataUrl}
-              alt={`${platform.name} shared bot QR code`}
+              alt={`QR code du bot ${platform.name} partagé`}
               className="h-40 w-40 shrink-0 rounded border border-border bg-white p-1"
             />
           )}
           <div className="flex flex-col gap-2 text-sm">
             <span>
-              1. {qrDataUrl ? "Scan the code with your phone, or open" : "Open"} the bot in {platform.name}.
+              1. {qrDataUrl ? "Scannez le code avec votre téléphone, ou ouvrez" : "Ouvrez"} le bot dans {platform.name}.
             </span>
             <span>
-              2. Send it this message from the account you want to link:
+              2. Envoyez-lui ce message depuis le compte à associer :
             </span>
-            <code className="w-fit rounded bg-muted px-2 py-1 font-mono">{link.command}</code>
+            <code className="w-fit rounded-md bg-raised px-2 py-1 font-mono">{link.command}</code>
             <div className="flex flex-wrap gap-2">
               {openUrl && (
                 <Button size="sm" onClick={() => window.open(openUrl, "_blank", "noopener,noreferrer")} prefix={<ExternalLink className="h-4 w-4" />}>
-                  Open {platform.name}
+                  Ouvrir {platform.name}
                 </Button>
               )}
               <Button ghost size="sm" onClick={() => void copyCommand()} prefix={<Copy className="h-4 w-4" />}>
-                Copy message
+                Copier le message
               </Button>
               <Button ghost size="sm" onClick={() => { setLink(null); setQrDataUrl(""); }}>
-                Cancel
+                Annuler
               </Button>
             </div>
             <span className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Spinner /> Waiting for the bot to see your message. The code works once.
+              <Spinner /> En attente de votre message au bot. Le code ne sert qu'une fois.
             </span>
           </div>
         </div>
       ) : (
         <Button
           size="sm"
-          className="w-fit uppercase"
+          className="w-fit"
           onClick={() => void start()}
           disabled={busy}
           prefix={busy ? <Spinner /> : <Link2 className="h-4 w-4" />}
         >
-          {accounts && accounts.length > 0 ? `Link another ${platform.name} account` : `Link ${platform.name}`}
+          {accounts && accounts.length > 0 ? `Associer un autre compte ${platform.name}` : `Associer ${platform.name}`}
         </Button>
       )}
 

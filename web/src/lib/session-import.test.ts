@@ -23,9 +23,9 @@ describe("parseImportSessions", () => {
   });
 
   it("rejects empty files and non-object entries", () => {
-    expect(() => parseImportSessions("  \n")).toThrow("File is empty");
+    expect(() => parseImportSessions("  \n")).toThrow("Le fichier est vide.");
     expect(() => parseImportSessions('[{"id":"one"},42]')).toThrow(
-      "Expected exported session JSON or JSONL",
+      "Le fichier doit être un export de conversations (JSON ou JSONL).",
     );
   });
 });
@@ -42,6 +42,6 @@ describe("importSummary", () => {
         skipped_ids: ["existing"],
         errors: [],
       }),
-    ).toBe("2 imported; 1 skipped; 1 detached from missing parents");
+    ).toBe("2 importées; 1 ignorée; 1 détachée d'une conversation parente absente");
   });
 });

@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block titre %}Abonnements{% endblock %}
+{% block contenu %}
+<h1>Abonnements</h1>
+<p class="aide">Chaque organisation a un état d'abonnement : <strong>Essai</strong> → (fin de l'essai) <strong>Impayé</strong>
+→ (fin du délai de grâce) <strong>Suspendu</strong> → (délai) <strong>Résilié</strong>. Un abonnement <strong>Actif</strong> dont
+l'échéance passe sans paiement devient Impayé. Suspendu et Résilié ferment l'accès à l'espace (les données sont conservées).
+Les membres reçoivent un email à chaque changement, et Mbiling Web affiche un bandeau. Le paiement en ligne viendra avec la
+facturation : en attendant, l'état se change ici.</p>
+{% set modifiable = session.peut("abonnements.modifier") %}
+
+<h2 class="section">Organisations</h2>
+{% if lignes is none %}
+<p class="aide">La liste des organisations n'est pas disponible (orchestrateur injoignable).</p>
+{% else %}
+<table>
+  <thead><tr><th>Organisation</th><th>Plan</th><th>État</th><th>Depuis</th><th>Échéance</th><th>Bandeau montré</th>{% if modifiable %}<th>Changer</th>{% endif %}</tr></thead>
+  <tbody>
+  {% for l in lignes %}
+    <tr>
+      <td>{{ l.nom }}<br><code>{{ l.alias }}</code></td>
+      <td>{{ l.plan }}</td>
+      <td>{% if l.etat %}{{ libelles[l.etat.etat] }}{% else %}<small>pris en compte au prochain tour</small>{% endif %}</td>
+      <td>{{ date_lisible(l.etat.depuis) if l.etat else "—" }}</td>
+      <td>{{ date_lisible(l.etat.echeance) if l.etat else "—" }}</td>
+      <td><small>{{ l.bandeau or "—" }}</small></td>
+      {% if modifiable %}
+      <td>
+        <form method="post" action="{{ P }}/abonnements/{{ l.alias }}" class="en-ligne">
+          <input type="hidden" name="csrf" value="{{ session.csrf }}">
+          <select name="etat">{% for e in etats_possibles %}<option value="{{ e }}" {% if l.etat and l.etat.etat == e %}selected{% endif %}>{{ libelles[e] }}</option>{% endfor %}</select>
+          <input name="jours" inputmode="numeric" size="5" placeholder="jours" title="Échéance dans N jours ; vide : sans échéance">
+          <label class="case"><input type="checkbox" name="prevenir" value="1" checked> prévenir les membres</label>
+          <button type="submit" class="secondaire">Appliquer</button>
+        </form>
+      </td>
+      {% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+<h2 class="section">Durées</h2>
+<form method="post" action="{{ P }}/abonnements/reglages" class="formulaire">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <label>Durée de l'essai (jours) <input name="essai_jours" inputmode="numeric" value="{{ reglages.essai_jours }}" {% if not modifiable %}disabled{% endif %}></label>
+  <label>Rappel avant la fin de l'essai (jours ; 0 : pas de rappel) <input name="rappel_jours" inputmode="numeric" value="{{ reglages.rappel_jours }}" {% if not modifiable %}disabled{% endif %}></label>
+  <label>Délai de grâce d'un impayé avant suspension (jours) <input name="grace_jours" inputmode="numeric" value="{{ reglages.grace_jours }}" {% if not modifiable %}disabled{% endif %}></label>
+  <label>Suspension avant résiliation (jours) <input name="suspension_jours" inputmode="numeric" value="{{ reglages.suspension_jours }}" {% if not modifiable %}disabled{% endif %}></label>
+  {% if modifiable %}<button type="submit">Enregistrer</button>{% endif %}
+</form>
+
+<h2 class="section">Textes des emails et du bandeau</h2>
+<p class="aide">Variables : <code>{organisation}</code>, <code>{plan}</code>, <code>{date}</code> (échéance), <code>{jours}</code>
+(jours restants). Un sujet ou un corps vide : pas d'email pour cet état. Un bandeau vide : pas de bandeau.</p>
+<form method="post" action="{{ P }}/abonnements/textes" class="formulaire">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  {% for cle, t in textes.items() %}
+  <fieldset>
+    <legend>{{ "Rappel avant la fin de l'essai" if cle == "rappel" else libelles.get(cle, cle) }}</legend>
+    {% if "sujet" in t %}<label>Sujet <input name="sujet:{{ cle }}" value="{{ t.sujet }}" {% if not modifiable %}disabled{% endif %}></label>{% endif %}
+    {% if "corps" in t %}<label>Corps <textarea name="corps:{{ cle }}" rows="6" {% if not modifiable %}disabled{% endif %}>{{ t.corps }}</textarea></label>{% endif %}
+    {% if "bandeau" in t %}<label>Bandeau <input name="bandeau:{{ cle }}" value="{{ t.bandeau }}" {% if not modifiable %}disabled{% endif %}></label>{% endif %}
+  </fieldset>
+  {% endfor %}
+  {% if modifiable %}<button type="submit">Enregistrer les textes</button>{% endif %}
+</form>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block titre %}Textes des comptes{% endblock %}
+{% block contenu %}
+<h1>Textes des comptes</h1>
+<p class="aide">Emails envoyés par le serveur de comptes. Écrivez le texte en clair : les variables entre accolades sont remplacées
+à l'envoi (le lien, le délai de validité…). La version HTML de l'email est fabriquée à partir du corps. Videz le sujet et le corps
+pour revenir au texte d'origine. Les autres emails Mbiling (abonnements, alertes) se règlent dans leurs écrans.</p>
+{% set modifiable = session.peut("email.modifier") %}
+{% for e in emails %}
+{% set propre = textes.get(e.id) %}
+{% set courant = saisie if saisie and saisie.id == e.id else (propre or e.defaut) %}
+<h2 class="section">{{ e.libelle }} {% if propre %}<small>texte Mbiling</small>{% else %}<small>texte d'origine</small>{% endif %}</h2>
+<p class="aide">Variables : {% for v in e.variables %}<code>{{ "{" ~ v ~ "}" }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</p>
+<form method="post" action="{{ P }}/textes/{{ e.id }}" class="formulaire">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <label>Sujet <input name="sujet" value="{{ courant.sujet }}" {% if not modifiable %}disabled{% endif %}></label>
+  <label>Corps <textarea name="corps" rows="9" {% if not modifiable %}disabled{% endif %}>{{ courant.corps }}</textarea></label>
+  {% if modifiable %}<button type="submit">Enregistrer</button>{% endif %}
+</form>
+{% endfor %}
+{% endblock %}

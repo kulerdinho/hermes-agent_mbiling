@@ -441,7 +441,153 @@ export const slateTheme: DesktopTheme = {
   }
 }
 
+// --- Mbiling : le catalogue de thèmes est celui de Mbiling Web -------------------------------
+// Mêmes couleurs que les thèmes du Web (web/src/themes/presets.ts) : leurs teintes de fond, de
+// texte et l'accent or, passées par les mêmes mélanges que web/src/index.css (--mb-card,
+// --mb-raised, --mb-line…). Le Web, le Desktop et le mobile montrent ainsi la même interface.
+
+const MBILING_SANS = `"InterVariable", "Inter", ${SYSTEM_SANS}`
+
+/** Mbiling : « Mbiling clair » du Web en clair, « Mbiling » (défaut du Web) en sombre. */
+export const mbilingTheme: DesktopTheme = {
+  name: 'mbiling',
+  label: 'Mbiling',
+  description: 'L’interface de Mbiling Web : sombre et chaleureux, ou clair, accent or',
+  colors: {
+    background: '#f4f3f1',
+    foreground: '#1c1a1f',
+    card: '#e7e6e4',
+    cardForeground: '#1c1a1f',
+    muted: '#e7e6e4',
+    mutedForeground: '#777577',
+    popover: '#dfdedd',
+    popoverForeground: '#1c1a1f',
+    primary: '#1c1a1f',
+    primaryForeground: '#f4f3f1',
+    secondary: '#dfdedd',
+    secondaryForeground: '#1c1a1f',
+    accent: '#dfdedd',
+    accentForeground: '#1c1a1f',
+    border: '#dedddc',
+    input: '#d1d0cf',
+    ring: '#e8c292',
+    midground: '#ab8455',
+    composerRing: '#e3ad6a',
+    destructive: '#fb2c36',
+    destructiveForeground: '#ffffff',
+    sidebarBackground: '#ecebea',
+    sidebarBorder: '#dedddc',
+    userBubble: '#dfdedd',
+    userBubbleBorder: '#dedddc'
+  },
+  darkColors: {
+    background: '#141317',
+    foreground: '#ece8ee',
+    card: '#212024',
+    cardForeground: '#ece8ee',
+    muted: '#212024',
+    mutedForeground: '#918f94',
+    popover: '#29272b',
+    popoverForeground: '#ece8ee',
+    primary: '#ece8ee',
+    primaryForeground: '#141317',
+    secondary: '#29272b',
+    secondaryForeground: '#ece8ee',
+    accent: '#29272b',
+    accentForeground: '#ece8ee',
+    border: '#2a282c',
+    input: '#373539',
+    ring: '#a57f51',
+    midground: '#e3ad6a',
+    midgroundForeground: '#1f160b',
+    composerRing: '#e3ad6a',
+    destructive: '#fb2c36',
+    destructiveForeground: '#ffffff',
+    sidebarBackground: '#1c1a1f',
+    sidebarBorder: '#2a282c',
+    userBubble: '#29272b',
+    userBubbleBorder: '#2a282c'
+  },
+  typography: { fontSans: MBILING_SANS, fontMono: SYSTEM_MONO }
+}
+
+/** Rosé (comme sur le Web) : rose doux sur ivoire chaud, en sombre. */
+export const roseTheme: DesktopTheme = {
+  name: 'rose',
+  label: 'Rosé',
+  description: 'Rose doux et ivoire chaud, reposant pour les yeux',
+  colors: {
+    background: '#1a0f15',
+    foreground: '#ffd4e1',
+    card: '#281b21',
+    cardForeground: '#ffd4e1',
+    muted: '#281b21',
+    mutedForeground: '#9f818b',
+    popover: '#302228',
+    popoverForeground: '#ffd4e1',
+    primary: '#ffd4e1',
+    primaryForeground: '#1a0f15',
+    secondary: '#302228',
+    secondaryForeground: '#ffd4e1',
+    accent: '#302228',
+    accentForeground: '#ffd4e1',
+    border: '#312329',
+    input: '#3f2f36',
+    ring: '#a77e50',
+    midground: '#e3ad6a',
+    midgroundForeground: '#1f160b',
+    composerRing: '#e3ad6a',
+    destructive: '#fb2c36',
+    destructiveForeground: '#ffffff',
+    sidebarBackground: '#22161c',
+    sidebarBorder: '#312329',
+    userBubble: '#302228',
+    userBubbleBorder: '#312329'
+  },
+  typography: { fontSans: `"Fraunces", Georgia, serif, ${EMOJI_FALLBACK}`, fontMono: SYSTEM_MONO,
+    fontUrl: 'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&display=swap' }
+}
+
+/** Nous Blue (comme sur le Web) : bleu vif sur fond crème, en clair. */
+export const nousBlueTheme: DesktopTheme = {
+  name: 'nous-blue',
+  label: 'Nous Blue',
+  description: 'Clair, accents bleu vif sur fond crème',
+  colors: {
+    background: '#E8F2FD',
+    foreground: '#0053FD',
+    card: '#dae8fd',
+    cardForeground: '#0053FD',
+    muted: '#dae8fd',
+    mutedForeground: '#6196fd',
+    popover: '#d2e3fd',
+    popoverForeground: '#0053FD',
+    primary: '#0053FD',
+    primaryForeground: '#E8F2FD',
+    secondary: '#d2e3fd',
+    secondaryForeground: '#0053FD',
+    accent: '#d2e3fd',
+    accentForeground: '#0053FD',
+    border: '#d1e2fd',
+    input: '#c3d9fd',
+    ring: '#e4c296',
+    midground: '#a39493',
+    composerRing: '#e3ad6a',
+    destructive: '#fb2c36',
+    destructiveForeground: '#ffffff',
+    sidebarBackground: '#e0ecfd',
+    sidebarBorder: '#d1e2fd',
+    userBubble: '#d2e3fd',
+    userBubbleBorder: '#d1e2fd'
+  }
+}
+
+/** Thèmes intégrés proposés à l'utilisateur : ceux de Mbiling Web. Les autres restent lisibles
+ *  (un choix déjà fait continue de s'afficher) mais ne sont plus proposés. */
+export const WEB_CATALOGUE: ReadonlySet<string> = new Set(['mbiling', 'midnight', 'ember', 'mono', 'cyberpunk', 'rose', 'nous-blue'])
+
 export const BUILTIN_THEMES: Record<string, DesktopTheme> = {
+  mbiling: mbilingTheme,
   nous: nousTheme,
   github: githubTheme,
   catppuccin: catppuccinTheme,
@@ -453,13 +599,15 @@ export const BUILTIN_THEMES: Record<string, DesktopTheme> = {
   ember: emberTheme,
   mono: monoTheme,
   slate: slateTheme,
-  cyberpunk: cyberpunkTheme
+  cyberpunk: cyberpunkTheme,
+  rose: roseTheme,
+  'nous-blue': nousBlueTheme
 }
 
 export const BUILTIN_THEME_LIST = Object.values(BUILTIN_THEMES)
 
 /** Skin used when nothing is persisted or the persisted name is retired. */
-export const DEFAULT_SKIN_NAME = 'nous'
+export const DEFAULT_SKIN_NAME = 'mbiling'
 
 /** Names that no longer resolve to a skin of their own. A stored pick of one
  *  falls back to DEFAULT_SKIN_NAME, and a cached backend theme under one is

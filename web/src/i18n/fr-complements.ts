@@ -1,0 +1,127 @@
+/**
+ * French strings that `fr.ts` did not carry yet (each fell back to English on screen).
+ * Merged over the French base in `fr.ts`. Vocabulary follows the Mbiling glossary:
+ * profile → agent, gateway → passerelle, plugin → extension, skill → compétence.
+ */
+import type { TranslationOverride } from "@mbiling/shared/i18n";
+
+import type { Translations } from "./types";
+
+export const FR_COMPLEMENTS: TranslationOverride<Translations> = {
+  common: {
+    loadFailed: "Impossible de charger {what}. Vérifiez que le serveur est joignable, puis cliquez sur Réessayer.",
+    loadFailedDetails: "Détail : {detail}",
+    gateway: "Passerelle",
+  },
+  app: {
+    gatewayStrip: {
+      degraded: "Dégradée",
+      heartbeatStale: "Ne répond plus",
+    },
+    managingProfile: "Agent géré",
+    currentProfileOption: "cet espace ({name})",
+    memoryElevatedBanner: "Votre agent manque de mémoire.",
+    dismiss: "Fermer",
+    sharedMetricsTitle: "Aider à améliorer Mbiling ?",
+    sharedMetricsShare: "Partager",
+    sharedMetricsOff: "Non merci",
+    sharedMetricsDetails: "Détails",
+    sharedMetricsSaveFailed: "Votre choix n'a pas pu être enregistré",
+  },
+  status: {
+    disabled: "Désactivée",
+    restartGatewayConfirmTitle: "Redémarrer la passerelle ?",
+    updateMbilingConfirmNow: "Mettre à jour maintenant",
+    updateMbilingConfirmTitle: "Mettre à jour Mbiling ?",
+  },
+  cron: {
+    loadWhat: "les tâches planifiées",
+    overdueSince: "En retard depuis",
+    schedulerLastTicked: "Le planificateur a tourné pour la dernière fois {when} : les tâches arrivées à échéance depuis n'ont pas été lancées",
+    delivery: {
+      needsHomeChannel: "définissez d'abord une messagerie principale",
+    },
+  },
+  profiles: {
+    activeProfile: "Agent actif",
+    activeBadge: "actif",
+    setActive: "Rendre actif",
+    activeSet: "Agent actif défini",
+    gatewayRunning: "Passerelle en marche",
+    gatewayStopped: "Passerelle arrêtée",
+    gatewayRunningWarning: "La passerelle de cet agent est en marche : elle sera arrêtée.",
+    descriptionPlaceholder: "À quoi sert cet agent ? Sert à lui confier les tâches qui correspondent à son rôle.",
+    manageSkills: "Gérer les compétences",
+    activeSetHint: "Les pages du tableau de bord affichent maintenant cet agent.",
+    aliasBadge: "alias",
+    description: "Description",
+    noDescription: "Aucune description",
+    editDescription: "Modifier la description",
+    descriptionSaved: "Description enregistrée",
+    reviewBadge: "à relire",
+    autoGenerate: "Générer automatiquement",
+    generating: "Génération…",
+    describeFailed: "La description n'a pas pu être générée",
+    distribution: "Distribution",
+    advancedOptions: "Options avancées",
+    cloneAll: "Tout copier (mémoires, conversations, compétences, état)",
+    noSkillsOption: "Ne pas installer les compétences fournies",
+    descriptionOptional: "Description (facultative)",
+    modelOptional: "Modèle (facultatif)",
+    modelInherit: "Hériter de l'agent copié ou du modèle par défaut",
+    modelLoading: "Chargement des modèles…",
+    modelNone:
+      "Aucun fournisseur de modèles n'est configuré. Ajoutez une clé dans « Clés et secrets » ou connectez-vous à un fournisseur.",
+    editModel: "Changer de modèle",
+    modelSaved: "Modèle mis à jour",
+    modelSelect: "Choisir un modèle",
+    actions: "Actions",
+  },
+  pluginsPage: {
+    catalogHeading: "Catalogue d'extensions",
+    catalogSearchPlaceholder: "Rechercher dans le catalogue…",
+    catalogEmpty: "Aucune extension ne correspond.",
+    catalogEmptyDocsLink: "En savoir plus sur les extensions Mbiling",
+    catalogInstallBtn: "Installer",
+    catalogInstalledBadge: "Installée ✓",
+    catalogUpdateBtn: "Mise à jour disponible",
+    catalogRemovedBadge: "Retirée",
+    catalogConfirmTitle: "Installer cette extension ?",
+    catalogRequiresEnv: "Clés requises",
+    removedFromCatalog: "Retirée du catalogue",
+  },
+  skills: {
+    loadWhat: "les compétences",
+    browseHub: "Parcourir le catalogue de compétences",
+    createSkill: "Créer une compétence",
+    profileSelector: "Agent",
+    currentProfile: "actuel ({name})",
+  },
+  theme: {
+    fontTitle: "Police",
+    fontDefault: "Police du thème",
+    fontDefaultHint: "Utiliser la police du thème actif",
+    fontSans: "Sans empattement",
+    fontSerif: "Avec empattement",
+    fontMono: "Chasse fixe",
+  },
+  kanban: {
+    needsAssignee: "Sans agent assigné",
+    newTaskTitle: "Nouvelle tâche — {column}",
+    taskTitleLabel: "Titre",
+    assigneeLabel: "Agent assigné",
+    assigneeLabelHint: "(vide = le répartiteur choisit)",
+    skillsLabel: "Compétences",
+    skillsLabelHint: "(facultatif, séparées par des virgules)",
+    parentLabel: "Tâche parente",
+    parentLabelHint: "(la tâche reste bloquée tant que la tâche parente n'est pas terminée)",
+    create: "Créer",
+    boardSettings: "Paramètres",
+    boardSettingsTitleFor: "Paramètres du tableau — {name}",
+    saving: "Enregistrement…",
+    trash: {
+      confirmTitle: "Supprimer la tâche ?",
+      confirmManyTitle: "Supprimer {n} tâches ?",
+    },
+  },
+};

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block titre %}Reçu {{ recu.numero }}{% endblock %}
+{% block contenu %}
+<p class="non-imprime"><a href="{{ P }}/recus">← Mes reçus</a> · Pour l'imprimer ou l'enregistrer en PDF : Ctrl+P (⌘P sur Mac).</p>
+<article class="recu">
+  <header>
+    <p class="emetteur"><strong>{{ facturation.emetteur }}</strong>{% if facturation.adresse %}<br>{{ facturation.adresse | replace("\n", ", ") }}{% endif %}
+    {% if facturation.identifiants %}<br><small>{{ facturation.identifiants }}</small>{% endif %}</p>
+    <h1>{% if recu.nature == "remboursement" %}Reçu de remboursement{% else %}Reçu de paiement{% endif %} {{ recu.numero }}</h1>
+  </header>
+  <table>
+    <tbody>
+      <tr><th>Date</th><td>{{ recu.quand | date }}</td></tr>
+      <tr><th>Client</th><td>{{ organisation.nom }} <small>({{ organisation.alias }})</small></td></tr>
+      <tr><th>Objet</th><td>{{ recu.libelle }}</td></tr>
+      <tr><th>Montant</th><td><strong>{{ recu.montant }} {{ recu.devise }}</strong></td></tr>
+      {% if recu.reference %}<tr><th>Référence</th><td>{{ recu.reference }}</td></tr>{% endif %}
+    </tbody>
+  </table>
+  {% if facturation.mentions %}<p class="aide">{{ facturation.mentions }}</p>{% endif %}
+</article>
+{% endblock %}

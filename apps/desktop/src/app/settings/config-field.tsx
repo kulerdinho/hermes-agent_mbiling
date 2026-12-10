@@ -30,7 +30,26 @@ export function parseListFieldDraft(raw: string): string[] {
  * for the rest. Shared by the Settings config sections and the Capabilities
  * TTS provider panel so both surfaces render identical fields.
  */
-export function ConfigField({
+export function ConfigField(props: Parameters<typeof ConfigFieldControl>[0]) {
+  const { t } = useI18n()
+
+  if (!props.schema.managed) {
+    return <ConfigFieldControl {...props} />
+  }
+
+  // Imposé par l'administrateur (couche « managed ») : le serveur ignore toute modification, donc le
+  // champ est affiché désactivé avec une note, comme dans Mbiling Web.
+  const note = t.settings.config.managedByAdmin ?? 'Set by your Mbiling administrator'
+
+  return (
+    <fieldset className="opacity-60" data-managed="true" disabled title={note}>
+      <ConfigFieldControl {...props} onChange={() => {}} />
+      <p className="pb-1 text-xs text-muted-foreground">{note}</p>
+    </fieldset>
+  )
+}
+
+function ConfigFieldControl({
   schemaKey,
   schema,
   value,

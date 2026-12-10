@@ -23,6 +23,8 @@ interface MainsDesktopSettings {
   relais_url: string
   bash: string | null
   marge_timeout_s: number
+  /** Below this free space (MB) on the PC, commands are refused with a clear message. */
+  disque_min_mo?: number
   reconnexion: { delai_initial_ms: number; delai_max_ms: number }
   /** The PC's browser, driven by the agent through the Relay (CDP tunnel). */
   navigateur?: NavigateurConfig
@@ -146,6 +148,15 @@ function bundledBashCandidates(): string[] {
   }
 
   return candidates
+}
+
+/** Python shipped with the app (resources/python), for execute_code through the Mains. */
+function bundledPythonCandidates(): string[] {
+  if (process.platform !== 'win32' || typeof process.resourcesPath !== 'string' || !process.resourcesPath) {
+    return []
+  }
+
+  return [path.join(process.resourcesPath, 'python', 'python.exe')]
 }
 
 function writeLog(...parts: unknown[]): void {
@@ -273,6 +284,7 @@ export function startMains(): void {
       relais_url: settings.relais_url,
       bash: settings.bash,
       marge_timeout_s: settings.marge_timeout_s,
+      disque_min_mo: settings.disque_min_mo,
       reconnexion: settings.reconnexion,
       politique: readPolicy(),
       navigateur: browserSettings(settings)
@@ -281,6 +293,7 @@ export function startMains(): void {
     engine = mainsCore.demarrer(config, {
       jeton: token,
       bashEmbarques: bundledBashCandidates(),
+      pythonEmbarques: bundledPythonCandidates(),
       journal: writeLog,
       surEtat: next => {
         state = next

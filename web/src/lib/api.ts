@@ -1164,6 +1164,15 @@ export const api = {
       },
     ),
 
+  // The signed-in account's UI preferences on the cell, shared with Mbiling Desktop and mobile.
+  getUiPreferences: () =>
+    fetchJSON<{ exists: boolean; revision: number; values: Record<string, string> }>("/api/ui-preferences"),
+  setUiPreferences: (values: Record<string, string | null>) =>
+    fetchJSON<{ exists: boolean; revision: number; values: Record<string, string> }>("/api/ui-preferences", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ values }),
+    }),
   // Dashboard themes
   getThemes: () =>
     fetchJSON<DashboardThemesResponse>("/api/dashboard/themes"),

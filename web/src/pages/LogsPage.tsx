@@ -5,7 +5,7 @@ import {
   useCallback,
   useRef,
 } from "react";
-import { FileText, RefreshCw } from "lucide-react";
+import { FileText, RefreshCw, ScrollText } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { api } from "@/lib/api";
 import { Badge } from "@nous-research/ui/ui/components/badge";
@@ -36,7 +36,19 @@ const LINE_COLORS: Record<string, string> = {
   debug: "text-text-tertiary",
 };
 
-const formatFilterLabel = (value: string) => value.toUpperCase();
+// Libellés affichés ; les valeurs envoyées à l'API restent inchangées.
+const FILTER_LABELS: Record<string, string> = {
+  agent: "Agent",
+  errors: "Erreurs",
+  gateway: "Passerelle",
+  ALL: "Tous",
+  all: "Tous",
+  tools: "Outils",
+  cli: "CLI",
+  cron: "Tâches planifiées",
+};
+
+const formatFilterLabel = (value: string) => FILTER_LABELS[value] ?? value;
 
 const toSegmentOptions = <T extends string>(values: readonly T[]) =>
   values.map((v) => ({ value: v, label: formatFilterLabel(v) }));
@@ -226,9 +238,14 @@ export default function LogsPage() {
             className="max-w-full min-h-[400px] max-h-[calc(100vh-220px)] overflow-auto p-4 font-mono-ui text-xs leading-5 break-words"
           >
             {lines.length === 0 && !loading && (
-              <p className="text-muted-foreground text-center py-8">
-                {t.logs.noLogLines}
-              </p>
+              <div className="flex flex-col items-center gap-2 py-10 text-center font-sans text-sm text-muted-foreground">
+                <ScrollText className="h-6 w-6" aria-hidden />
+                <p>{t.logs.noLogLines}</p>
+                <p className="text-xs">
+                  Élargissez les filtres (niveau « Tous », composant « Tous ») ou
+                  actualisez.
+                </p>
+              </div>
             )}
             {lines.map((line, i) => {
               const cls = classifyLine(line);

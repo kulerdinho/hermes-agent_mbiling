@@ -300,6 +300,11 @@ def _set_approval_mode(rid, params, key, value, session):
 def _set_yolo(rid, params, key, value, session):
     # scope="session" (default; Shift+Tab) toggles ONLY this session's flag; scope="global"
     # (Shift+click the zap) flips persistent approvals.mode between "off" and "manual".
+    from tools.approval import yolo_locked
+    if yolo_locked():
+        from mbiling_cli.config_backend import ConfigLockedError
+        raise ConfigLockedError("approvals.mode", "administrator",
+                                "Le mode YOLO est désactivé : les approbations sont imposées par l'administrateur.")
     scope = _word(params.get("scope") or "session")
     raw = _word(value)
     if scope == "global":

@@ -402,6 +402,13 @@ def _schema_with_dynamic_provider_options() -> dict[str, dict[str, Any]]:
         if plugin_names:
             merge("terminal.backend", [*tb_options, *plugin_names])
 
+    # Keys the administrator pins (managed scope) are flagged so settings screens show them locked:
+    # a save drops them anyway, so an editable field would only pretend to change something.
+    from mbiling_cli.managed_scope import managed_config_keys
+    for key in managed_config_keys():
+        if key in CONFIG_SCHEMA:
+            overlay[key] = {**overlay.get(key, CONFIG_SCHEMA[key]), "managed": True}
+
     return {**CONFIG_SCHEMA, **overlay} if overlay else CONFIG_SCHEMA
 
 

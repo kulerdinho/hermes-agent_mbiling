@@ -62,7 +62,7 @@ import { errorMessage } from "@/lib/api-error";
 function formatTime(iso?: string | null): string {
   if (!iso) return "—";
   const d = new Date(iso);
-  return d.toLocaleString();
+  return d.toLocaleString("fr-FR");
 }
 
 function asText(value: unknown): string {
@@ -108,7 +108,7 @@ function NameCheckboxPicker({
   return (
     <div
       id={id}
-      className="max-h-36 overflow-y-auto border border-border bg-background/40 p-1"
+      className="max-h-36 overflow-y-auto rounded-md border border-border bg-background/40 p-1"
     >
       {all.map((item) => (
         <label
@@ -221,14 +221,14 @@ function CronAdvancedFields({
   const models = selectedProvider?.models ?? [];
 
   return (
-    <details className="border border-border bg-background/30 p-3" open>
-      <summary className="cursor-pointer text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        Advanced fields
+    <details className="mb-card p-3" open>
+      <summary className="cursor-pointer text-xs font-medium text-muted-foreground">
+        Options avancées
       </summary>
       <div className="mt-3 grid gap-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="grid gap-1">
-            <Label htmlFor={`${idPrefix}-provider`}>Provider</Label>
+            <Label htmlFor={`${idPrefix}-provider`}>Fournisseur</Label>
             <Select
               id={`${idPrefix}-provider`}
               value={form.provider}
@@ -236,7 +236,7 @@ function CronAdvancedFields({
                 onChange({ ...form, provider: v, model: "" });
               }}
             >
-              <SelectOption value="">Default</SelectOption>
+              <SelectOption value="">Par défaut</SelectOption>
               {selectOptions(
                 form.provider,
                 providers.map((p) => ({ value: p.slug, label: p.name })),
@@ -244,13 +244,13 @@ function CronAdvancedFields({
             </Select>
           </div>
           <div className="grid gap-1">
-            <Label htmlFor={`${idPrefix}-model`}>Model</Label>
+            <Label htmlFor={`${idPrefix}-model`}>Modèle</Label>
             <Select
               id={`${idPrefix}-model`}
               value={form.model}
               onValueChange={(v) => update("model", v)}
             >
-              <SelectOption value="">Default</SelectOption>
+              <SelectOption value="">Par défaut</SelectOption>
               {selectOptions(
                 form.model,
                 models.map((model) => ({ value: model, label: model })),
@@ -260,7 +260,7 @@ function CronAdvancedFields({
         </div>
 
         <div className="grid gap-1">
-          <Label htmlFor={`${idPrefix}-base-url`}>Base URL override</Label>
+          <Label htmlFor={`${idPrefix}-base-url`}>URL de base personnalisée</Label>
           <Input
             id={`${idPrefix}-base-url`}
             placeholder="https://api.example.com/v1"
@@ -277,7 +277,7 @@ function CronAdvancedFields({
               checked={form.no_agent}
               onChange={(e) => update("no_agent", e.target.checked)}
             />
-            no_agent: run the script only and deliver stdout verbatim
+            Script seul (no_agent) : exécuter uniquement le script et livrer sa sortie telle quelle
           </label>
           <div className="grid gap-1">
             <Label htmlFor={`${idPrefix}-script`}>Script</Label>
@@ -285,18 +285,18 @@ function CronAdvancedFields({
               id={`${idPrefix}-script`}
               value={form.script}
               onChange={(e) => update("script", e.target.value)}
-              placeholder="relative/path/in/scripts"
+              placeholder="chemin/relatif/dans/scripts"
             />
           </div>
         </div>
 
         <div className="grid gap-1">
-          <Label htmlFor={`${idPrefix}-workdir`}>Workdir</Label>
+          <Label htmlFor={`${idPrefix}-workdir`}>Dossier de travail</Label>
           <Input
             id={`${idPrefix}-workdir`}
             value={form.workdir}
             onChange={(e) => update("workdir", e.target.value)}
-            placeholder="/absolute/project/path"
+            placeholder="/chemin/absolu/du/projet"
           />
         </div>
 
@@ -307,28 +307,28 @@ function CronAdvancedFields({
             checked={form.continuity}
             onChange={(e) => update("continuity", e.target.checked)}
           />
-          continuity: each run sees the previous run&apos;s output (dedupe, pick up where it left off)
+          Continuité (continuity) : chaque exécution voit le résultat de la précédente (évite les doublons, reprend là où elle s&apos;était arrêtée)
         </label>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="grid gap-1">
-            <Label htmlFor={`${idPrefix}-context-from`}>context_from job IDs</Label>
+            <Label htmlFor={`${idPrefix}-context-from`}>Contexte d&apos;autres tâches (context_from)</Label>
             <textarea
               id={`${idPrefix}-context-from`}
-              className="flex min-h-[64px] w-full border border-border bg-background/40 px-3 py-2 text-xs font-courier shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30 focus-visible:border-foreground/25"
-              placeholder="one job id per line"
+              className="flex min-h-[64px] w-full rounded-md border border-border bg-background/40 px-3 py-2 text-xs font-courier shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30 focus-visible:border-foreground/25"
+              placeholder="Un identifiant de tâche par ligne"
               value={form.context_from}
               onChange={(e) => update("context_from", e.target.value)}
             />
           </div>
           <div className="grid gap-1">
-            <Label htmlFor={`${idPrefix}-toolsets`}>enabled_toolsets</Label>
+            <Label htmlFor={`${idPrefix}-toolsets`}>Ensembles d&apos;outils (enabled_toolsets)</Label>
             <NameCheckboxPicker
               id={`${idPrefix}-toolsets`}
               available={availableToolsets}
               selected={form.enabled_toolsets}
               onChange={(v) => update("enabled_toolsets", v)}
-              emptyLabel="No toolsets available."
+              emptyLabel="Aucun ensemble d'outils disponible."
             />
           </div>
         </div>
@@ -368,7 +368,7 @@ function CronJobFormFields({
     deliveryTargets.map((target) => {
       const base = target.id === "local" ? t.cron.delivery.local : target.name;
       if (target.id !== "local" && !target.home_target_set) {
-        const hint = t.cron.delivery.needsHomeChannel ?? "set a home channel first";
+        const hint = t.cron.delivery.needsHomeChannel ?? "définissez d'abord une conversation par défaut";
         return { value: target.id, label: `${base} — ${hint}` };
       }
       return { value: target.id, label: base };
@@ -392,7 +392,7 @@ function CronJobFormFields({
         <Label htmlFor={`${idPrefix}-prompt`}>{t.cron.prompt}</Label>
         <textarea
           id={`${idPrefix}-prompt`}
-          className="flex min-h-[80px] w-full border border-border bg-background/40 px-3 py-2 text-sm font-courier shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30 focus-visible:border-foreground/25"
+          className="flex min-h-[80px] w-full rounded-md border border-border bg-background/40 px-3 py-2 text-sm font-courier shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30 focus-visible:border-foreground/25"
           placeholder={t.cron.promptPlaceholder}
           value={form.prompt}
           onChange={(e) => update("prompt", e.target.value)}
@@ -416,23 +416,23 @@ function CronJobFormFields({
         {onlyLocalAvailable && (
           <p className="text-xs text-muted-foreground">
             {t.cron.delivery.noneConfigured ??
-              "No messaging platforms configured. Set one up under Channels to deliver reports."}
+              "Aucune messagerie configurée. Configurez-en une dans « Messageries » pour recevoir les rapports."}
           </p>
         )}
       </div>
 
       <div className="grid gap-2">
-        <Label htmlFor={`${idPrefix}-skills`}>Skills (optional)</Label>
+        <Label htmlFor={`${idPrefix}-skills`}>Compétences (facultatif)</Label>
         <NameCheckboxPicker
           id={`${idPrefix}-skills`}
           available={availableSkills}
           selected={form.skills}
           onChange={(skills) => update("skills", skills)}
-          emptyLabel="No skills installed for this profile."
+          emptyLabel="Aucune compétence installée pour cet agent."
         />
         <p className="text-xs text-muted-foreground">
-          Selected skills are loaded before the prompt runs — the cron
-          sets when, the skill sets how.
+          Les compétences choisies sont chargées avant la consigne : la
+          planification décide quand, la compétence décide comment.
         </p>
       </div>
 
@@ -461,7 +461,7 @@ function getJobTitle(job: CronJob): string {
   const script = asText(job.script);
   if (script) return truncateText(script, 60);
 
-  return job.id || "Cron job";
+  return job.id || "Tâche planifiée";
 }
 
 function getJobScheduleDisplay(
@@ -487,9 +487,9 @@ function getJobState(job: CronJob): string {
 
 function getRepeatDisplay(job: CronJob): string {
   const repeat = job.repeat;
-  if (!repeat || repeat.times == null) return "forever";
+  if (!repeat || repeat.times == null) return "sans fin";
   const completed = repeat.completed ?? 0;
-  return completed > 0 ? `${completed}/${repeat.times}` : `${repeat.times} times`;
+  return completed > 0 ? `${completed}/${repeat.times}` : `${repeat.times} fois`;
 }
 
 function getJobMode(job: CronJob): string {
@@ -520,8 +520,32 @@ function splitJobKey(key: string): { profile: string; id: string } {
 }
 
 function profileLabel(profile: string): string {
-  return profile === "default" ? "default" : profile;
+  return profile === "default" ? "agent par défaut" : profile;
 }
+
+/** Display labels for job states; unknown states fall back to the raw value. */
+const STATE_LABEL: Record<string, string> = {
+  enabled: "active",
+  scheduled: "planifiée",
+  paused: "en pause",
+  disabled: "désactivée",
+  running: "en cours",
+  error: "erreur",
+  completed: "terminée",
+};
+
+/** Display labels for the last run's result; unknown values fall back to the raw status. */
+const LAST_RESULT_LABEL: Record<string, string> = {
+  delivery_failed: "livraison échouée",
+  blocked_config: "bloquée par les paramètres",
+  error: "dernière exécution en erreur",
+};
+
+/** Display labels for execution modes (the raw values stay internal). */
+const MODE_LABEL: Record<string, string> = {
+  no_agent: "script seul",
+  "script+agent": "script + agent",
+};
 
 const STATUS_TONE: Record<string, "success" | "warning" | "destructive"> = {
   enabled: "success",
@@ -724,7 +748,7 @@ export default function CronPage() {
       !payload.schedule ||
       (!payload.no_agent && !cronJobHasExecutionContent(payload))
     ) {
-      showToast(`${t.cron.prompt} & ${t.cron.schedule} required`, "error");
+      showToast(`${t.cron.prompt} et ${t.cron.schedule} sont obligatoires.`, "error");
       return;
     }
     if (payload.no_agent && !payload.script) {
@@ -753,7 +777,7 @@ export default function CronPage() {
       !payload.schedule ||
       (!payload.no_agent && !cronJobHasExecutionContent(payload))
     ) {
-      showToast(`${t.cron.prompt} & ${t.cron.schedule} required`, "error");
+      showToast(`${t.cron.prompt} et ${t.cron.schedule} sont obligatoires.`, "error");
       return;
     }
     if (payload.no_agent && !payload.script) {
@@ -768,7 +792,7 @@ export default function CronPage() {
         payload,
         getJobProfile(editJob),
       );
-      showToast("Saved changes ✓", "success");
+      showToast("Modifications enregistrées ✓", "success");
       setEditJob(null);
       loadJobs(selectedProfile);
     } catch (e) {
@@ -862,7 +886,6 @@ export default function CronPage() {
   useLayoutEffect(() => {
     setEnd(
       <Button
-        className="uppercase"
         size="sm"
         onClick={() => {
           setCreateProfile(selectedProfile === "all" ? "default" : selectedProfile);
@@ -915,8 +938,8 @@ export default function CronPage() {
         value={view}
         onChange={(v) => setView(v as "jobs" | "blueprints")}
         options={[
-          { value: "jobs", label: "Jobs" },
-          { value: "blueprints", label: "Blueprints" },
+          { value: "jobs", label: "Tâches" },
+          { value: "blueprints", label: "Modèles d'automatisation" },
         ]}
       />
 
@@ -953,13 +976,13 @@ export default function CronPage() {
           aria-modal="true"
           aria-labelledby="create-cron-title"
         >
-          <div className={cn(themedBody, "relative w-full max-w-3xl max-h-[90vh] border border-border bg-card shadow-2xl flex flex-col")}>
+          <div className={cn(themedBody, "relative w-full max-w-3xl max-h-[90vh] overflow-hidden rounded-xl border border-border bg-card shadow-2xl flex flex-col")}>
             <Button
               ghost
               size="icon"
               onClick={() => setCreateModalOpen(false)}
               className="absolute right-2 top-2 text-muted-foreground hover:text-foreground"
-              aria-label="Close"
+              aria-label="Fermer"
             >
               <X />
             </Button>
@@ -967,7 +990,7 @@ export default function CronPage() {
             <header className="p-5 pb-3 border-b border-border">
               <h2
                 id="create-cron-title"
-                className="font-mondwest text-display text-base tracking-wider"
+                className="text-base font-semibold text-foreground"
               >
                 {t.cron.newJob}
               </h2>
@@ -975,7 +998,7 @@ export default function CronPage() {
 
             <div className="min-h-0 overflow-y-auto p-5 grid gap-4">
               <div className="grid gap-2">
-                <Label htmlFor="cron-profile">Profile</Label>
+                <Label htmlFor="cron-profile">Agent</Label>
                 <Select
                   id="cron-profile"
                   value={createProfile}
@@ -1004,7 +1027,6 @@ export default function CronPage() {
 
               <div className="flex justify-end">
                 <Button
-                  className="uppercase"
                   size="sm"
                   onClick={handleCreate}
                   disabled={creating}
@@ -1028,13 +1050,13 @@ export default function CronPage() {
           aria-modal="true"
           aria-labelledby="edit-cron-title"
         >
-          <div className={cn(themedBody, "relative w-full max-w-3xl max-h-[90vh] border border-border bg-card shadow-2xl flex flex-col")}>
+          <div className={cn(themedBody, "relative w-full max-w-3xl max-h-[90vh] overflow-hidden rounded-xl border border-border bg-card shadow-2xl flex flex-col")}>
             <Button
               ghost
               size="icon"
               onClick={() => setEditJob(null)}
               className="absolute right-2 top-2 text-muted-foreground hover:text-foreground"
-              aria-label="Close"
+              aria-label="Fermer"
             >
               <X />
             </Button>
@@ -1042,9 +1064,9 @@ export default function CronPage() {
             <header className="p-5 pb-3 border-b border-border">
               <h2
                 id="edit-cron-title"
-                className="font-mondwest text-display text-base tracking-wider"
+                className="text-base font-semibold text-foreground"
               >
-                Edit job
+                Modifier la tâche
               </h2>
             </header>
 
@@ -1067,13 +1089,12 @@ export default function CronPage() {
                   {editJob.id}
                 </span>
                 <Button
-                  className="uppercase"
                   size="sm"
                   onClick={handleEdit}
                   disabled={saving}
                   prefix={saving ? <Spinner /> : undefined}
                 >
-                  {saving ? t.common.loading : "Save changes"}
+                  {saving ? t.common.loading : "Enregistrer les modifications"}
                 </Button>
               </div>
             </div>
@@ -1093,13 +1114,13 @@ export default function CronPage() {
           </H2>
 
           <div className="grid gap-1 min-w-[220px]">
-            <Label htmlFor="cron-profile-filter">Profile</Label>
+            <Label htmlFor="cron-profile-filter">Agent</Label>
             <Select
               id="cron-profile-filter"
               value={selectedProfile}
               onValueChange={(v) => setSelectedProfile(v)}
             >
-              <SelectOption value="all">All profiles</SelectOption>
+              <SelectOption value="all">Tous les agents</SelectOption>
               {profiles.map((profile) => (
                 <SelectOption key={profile.name} value={profile.name}>
                   {profileLabel(profile.name)}
@@ -1111,10 +1132,14 @@ export default function CronPage() {
 
         {jobs.length === 0 && !jobsLoadError && (
           <Card>
-            <CardContent className="flex flex-col items-center gap-3 py-8 text-center text-sm text-muted-foreground">
-              <span>{t.cron.noJobs}</span>
+            <CardContent className="flex flex-col items-center gap-3 py-10 text-center text-sm text-muted-foreground">
+              <Clock className="h-7 w-7 opacity-50" />
+              <span className="font-medium text-foreground">{t.cron.noJobs}</span>
+              <span className="text-xs">
+                Créez une tâche pour faire travailler l&apos;agent à heure fixe,
+                ou partez d&apos;un modèle d&apos;automatisation.
+              </span>
               <Button
-                className="uppercase"
                 size="sm"
                 onClick={() => {
                   setCreateProfile(
@@ -1153,7 +1178,7 @@ export default function CronPage() {
                       {title}
                     </span>
                     <Badge tone={STATUS_TONE[state] ?? "secondary"}>
-                      {state}
+                      {STATE_LABEL[state] ?? state}
                     </Badge>
                     {lastResult && lastResult.status !== "ok" && (
                       <Badge
@@ -1161,7 +1186,7 @@ export default function CronPage() {
                         title={lastResult.detail ?? undefined}
                         data-testid="cron-last-result"
                       >
-                        {lastResult.status}
+                        {LAST_RESULT_LABEL[lastResult.status] ?? lastResult.status}
                       </Badge>
                     )}
                     <Badge tone="outline">{profileLabel(profile)}</Badge>
@@ -1172,20 +1197,20 @@ export default function CronPage() {
                       <Badge tone="outline" title={job.skills.join(", ")}>
                         {job.skills.length === 1
                           ? job.skills[0]
-                          : `${job.skills.length} skills`}
+                          : `${job.skills.length} compétences`}
                       </Badge>
                     )}
                     {mode !== "agent" && (
-                      <Badge tone="outline">{mode}</Badge>
+                      <Badge tone="outline">{MODE_LABEL[mode] ?? mode}</Badge>
                     )}
                     {modelDisplay && (
                       <Badge tone="outline" title={modelDisplay}>
-                        model
+                        modèle personnalisé
                       </Badge>
                     )}
                     {toolsets.length > 0 && (
                       <Badge tone="outline" title={toolsets.join(", ")}>
-                        {toolsets.length} toolsets
+                        {toolsets.length} ensembles d&apos;outils
                       </Badge>
                     )}
                   </div>
@@ -1194,11 +1219,11 @@ export default function CronPage() {
                       {truncateText(promptText, 100)}
                     </p>
                   )}
-                  <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                     <span className="font-mono-ui">
                       {getJobScheduleDisplay(job, scheduleDescribeStrings)}
                     </span>
-                    <span>repeat: {getRepeatDisplay(job)}</span>
+                    <span>Répétition : {getRepeatDisplay(job)}</span>
                     <span>
                       {t.cron.last}: {formatTime(job.last_run_at)}
                     </span>
@@ -1217,12 +1242,12 @@ export default function CronPage() {
                   </div>
                   {job.last_delivery_error && (
                     <p className="text-xs text-destructive mt-1">
-                      delivery: {job.last_delivery_error}
+                      Échec de la livraison : {job.last_delivery_error}
                     </p>
                   )}
                   {job.last_fire_error?.detail && (
                     <p className="text-xs text-destructive mt-1">
-                      missed scheduled fire ({formatTime(job.last_fire_error.at ?? null)}):{" "}
+                      Exécution planifiée manquée ({formatTime(job.last_fire_error.at ?? null)}) :{" "}
                       {job.last_fire_error.detail}
                     </p>
                   )}
@@ -1263,8 +1288,8 @@ export default function CronPage() {
                   <Button
                     ghost
                     size="icon"
-                    title="Edit job"
-                    aria-label="Edit job"
+                    title="Modifier la tâche"
+                    aria-label="Modifier la tâche"
                     onClick={() => openEditModal(job)}
                   >
                     <Pencil />
