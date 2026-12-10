@@ -50,8 +50,8 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from . import (ecran_abonnements, ecran_consommation, ecran_paiements, ecran_plans, ecran_registre, ecran_site, ecran_surveillance,
-               ecran_textes, securite, taches)
+from . import (ecran_abonnements, ecran_consommation, ecran_landing, ecran_paiements, ecran_plans, ecran_registre,
+               ecran_site, ecran_surveillance, ecran_textes, inscription, securite, taches)
 from .emails import envoyer, envoyer_essai
 from .keycloak import ErreurComptes, Keycloak
 from .relais_client import Relais
@@ -145,7 +145,8 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
               envoyeur: Callable[[dict[str, Any], str | None, str], None] = envoyer_essai,
               envoyeur_alertes: Callable[..., None] = envoyer,
               transport_sondes: httpx.BaseTransport | None = None,
-              transport_pawapay: httpx.BaseTransport | None = None) -> FastAPI:
+              transport_pawapay: httpx.BaseTransport | None = None,
+              transport_sms: httpx.BaseTransport | None = None) -> FastAPI:
     config = config or Config.depuis_env()
     droits = json.loads(config.droits.read_text(encoding="utf-8"))
     roles_connus: dict[str, dict[str, Any]] = droits["roles"]
@@ -226,11 +227,19 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
         app, stockage=stockage, page=page, exiger=exiger, csrf_valide=csrf_valide, ip=_ip, orchestrateur=orchestrateur,
         actif=bool(config.orchestrateur_jeton), depart=ICI / "plans.json",
         devise_defaut=str(droits.get("registre_devise_defaut", "")))
+    # Landing page : le diaporama du haut de l'accueil du site.
+    landing = ecran_landing.installer(app, stockage=stockage, page=page, exiger=exiger, csrf_valide=csrf_valide,
+                                      ip=_ip, defauts=droits.get("landing_defauts", {}))
     # Site public : offres visibles, téléchargements, contact (données lues par /site/donnees.json).
     ecran_site.installer(
         app, stockage=stockage, page=page, exiger=exiger, csrf_valide=csrf_valide, ip=_ip,
         inscription_ouverte=lambda: bool(reglages_securite().get("inscription_ouverte")),
-        defauts=droits.get("site_defauts", {}))
+        defauts=droits.get("site_defauts", {}), landing=landing)
+    # Inscription depuis le site : formulaire de « Commencer », comptes créés au serveur de comptes.
+    inscription.installer(
+        app, stockage=stockage, comptes=comptes, page=page, exiger=exiger, csrf_valide=csrf_valide, ip=_ip,
+        origine="{0.scheme}://{0.netloc}".format(urlsplit(config.url_publique)),
+        defauts=droits.get("inscription_defauts", {}), reglages_securite=reglages_securite, transport_sms=transport_sms)
     # Textes des emails du serveur de comptes (1a.7).
     app.state.reposer_textes = ecran_textes.installer(
         app, stockage=stockage, comptes=comptes, page=page, exiger=exiger, csrf_valide=csrf_valide, ip=_ip,
