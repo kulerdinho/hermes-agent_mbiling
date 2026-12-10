@@ -529,7 +529,7 @@
       saisieQuestion = setTimeout(() => {
         bulle.classList.remove("ecrit");
         q.textContent = texte; a.textContent = aide;
-        bulle.classList.remove("apparait"); void bulle.offsetWidth; bulle.classList.add("apparait");
+        bulle.classList.remove("bulle-arrive"); void bulle.offsetWidth; bulle.classList.add("bulle-arrive");
       }, 520);
     };
     const afficherEtape = (nom, focus = true) => {

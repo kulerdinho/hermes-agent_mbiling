@@ -507,6 +507,13 @@ table.comparatif { width: 100%; border-collapse: collapse; font-size: .93rem; mi
 .fenetre-compte .vue-connexion { position: relative; }
 .fenetre-compte .vue-connexion.charge .chargement { display: none; }
 .inscription { padding: 1.7rem 1.75rem 1.5rem; overflow-y: auto; max-height: calc(100dvh - 2rem); }
+/* Barre de défilement de la fenêtre : fine et sombre, dorée au survol (Firefox : scrollbar-*). */
+.inscription { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--texte) 16%, transparent) transparent; }
+.inscription::-webkit-scrollbar { width: 6px; }
+.inscription::-webkit-scrollbar-track { background: transparent; margin-block: 1.2rem; }
+.inscription::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--texte) 14%, transparent); border-radius: 999px; }
+.inscription:hover::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--or) 45%, transparent); }
+.inscription::-webkit-scrollbar-button { display: none; height: 0; }
 .inscription h2 { font-size: 1.55rem; font-weight: 800; letter-spacing: -0.02em; margin: 0 2rem .35rem 0; }
 .inscription .sous-titre { color: var(--discret); margin: 0 0 1.3rem; font-size: .95rem; }
 .inscription .bouton { width: 100%; }
@@ -570,7 +577,7 @@ table.comparatif { width: 100%; border-collapse: collapse; font-size: .93rem; mi
   -webkit-mask: linear-gradient(90deg, #000 0 33%, transparent 0) 0 0 / 300% 100%; mask: linear-gradient(90deg, #000 0 33%, transparent 0) 0 0 / 300% 100%;
 }
 @keyframes points { to { -webkit-mask-position: -100% 0; mask-position: -100% 0; } }
-.bulle-mbiling.apparait > div { animation: bulle .4s cubic-bezier(.2,.8,.2,1.2); transform-origin: 0 0; }
+.bulle-mbiling.bulle-arrive > div { animation: bulle .4s cubic-bezier(.2,.8,.2,1.2); transform-origin: 0 0; }
 @keyframes bulle { from { opacity: 0; transform: translateY(6px) scale(.96); } }
 .etape-inscription.vers-avant { animation: entre-droite .38s cubic-bezier(.2,.7,.2,1); }
 .etape-inscription.vers-arriere { animation: entre-gauche .38s cubic-bezier(.2,.7,.2,1); }

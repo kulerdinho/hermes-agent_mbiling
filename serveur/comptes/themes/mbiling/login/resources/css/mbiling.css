@@ -220,3 +220,10 @@ html.dans-fenetre .pf-v5-c-login__main-header { padding-top: 1.5rem; }
 /* Connexion avec Google : en tête du formulaire, bien visible. */
 #kc-social-providers a.pf-v5-c-button { font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .mbiling-embleme .anneau, .mbiling-embleme .disque { animation: none; } }
+/* Barre de défilement : fine et sombre, dorée au survol (comme la fenêtre d'inscription du site). */
+html.login-pf { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--texte) 16%, transparent) transparent; }
+html.login-pf::-webkit-scrollbar { width: 6px; }
+html.login-pf::-webkit-scrollbar-track { background: transparent; }
+html.login-pf::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--texte) 14%, transparent); border-radius: 999px; }
+html.login-pf:hover::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--or) 45%, transparent); }
+html.login-pf::-webkit-scrollbar-button { display: none; height: 0; }
