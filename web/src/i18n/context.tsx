@@ -1,6 +1,7 @@
 import { applyDocumentLocale, LOCALE_ENDONYMS } from "@mbiling/shared/i18n";
 import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from "react";
 import type { Locale, Translations } from "./types";
+import { api } from "@/lib/api";
 import { en } from "./en";
 import { zh } from "./zh";
 import { zhHant } from "./zh-hant";
@@ -49,6 +50,22 @@ export const LOCALE_META: Record<Locale, { name: string }> = Object.fromEntries(
 
 const STORAGE_KEY = "mbiling-locale";
 
+// The language is the cell's ``display.language`` (config.yaml), the setting Mbiling Desktop reads
+// and writes too: Web and Desktop always show the same language. localStorage only caches it for
+// the first paint.
+function configLanguage(config: Record<string, unknown>): string {
+  const display = config.display;
+  const value = display && typeof display === "object" ? (display as Record<string, unknown>).language : undefined;
+  return typeof value === "string" ? value.trim().toLowerCase() : "";
+}
+
+async function saveConfigLanguage(locale: Locale): Promise<void> {
+  const config = await api.getConfig();
+  if (configLanguage(config) === locale) return;
+  const display = config.display && typeof config.display === "object" ? config.display : {};
+  await api.saveConfig({ ...config, display: { ...(display as Record<string, unknown>), language: locale } });
+}
+
 function isLocale(value: string): value is Locale {
   return (SUPPORTED_LOCALES as string[]).includes(value);
 }
@@ -83,7 +100,7 @@ const I18nContext = createContext<I18nContextValue>({
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(getInitialLocale);
 
-  const setLocale = useCallback((l: Locale) => {
+  const cacheLocale = useCallback((l: Locale) => {
     setLocaleState(l);
     try {
       localStorage.setItem(STORAGE_KEY, l);
@@ -91,6 +108,26 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       // ignore
     }
   }, []);
+
+  const setLocale = useCallback((l: Locale) => {
+    cacheLocale(l);
+    saveConfigLanguage(l).catch(() => undefined);
+  }, [cacheLocale]);
+
+  // The cell's language wins over this browser's cache (changed from Desktop or another device).
+  useEffect(() => {
+    let active = true;
+    api.getConfig().then(
+      (config) => {
+        const saved = configLanguage(config);
+        if (active && saved && isLocale(saved)) cacheLocale(saved);
+      },
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
+  }, [cacheLocale]);
 
   useEffect(() => {
     applyDocumentLocale(locale);
