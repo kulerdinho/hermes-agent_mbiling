@@ -24,7 +24,17 @@ vi.mock("@/lib/gatewayClient", () => ({
     onRequest() {
       return () => undefined;
     }
-    async connect() {}
+    // The link state, for the automatic reconnection: open as soon as connect() is called.
+    connectionState = "idle";
+    private etats: Array<(etat: string) => void> = [];
+    onState(f: (etat: string) => void) {
+      this.etats.push(f);
+      return () => (this.etats = this.etats.filter((g) => g !== f));
+    }
+    async connect() {
+      this.connectionState = "open";
+      this.etats.forEach((f) => f("open"));
+    }
     close() {}
     async request(methode: string, params: Record<string, unknown> = {}) {
       faux.requetes.push({ methode, params });
