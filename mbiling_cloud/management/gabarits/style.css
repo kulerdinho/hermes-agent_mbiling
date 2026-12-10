@@ -82,6 +82,9 @@ body.integre .marque, body.integre .retour, body.integre .titre-rail, body.integ
 body.integre nav { flex-direction: row; flex-wrap: wrap; gap: 4px; }
 body.integre nav a { padding: 5px 12px; border-radius: 999px; }
 body.integre main { max-width: none; padding: 16px 16px 32px; }
+body.sans-menu .rail { display: none; }
+body.sans-menu main { padding: 0 4px 24px; }
+body.sans-menu h1 { display: none; }
 /* Page publique d'état des services : simple barre en haut. */
 .barre { display: flex; align-items: center; padding: 12px 24px; border-bottom: 1px solid var(--bord); background: var(--panneau); }
 .barre .marque { padding: 0; }

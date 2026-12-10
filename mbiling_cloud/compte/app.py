@@ -177,6 +177,8 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
     @app.middleware("http")
     async def entetes_de_securite(request: Request, suivant):
         # Affichée dans Mbiling Web (cadre de la même origine) : la page cache sa propre barre.
+        # Dans Mbiling Web, Mon compte s'ouvre dans la fenêtre des paramètres du compte, qui tient
+        # lieu de menu : la page cache alors toute sa barre latérale.
         integre.set(request.headers.get("sec-fetch-dest") == "iframe")
         reponse = await suivant(request)
         reponse.headers["Content-Security-Policy"] = (
