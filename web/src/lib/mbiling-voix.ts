@@ -220,9 +220,11 @@ export async function transcrire(audio: Blob, profil: string): Promise<string> {
     return (r.transcript ?? "").trim();
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
-    if (/no stt provider/i.test(message)) {
+    // No provider, or a provider whose key is refused: both mean the setup needs fixing, and the
+    // raw provider error can quote part of the key.
+    if (/no stt provider|api key|invalid_api_key|\b401\b|unauthori[sz]ed/i.test(message)) {
       throw new Error(
-        "La reconnaissance vocale n'est pas configurée pour cet agent : ajoutez une clé de transcription " +
+        "La reconnaissance vocale n'est pas configurée (ou sa clé est refusée) pour cet agent : ajoutez une clé de transcription " +
           "(Groq, OpenAI, Mistral…) dans Clés et secrets, ou choisissez un fournisseur dans Paramètres › Reconnaissance vocale.",
       );
     }
