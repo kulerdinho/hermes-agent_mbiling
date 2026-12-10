@@ -21,11 +21,13 @@ site lui-même (en-tête Origin).
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import secrets
 import threading
 import time
 from collections import defaultdict, deque
+from pathlib import Path
 from typing import Any, Callable
 
 import httpx
@@ -43,6 +45,15 @@ MODES = {"email": "Adresse email", "telephone": "Numéro de téléphone (code pa
 _EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,}$")
 _IDENTIFIANT = re.compile(r"^(?=.*[a-z])[a-z0-9][a-z0-9._-]{2,31}$")
 _LONGUEUR_MIN = re.compile(r"length\((\d+)\)")
+_VILLE = re.compile(r"^(?=.*[^\W\d_])[^\W\d_][\w .'’-]{0,79}$")
+# Coordonnées demandées en plus de l'identifiant ; chacune est réglée dans l'écran (obligatoire,
+# facultative ou non demandée). « telephone » = indicatif du pays + numéro de contact (en
+# inscription par téléphone, le numéro vérifié par SMS en tient lieu).
+CHAMPS = {"pays": "Pays", "ville": "Ville", "telephone": "Code pays et numéro de téléphone"}
+ETATS_CHAMP = {"obligatoire": "Obligatoire", "facultatif": "Facultatif", "masque": "Non demandé"}
+# Pays et indicatifs téléphoniques (code ISO, nom en français, indicatif sans « + »).
+PAYS: list[dict[str, str]] = json.loads((Path(__file__).parent / "pays.json").read_text(encoding="utf-8"))
+PAYS_PAR_CODE = {p["code"]: p for p in PAYS}
 # Réglages numériques de l'écran : (libellé, minimum, maximum).
 NOMBRES = {
     "code_minutes": ("Durée de validité d'un code SMS (minutes)", 2, 60),
@@ -97,6 +108,16 @@ def lire_formulaire(f: Any, avant: dict[str, Any]) -> tuple[dict[str, Any], str 
         nouveau[cle] = valeur[:longueur]
     if not re.fullmatch(r"\d{1,4}", nouveau["indicatif_defaut"]):
         erreurs.append("L'indicatif pays est fait de 1 à 4 chiffres (ex. 225).")
+    nouveau["champs"] = {}
+    for champ, libelle in CHAMPS.items():
+        etat = str(f.get(f"champ_{champ}", "obligatoire"))
+        if etat not in ETATS_CHAMP:
+            erreurs.append(f"« {libelle} » : choix inconnu.")
+            etat = "obligatoire"
+        nouveau["champs"][champ] = etat
+    nouveau["pays_defaut"] = str(f.get("pays_defaut", "") or "").strip().upper()
+    if nouveau["pays_defaut"] and nouveau["pays_defaut"] not in PAYS_PAR_CODE:
+        erreurs.append("Pays proposé par défaut inconnu.")
     if "{code}" not in nouveau["sms_message"]:
         erreurs.append("Le texte du SMS doit contenir {code}.")
     for cle in ("twilio_api", "orange_api"):
@@ -208,13 +229,69 @@ def installer(app: FastAPI, *, stockage: Stockage, comptes: Keycloak, page: Call
     def telephone_pret(r: dict[str, Any]) -> bool:
         return sms.pret(r, stockage.secret(CLE))
 
+    def champs(r: dict[str, Any]) -> dict[str, str]:
+        regles = r.get("champs") or {}
+        return {c: regles.get(c) if regles.get(c) in ETATS_CHAMP else "obligatoire" for c in CHAMPS}
+
+    def pays_defaut(r: dict[str, Any]) -> str:
+        """Pays choisi d'avance dans le formulaire : celui de l'écran, sinon le premier dont
+        l'indicatif est l'indicatif par défaut (225 → Côte d'Ivoire)."""
+        code = str(r.get("pays_defaut") or "").upper()
+        if code in PAYS_PAR_CODE:
+            return code
+        indicatif = str(r.get("indicatif_defaut", ""))
+        return next((p["code"] for p in PAYS if p["indicatif"] == indicatif), "")
+
     def configuration() -> dict[str, Any]:
         r, s = reglages(), reglages_securite()
         modes = [m for m in MODES if m in (r.get("modes") or []) and (m != "telephone" or telephone_pret(r))]
         return {"ouverte": bool(s.get("inscription_ouverte")), "modes": modes,
                 "google": bool(s.get("google_actif") and s.get("google_creation")),
                 "indicatif_defaut": r.get("indicatif_defaut", ""), "mot_de_passe_min": longueur_min(),
-                "code_minutes": int(r.get("code_minutes", 10))}
+                "code_minutes": int(r.get("code_minutes", 10)), "champs": champs(r),
+                "pays_defaut": pays_defaut(r), "pays": PAYS}
+
+    def coordonnees(corps: dict[str, Any], mode: str, r: dict[str, Any]) -> tuple[dict[str, list[str]], str, str]:
+        """Pays, ville, indicatif et téléphone de contact saisis : (attributs du compte, champ
+        en erreur, message). Les règles (obligatoire, facultatif, non demandé) viennent de l'écran."""
+        regles = champs(r)
+        attributs: dict[str, list[str]] = {}
+        if regles["pays"] != "masque":
+            code = str(corps.get("pays", "") or "").strip().upper()
+            if code and code not in PAYS_PAR_CODE:
+                return {}, "pays", "Choisissez votre pays dans la liste."
+            if not code and regles["pays"] == "obligatoire":
+                return {}, "pays", "Choisissez votre pays."
+            if code:
+                attributs["pays"] = [code]
+        if regles["ville"] != "masque":
+            ville = " ".join(str(corps.get("ville", "") or "").split())
+            if ville and not _VILLE.fullmatch(ville):
+                return {}, "ville", "Écrivez le nom de votre ville en lettres (80 caractères au plus)."
+            if not ville and regles["ville"] == "obligatoire":
+                return {}, "ville", "Indiquez votre ville."
+            if ville:
+                attributs["ville"] = [ville]
+        if regles["telephone"] != "masque" or mode == "telephone":
+            indicatif = re.sub(r"[\s+]", "", str(corps.get("indicatif", "") or ""))
+            if not indicatif and "pays" in attributs:
+                indicatif = PAYS_PAR_CODE[attributs["pays"][0]]["indicatif"]
+            if indicatif and not re.fullmatch(r"\d{1,4}", indicatif):
+                return {}, "indicatif", "Le code pays est fait de 1 à 4 chiffres, par exemple +225."
+            if indicatif:
+                attributs["indicatif"] = [indicatif]
+            if mode != "telephone":
+                saisie = str(corps.get("telephone_contact", "") or "").strip()
+                if saisie:
+                    if not indicatif and not saisie.startswith(("+", "00")):
+                        return {}, "indicatif", "Indiquez le code pays de votre numéro."
+                    numero = normaliser_telephone(saisie, indicatif)
+                    if numero is None:
+                        return {}, "telephone_contact", "Ce numéro n'est pas valide."
+                    attributs["telephone_contact"] = [numero]
+                elif regles["telephone"] == "obligatoire":
+                    return {}, "telephone_contact", "Indiquez votre numéro de téléphone."
+        return attributs, "", ""
 
     def refus(statut: int, erreur: str, champ: str | None = None) -> JSONResponse:
         return JSONResponse({"erreur": erreur, **({"champ": champ} if champ else {})}, status_code=statut,
@@ -300,7 +377,9 @@ def installer(app: FastAPI, *, stockage: Stockage, comptes: Keycloak, page: Call
             corps = await request.json()
         except ValueError:
             return refus(400, "Demande illisible.")
-        numero, message = normaliser("telephone", str(corps.get("telephone", "")), r)
+        indicatif = re.sub(r"[\s+]", "", str(corps.get("indicatif", "") or ""))
+        regle_tel = {**r, "indicatif_defaut": indicatif} if re.fullmatch(r"\d{1,4}", indicatif) else r
+        numero, message = normaliser("telephone", str(corps.get("telephone", "")), regle_tel)
         if numero is None:
             return refus(400, message, "telephone")
         if time.time() - codes.dernier_envoi(numero) < 60:
@@ -346,7 +425,12 @@ def installer(app: FastAPI, *, stockage: Stockage, comptes: Keycloak, page: Call
             return refus(400, "Cette façon de créer un compte n'est pas proposée.")
         if not freins.permis(f"inscr:{adresse(request)}", int(r["inscriptions_par_heure_ip"]), 3600):
             return refus(429, "Trop de comptes créés depuis votre connexion. Réessayez dans une heure.")
-        identifiant, message = normaliser(mode, str(corps.get(mode, "")), r)
+        attributs, champ_errone, message = coordonnees(corps, mode, r)
+        if champ_errone:
+            return refus(400, message, champ_errone)
+        # En inscription par téléphone, le numéro prend l'indicatif du pays choisi.
+        regle_tel = {**r, "indicatif_defaut": attributs.get("indicatif", [r.get("indicatif_defaut", "")])[0]}
+        identifiant, message = normaliser(mode, str(corps.get(mode, "")), regle_tel if mode == "telephone" else r)
         if identifiant is None:
             return refus(400, message, mode)
         mot_de_passe = str(corps.get("mot_de_passe", ""))
@@ -374,7 +458,9 @@ def installer(app: FastAPI, *, stockage: Stockage, comptes: Keycloak, page: Call
         if mode == "email":
             representation |= {"email": identifiant, "emailVerified": False}
         if mode == "telephone":
-            representation["attributes"] = {"telephone": [identifiant], "telephone_verifie": ["oui"]}
+            attributs |= {"telephone": [identifiant], "telephone_verifie": ["oui"]}
+        if attributs:
+            representation["attributes"] = attributs
         try:
             utilisateur = comptes.creer_utilisateur(representation)
         except ErreurComptes as erreur:
@@ -409,6 +495,7 @@ def installer(app: FastAPI, *, stockage: Stockage, comptes: Keycloak, page: Call
         contexte.setdefault("reglages", reglages())
         r = contexte["reglages"]
         return page("inscription.html", session, statut, modes=MODES, nombres=NOMBRES, textes=TEXTES,
+                    champs=CHAMPS, etats_champ=ETATS_CHAMP, pays=PAYS,
                     fournisseurs=sms.FOURNISSEURS, secret_sms=stockage.secret(CLE) is not None,
                     sms_pret=telephone_pret(r), securite=reglages_securite(), **contexte)
 

@@ -22,6 +22,24 @@ créer un compte. L'interrupteur général reste « Inscription libre » dans <a
     <input name="indicatif_defaut" inputmode="numeric" maxlength="4" value="{{ reglages.indicatif_defaut }}" {% if not modifiable %}disabled{% endif %}>
   </label>
 
+  <h2 class="section">Coordonnées demandées</h2>
+  <p class="aide">En plus de l'identifiant (email, téléphone ou nom d'utilisateur), le formulaire demande ces informations.
+  Le code pays se remplit tout seul quand on choisit le pays. En inscription par téléphone, le numéro vérifié par SMS sert
+  de téléphone.</p>
+  {% for cle, libelle in champs.items() %}
+  <label>{{ libelle }}
+    <select name="champ_{{ cle }}" {% if not modifiable %}disabled{% endif %}>
+      {% for etat, nom in etats_champ.items() %}<option value="{{ etat }}" {% if (reglages.champs or {}).get(cle, "obligatoire") == etat %}selected{% endif %}>{{ nom }}</option>{% endfor %}
+    </select>
+  </label>
+  {% endfor %}
+  <label>Pays proposé par défaut
+    <select name="pays_defaut" {% if not modifiable %}disabled{% endif %}>
+      <option value="">— selon l'indicatif par défaut —</option>
+      {% for p in pays %}<option value="{{ p.code }}" {% if reglages.pays_defaut == p.code %}selected{% endif %}>{{ p.nom }} (+{{ p.indicatif }})</option>{% endfor %}
+    </select>
+  </label>
+
   <h2 class="section">Envoi des SMS</h2>
   <label>Fournisseur
     <select name="sms_fournisseur" {% if not modifiable %}disabled{% endif %}>

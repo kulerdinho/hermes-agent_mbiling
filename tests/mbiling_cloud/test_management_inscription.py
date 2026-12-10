@@ -16,6 +16,8 @@ from mbiling_cloud.management.stockage import Stockage
 from tests.mbiling_cloud.test_management import EMETTEUR, INTERNE, URL, FauxComptes, connecter, csrf
 
 ORIGINE = {"Origin": "https://exemple.test"}
+# Coordonnées demandées par défaut (pays, ville, code pays et téléphone).
+COORD = {"pays": "CI", "ville": "Abidjan", "indicatif": "+225", "telephone_contact": "07 00 00 00 01"}
 ADMIN = "/comptes/admin/realms/mbiling"
 
 
@@ -93,7 +95,7 @@ def test_fermee_par_defaut_rien_ne_se_cree(env):
     assert conf["ouverte"] is False and conf["mot_de_passe_min"] == 10
     assert conf["modes"] == ["email", "identifiant"]  # téléphone caché : aucun fournisseur de SMS
     rep = client.post("/management/public/inscription", headers=ORIGINE,
-                      json={"mode": "identifiant", "identifiant": "awa", "mot_de_passe": "un-long-secret"})
+                      json={**COORD, "mode": "identifiant", "identifiant": "awa", "mot_de_passe": "un-long-secret"})
     assert rep.status_code == 403 and "fermées" in rep.json()["erreur"]
     assert len(comptes.utilisateurs) == 2
 
@@ -117,29 +119,29 @@ def test_creer_un_compte_par_nom_d_utilisateur_puis_email(env):
     ouvrir()
     # Sans l'en-tête Origin du site : refusé (une autre page ne peut pas créer de comptes).
     assert client.post("/management/public/inscription",
-                       json={"mode": "identifiant", "identifiant": "awa", "mot_de_passe": "un-long-secret"}).status_code == 403
+                       json={**COORD, "mode": "identifiant", "identifiant": "awa", "mot_de_passe": "un-long-secret"}).status_code == 403
     court = client.post("/management/public/inscription", headers=ORIGINE,
-                        json={"mode": "identifiant", "identifiant": "awa", "mot_de_passe": "court"})
+                        json={**COORD, "mode": "identifiant", "identifiant": "awa", "mot_de_passe": "court"})
     assert court.status_code == 400 and court.json() == {"erreur": "Le mot de passe doit faire au moins 10 caractères.",
                                                          "champ": "mot_de_passe"}
     refuse = client.post("/management/public/inscription", headers=ORIGINE,
-                         json={"mode": "identifiant", "identifiant": "awa", "mot_de_passe": "motdepasse123"})
+                         json={**COORD, "mode": "identifiant", "identifiant": "awa", "mot_de_passe": "motdepasse123"})
     assert refuse.status_code == 400 and "règles de sécurité" in refuse.json()["erreur"]
     assert len(comptes.utilisateurs) == 2  # le compte à moitié créé a été retiré
 
     ok = client.post("/management/public/inscription", headers=ORIGINE,
-                     json={"mode": "identifiant", "identifiant": "Awa", "mot_de_passe": "un-long-secret", "nom": "Awa Koné"})
+                     json={**COORD, "mode": "identifiant", "identifiant": "Awa", "mot_de_passe": "un-long-secret", "nom": "Awa Koné"})
     assert ok.status_code == 201 and ok.json() == {"identifiant": "awa", "verification_email": False}
     cree = next(u for u in comptes.utilisateurs.values() if u["username"] == "awa")
     assert cree["firstName"] == "Awa" and cree["lastName"] == "Koné" and "email" not in cree
     assert comptes.mots_de_passe[cree["id"]] == "un-long-secret"
 
     double = client.post("/management/public/inscription", headers=ORIGINE,
-                         json={"mode": "identifiant", "identifiant": "awa", "mot_de_passe": "un-long-secret"})
+                         json={**COORD, "mode": "identifiant", "identifiant": "awa", "mot_de_passe": "un-long-secret"})
     assert double.status_code == 409 and double.json()["champ"] == "identifiant"
 
     email = client.post("/management/public/inscription", headers=ORIGINE,
-                        json={"mode": "email", "email": "Kofi@Exemple.test", "mot_de_passe": "un-long-secret"})
+                        json={**COORD, "mode": "email", "email": "Kofi@Exemple.test", "mot_de_passe": "un-long-secret"})
     assert email.status_code == 201 and email.json() == {"identifiant": "kofi@exemple.test", "verification_email": True}
     cree = next(u for u in comptes.utilisateurs.values() if u["username"] == "kofi@exemple.test")
     assert cree["email"] == "kofi@exemple.test" and cree["emailVerified"] is False
@@ -149,12 +151,12 @@ def test_champ_piege_et_mode_ferme_refuses(env):
     client, comptes, stockage, ouvrir, _ = env
     ouvrir()
     piege = client.post("/management/public/inscription", headers=ORIGINE,
-                        json={"mode": "identifiant", "identifiant": "robot", "mot_de_passe": "un-long-secret",
+                        json={**COORD, "mode": "identifiant", "identifiant": "robot", "mot_de_passe": "un-long-secret",
                               "site_web": "http://spam.test"})
     assert piege.status_code == 400
     stockage.ecrire("inscription", {"modes": ["email"]}, "test")
     ferme = client.post("/management/public/inscription", headers=ORIGINE,
-                        json={"mode": "identifiant", "identifiant": "awa", "mot_de_passe": "un-long-secret"})
+                        json={**COORD, "mode": "identifiant", "identifiant": "awa", "mot_de_passe": "un-long-secret"})
     assert ferme.status_code == 400 and "pas proposée" in ferme.json()["erreur"]
     assert len(comptes.utilisateurs) == 2
 
@@ -176,18 +178,61 @@ def test_inscription_par_telephone_avec_code_sms(env):
                        json={"telephone": "+225 07 08 09 10 11"}).status_code == 429
 
     faux = client.post("/management/public/inscription", headers=ORIGINE,
-                       json={"mode": "telephone", "telephone": "0708091011", "code": "000000" if code != "000000" else "111111",
+                       json={**COORD, "mode": "telephone", "telephone": "0708091011", "code": "000000" if code != "000000" else "111111",
                              "mot_de_passe": "un-long-secret"})
     assert faux.status_code == 400 and faux.json()["champ"] == "code" and "4 essai" in faux.json()["erreur"]
     ok = client.post("/management/public/inscription", headers=ORIGINE,
-                     json={"mode": "telephone", "telephone": "0708091011", "code": code, "mot_de_passe": "un-long-secret"})
+                     json={**COORD, "mode": "telephone", "telephone": "0708091011", "code": code, "mot_de_passe": "un-long-secret"})
     assert ok.status_code == 201 and ok.json()["identifiant"] == "+2250708091011"
     cree = next(u for u in comptes.utilisateurs.values() if u["username"] == "+2250708091011")
-    assert cree["attributes"] == {"telephone": ["+2250708091011"], "telephone_verifie": ["oui"]}
+    assert cree["attributes"] == {"pays": ["CI"], "ville": ["Abidjan"], "indicatif": ["225"],
+                                  "telephone": ["+2250708091011"], "telephone_verifie": ["oui"]}
 
     pris = client.get("/management/public/inscription/disponible",
                       params={"champ": "telephone", "valeur": "+225 07 08 09 10 11"}).json()
     assert pris["disponible"] is False and "déjà relié" in pris["message"]
+
+
+def test_pays_ville_et_telephone_demandes_et_enregistres(env):
+    client, comptes, stockage, ouvrir, _ = env
+    ouvrir()
+    conf = client.get("/management/public/inscription").json()
+    assert conf["champs"] == {"pays": "obligatoire", "ville": "obligatoire", "telephone": "obligatoire"}
+    assert conf["pays_defaut"] == "CI"
+    assert {"code": "CM", "nom": "Cameroun", "indicatif": "237"} in conf["pays"]
+
+    base = {"mode": "email", "email": "awa@exemple.test", "mot_de_passe": "un-long-secret"}
+
+    def inscrire(**coord):
+        return client.post("/management/public/inscription", headers=ORIGINE, json={**base, **coord})
+
+    manque = inscrire(ville="Abidjan", telephone_contact="0700000001")
+    assert manque.status_code == 400 and manque.json() == {"erreur": "Choisissez votre pays.", "champ": "pays"}
+    assert inscrire(pays="ZZ", ville="Abidjan", telephone_contact="0700000001").json()["champ"] == "pays"
+    assert inscrire(pays="CI", telephone_contact="0700000001").json()["champ"] == "ville"
+    assert inscrire(pays="CI", ville="12345", telephone_contact="0700000001").json()["champ"] == "ville"
+    assert inscrire(pays="CI", ville="Abidjan").json()["champ"] == "telephone_contact"
+    assert inscrire(pays="CI", ville="Abidjan", telephone_contact="abc").json()["champ"] == "telephone_contact"
+    assert inscrire(pays="CI", ville="Abidjan", indicatif="12a", telephone_contact="0700000001").json()["champ"] == "indicatif"
+    assert len(comptes.utilisateurs) == 2
+
+    # Le code pays vient du pays quand il n'est pas saisi.
+    ok = inscrire(pays="cm", ville="  Yaoundé  ", telephone_contact="6 99 00 00 00")
+    assert ok.status_code == 201
+    cree = next(u for u in comptes.utilisateurs.values() if u["username"] == "awa@exemple.test")
+    assert cree["attributes"] == {"pays": ["CM"], "ville": ["Yaoundé"], "indicatif": ["237"],
+                                  "telephone_contact": ["+237699000000"]}
+
+    # Réglés « facultatif » / « non demandé » dans Management.
+    stockage.ecrire("inscription", {"champs": {"pays": "facultatif", "ville": "masque", "telephone": "masque"}}, "test")
+    conf = client.get("/management/public/inscription").json()
+    assert conf["champs"] == {"pays": "facultatif", "ville": "masque", "telephone": "masque"}
+    libre = client.post("/management/public/inscription", headers=ORIGINE,
+                        json={"mode": "identifiant", "identifiant": "kofi", "mot_de_passe": "un-long-secret",
+                              "ville": "ignorée", "telephone_contact": "0700000001"})
+    assert libre.status_code == 201
+    cree = next(u for u in comptes.utilisateurs.values() if u["username"] == "kofi")
+    assert "attributes" not in cree
 
 
 def test_normaliser_telephone():
@@ -222,6 +267,18 @@ def test_ecran_inscription(env):
     r = stockage.lire("inscription")
     assert r["modes"] == ["email", "telephone"] and r["indicatif_defaut"] == "221"
     assert stockage.secret("inscription") == "secret-orange"
+    assert r["champs"] == {"pays": "obligatoire", "ville": "obligatoire", "telephone": "obligatoire"}
+
+    page = admin.get("/management/inscription")
+    assert "Coordonnées demandées" in page.text and "Sénégal (+221)" in page.text
+    choix = {**formulaire, "csrf": csrf(page.text), "champ_ville": "facultatif", "champ_telephone": "masque",
+             "pays_defaut": "SN"}
+    assert admin.post("/management/inscription", data={**choix, "pays_defaut": "XX"}).status_code == 400
+    assert admin.post("/management/inscription", data=choix).status_code == 200
+    r = stockage.lire("inscription")
+    assert r["champs"] == {"pays": "obligatoire", "ville": "facultatif", "telephone": "masque"}
+    assert r["pays_defaut"] == "SN"
+    assert client.get("/management/public/inscription").json()["pays_defaut"] == "SN"
 
 
 def test_landing_page_reglable_et_publiee(env):

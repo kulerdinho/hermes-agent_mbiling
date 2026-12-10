@@ -479,12 +479,12 @@ table.comparatif { width: 100%; border-collapse: collapse; font-size: .93rem; mi
 .onglets-mode button[aria-selected="true"] { background: var(--or-doux); color: var(--or-texte); }
 .champ { display: block; margin-bottom: .95rem; }
 .champ > span { display: block; font-weight: 600; font-size: .88rem; margin-bottom: .35rem; }
-.champ input {
+.champ input, .champ select {
   width: 100%; font: inherit; color: var(--texte); background: var(--panneau); border: 1px solid var(--ligne-forte);
   border-radius: .75rem; padding: .7rem .9rem; transition: border-color .2s, box-shadow .2s;
 }
-.champ input:focus { outline: 0; border-color: var(--or); box-shadow: 0 0 0 3px var(--or-doux); }
-.champ.erreur input { border-color: var(--danger); }
+.champ input:focus, .champ select:focus { outline: 0; border-color: var(--or); box-shadow: 0 0 0 3px var(--or-doux); }
+.champ.erreur input, .champ.erreur select { border-color: var(--danger); }
 .champ.ok input { border-color: color-mix(in srgb, var(--ok) 60%, var(--ligne-forte)); }
 .champ .etat { display: block; min-height: 1.1em; margin-top: .35rem; font-size: .84rem; color: var(--discret); }
 .champ.erreur .etat { color: var(--danger); }
@@ -492,6 +492,11 @@ table.comparatif { width: 100%; border-collapse: collapse; font-size: .93rem; mi
 .ligne-code { display: flex; gap: .5rem; }
 .ligne-code input { flex: 1; }
 .ligne-code .bouton { width: auto; padding-inline: 1rem; }
+.ligne-tel { display: flex; gap: .5rem; }
+.ligne-tel input[name="indicatif"] { flex: 0 0 5.5rem; text-align: center; }
+.ligne-tel input:last-child { flex: 1; min-width: 0; }
+.deux-champs { display: grid; grid-template-columns: 1fr 1fr; gap: 0 .75rem; }
+@media (max-width: 480px) { .deux-champs { grid-template-columns: 1fr; } }
 .avertissement { font-size: .84rem; color: var(--discret); background: var(--or-doux); border-radius: .75rem; padding: .6rem .8rem; margin: -.2rem 0 1rem; }
 .erreur-generale { color: var(--danger); font-size: .9rem; margin: 0 0 .9rem; }
 .reussite { text-align: center; padding: 1rem 0; }
