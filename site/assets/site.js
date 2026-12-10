@@ -141,7 +141,7 @@
   function prixHtml(plan) {
     const c = plan.commercial || {};
     if (c.prix === null || c.prix === undefined || c.prix === "") {
-      return `<div class="prix"><b>${echapper(c.prix_texte || "Sur demande")}</b></div>`;
+      return `<div class="prix prix-texte"><b>${echapper(c.prix_texte || "Sur demande")}</b></div>`;
     }
     const montant = Number(c.prix);
     if (montant === 0) return `<div class="prix"><b>${echapper(c.prix_texte || "Gratuit")}</b>${c.periode ? `<span>${echapper(c.periode)}</span>` : ""}</div>`;
