@@ -5,11 +5,13 @@
  * and the server's `approval` requests answered from a card. The embedded terminal is
  * still available at /terminal.
  */
-import { Archive, ArrowLeft, ArrowUp, Bot, Check, UsersRound, ChevronDown, Loader2, MessageCirclePlus, ShieldAlert, Sparkles, Square, Wrench } from "lucide-react";
+import { Archive, ArrowLeft, ArrowUp, AudioLines, Bot, Check, UsersRound, ChevronDown, Loader2, MessageCirclePlus, ShieldAlert, Sparkles, Square, Wrench } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { Markdown } from "@/components/Markdown";
+import { AppelVocal, type Reponse } from "@/components/mbiling/AppelVocal";
+import { BoutonDictee } from "@/components/mbiling/BoutonDictee";
 import { MenuElement } from "@/components/mbiling/MenuElement";
 import { RechercheListe, correspond } from "@/components/mbiling/RechercheListe";
 import { ModelPickerDialog } from "@/components/ModelPickerDialog";
@@ -17,6 +19,7 @@ import { api } from "@/lib/api";
 import type { ProfileInfo, SessionInfo } from "@/lib/api";
 import { GatewayClient } from "@/lib/gatewayClient";
 import { ilYa } from "@/lib/mbiling-activite";
+import { voixDisponible } from "@/lib/mbiling-voix";
 import { cn } from "@/lib/utils";
 
 type Choix = "once" | "session" | "always" | "deny";
@@ -168,7 +171,11 @@ export default function ConversationPage() {
   const [conversations, setConversations] = useState<SessionInfo[]>([]);
   // The list shows the archived conversations instead of the current ones.
   const [vueArchives, setVueArchives] = useState(false);
+  // Voice call in progress: the composer is replaced by the call bar.
+  const [appel, setAppel] = useState(false);
+  const voix = useMemo(voixDisponible, []);
   const finRef = useRef<HTMLDivElement>(null);
+  const saisieRef = useRef<HTMLTextAreaElement>(null);
   const sessionRef = useRef<string | null>(null);
   sessionRef.current = sessionId;
   const profilRpc = agent === "default" ? undefined : agent;
@@ -406,6 +413,19 @@ export default function ConversationPage() {
     },
   });
 
+  const derniereReponse = useMemo<Reponse | null>(() => {
+    for (let i = bulles.length - 1; i >= 0; i--) {
+      const b = bulles[i];
+      if (b.role === "assistant" && !b.enCours) return { cle: b.cle, texte: b.texte };
+    }
+    return null;
+  }, [bulles]);
+
+  const ajouterDictee = (texte: string) => {
+    setSaisie((s) => (s.trim() ? `${s.trimEnd()} ${texte}` : texte));
+    saisieRef.current?.focus();
+  };
+
   const modeleCourt = useMemo(() => (modele ? modele.split("/").pop() : "Modèle"), [modele]);
 
   return (
@@ -524,8 +544,19 @@ export default function ConversationPage() {
 
         {/* Composer */}
         <div className="mx-auto w-full max-w-[760px]">
+          {appel ? (
+            <AppelVocal
+              profil={profile}
+              envoyer={envoyer}
+              occupe={occupe}
+              derniereReponse={derniereReponse}
+              interrompreAgent={arreter}
+              raccrocher={() => setAppel(false)}
+            />
+          ) : (
           <div className="rounded-2xl border border-border bg-card p-3 shadow-sm focus-within:border-[var(--mb-accent)]">
             <textarea
+              ref={saisieRef}
               value={saisie}
               onChange={(e) => setSaisie(e.target.value)}
               onKeyDown={(e) => {
@@ -586,6 +617,25 @@ export default function ConversationPage() {
                   <Wrench className="h-3.5 w-3.5" /> Terminal
                 </Link>
               </div>
+              <div className="flex items-center gap-1.5">
+              {voix && (
+                <>
+                  <BoutonDictee profil={profile} desactive={!connecte} ajouter={ajouterDictee} signalerErreur={setErreur} />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setErreur(null);
+                      setAppel(true);
+                    }}
+                    disabled={!connecte}
+                    aria-label="Appel vocal avec l'agent"
+                    title="Appel vocal avec l'agent"
+                    className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-raised hover:text-foreground disabled:opacity-40"
+                  >
+                    <AudioLines className="h-[18px] w-[18px]" />
+                  </button>
+                </>
+              )}
               {occupe ? (
                 <button
                   type="button"
@@ -607,8 +657,10 @@ export default function ConversationPage() {
                   <ArrowUp className="h-4 w-4" strokeWidth={2.4} />
                 </button>
               )}
+              </div>
             </div>
           </div>
+          )}
         </div>
       </section>
 
