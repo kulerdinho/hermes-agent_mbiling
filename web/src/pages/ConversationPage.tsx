@@ -16,6 +16,7 @@ import { api } from "@/lib/api";
 import type { ProfileInfo, SessionInfo } from "@/lib/api";
 import { GatewayClient } from "@/lib/gatewayClient";
 import { ilYa } from "@/lib/mbiling-activite";
+import { garderRelie } from "@/lib/reconnexion-chat";
 import { cn } from "@/lib/utils";
 
 type Choix = "once" | "session" | "always" | "deny";
@@ -145,6 +146,9 @@ function nomAgent(nom: string, agents: ProfileInfo[]): string {
   return a?.display_name || nom;
 }
 
+/** Affiché pendant que la discussion se reconnecte seule à l'agent. */
+const MESSAGE_COUPURE = "Liaison avec l'agent interrompue (mise à jour ou réseau). Reconnexion automatique en cours…";
+
 export default function ConversationPage() {
   // The agent this chat talks to: the main agent ("default") unless the user picks another.
   const [agent, setAgent] = useState("default");
@@ -168,6 +172,9 @@ export default function ConversationPage() {
   const finRef = useRef<HTMLDivElement>(null);
   const sessionRef = useRef<string | null>(null);
   sessionRef.current = sessionId;
+  const storedRef = useRef<string | null>(null);
+  storedRef.current = storedId;
+  const reprendreRef = useRef<((id: string) => Promise<void>) | null>(null);
   const profilRpc = agent === "default" ? undefined : agent;
 
   const chargerConversations = useCallback(() => {
@@ -266,12 +273,26 @@ export default function ConversationPage() {
       }),
     ];
 
-    gw.connect()
-      .then(() => vivant && setConnecte(true))
-      .catch((e: unknown) => vivant && setErreur(e instanceof Error ? e.message : String(e)));
+    // Liaison gardée ouverte : après une coupure (cellule redémarrée, réseau), elle se rouvre seule
+    // et la conversation affichée reprend (session.resume réutilise la session si elle vit encore).
+    const arreter = garderRelie(gw, {
+      ouvert: (reprise) => {
+        if (!vivant) return;
+        setConnecte(true);
+        setErreur((e) => (e === MESSAGE_COUPURE ? null : e));
+        const id = storedRef.current;
+        if (reprise && id) void reprendreRef.current?.(id);
+      },
+      coupe: () => {
+        if (!vivant) return;
+        setConnecte(false);
+        setErreur(MESSAGE_COUPURE);
+      },
+    });
 
     return () => {
       vivant = false;
+      arreter();
       desabonner.forEach((d) => d());
       gw.close();
       gwRef.current = null;
@@ -331,6 +352,7 @@ export default function ConversationPage() {
     },
     [profilRpc],
   );
+  reprendreRef.current = reprendre;
 
   const envoyer = useCallback(
     async (texteForce?: string) => {
