@@ -1,0 +1,196 @@
+/* Habillage Mbiling des pages du serveur de comptes : mêmes couleurs, police et formes que le site
+   public (site/assets/site.css) et Mbiling Web. Sombre par défaut ; « Mbiling clair » suit le choix
+   fait sur le site (mbiling.js pose data-theme="clair"). Dans la fenêtre du site (iframe), la page
+   perd son fond et son en-tête (classe .dans-fenetre). */
+
+html.login-pf {
+  --fond: #141317;
+  --texte: #ece8ee;
+  --panneau: color-mix(in srgb, var(--texte) 3.5%, var(--fond));
+  --carte: color-mix(in srgb, var(--texte) 6%, var(--fond));
+  --releve: color-mix(in srgb, var(--texte) 9.5%, var(--fond));
+  --ligne: color-mix(in srgb, var(--texte) 10%, transparent);
+  --ligne-forte: color-mix(in srgb, var(--texte) 18%, transparent);
+  --discret: color-mix(in srgb, var(--texte) 62%, transparent);
+  --or: #e3ad6a;
+  --or-encre: #1f160b;
+  --or-texte: color-mix(in srgb, #e3ad6a 80%, var(--texte));
+  --or-doux: color-mix(in srgb, #e3ad6a 14%, transparent);
+  --or-degrade: linear-gradient(135deg, #f7dcae 0%, #e3ad6a 45%, #b9813f 100%);
+  --or-degrade-texte: var(--or-degrade);
+  --lueur: rgba(227, 173, 106, 0.32);
+  --danger: #f87171;
+  --ok: #4ade80;
+  --police: "InterVariable", "Inter", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* Variables de PatternFly, pour tout ce que les règles ci-dessous ne touchent pas. */
+  --pf-v5-global--FontFamily--text: var(--police);
+  --pf-v5-global--FontFamily--heading: var(--police);
+  --pf-v5-global--FontFamily--sans-serif: var(--police);
+  --pf-v5-global--Color--100: var(--texte);
+  --pf-v5-global--Color--200: var(--discret);
+  --pf-v5-global--Color--dark-100: var(--texte);
+  --pf-v5-global--Color--dark-200: var(--discret);
+  --pf-v5-global--BackgroundColor--100: var(--carte);
+  --pf-v5-global--BackgroundColor--200: var(--panneau);
+  --pf-v5-global--BackgroundColor--light-100: var(--carte);
+  --pf-v5-global--BorderColor--100: var(--ligne-forte);
+  --pf-v5-global--BorderColor--200: var(--ligne);
+  --pf-v5-global--primary-color--100: var(--or);
+  --pf-v5-global--primary-color--200: #c9914f;
+  --pf-v5-global--link--Color: var(--or-texte);
+  --pf-v5-global--link--Color--hover: var(--or);
+  --pf-v5-global--danger-color--100: var(--danger);
+  --pf-v5-global--danger-color--200: var(--danger);
+  --pf-v5-global--success-color--100: var(--ok);
+  color-scheme: dark;
+  background: var(--fond);
+}
+
+html.login-pf[data-theme="clair"] {
+  --fond: #f4f3f1;
+  --texte: #1c1a1f;
+  --or-texte: #9a6a1f;
+  --or-doux: color-mix(in srgb, #e3ad6a 20%, transparent);
+  --lueur: rgba(176, 132, 40, 0.22);
+  --or-degrade-texte: linear-gradient(135deg, #c48a35 0%, #a06a1c 50%, #7c5012 100%);
+  --danger: #c2410c;
+  color-scheme: light;
+}
+
+.login-pf body {
+  background: var(--fond);
+  background-image:
+    radial-gradient(60rem 30rem at 15% -10%, color-mix(in srgb, var(--or) 16%, transparent), transparent 60%),
+    radial-gradient(50rem 26rem at 110% 110%, color-mix(in srgb, var(--or) 9%, transparent), transparent 60%);
+  background-attachment: fixed;
+  color: var(--texte);
+  font-family: var(--police);
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+
+.pf-v5-c-login { min-height: 100vh; }
+.pf-v5-c-login__container { grid-template-columns: minmax(0, 28rem); grid-template-areas: "header" "main"; max-width: 28rem; padding-inline: 1rem; }
+
+/* En-tête : logo et nom Mbiling (le texte du royaume est remplacé par mbiling.js). */
+#kc-header { margin: 2.5rem 0 1.5rem; }
+#kc-header-wrapper.pf-v5-c-brand { display: flex; justify-content: center; }
+.mbiling-marque { display: inline-flex; align-items: center; gap: .65rem; font-weight: 700; font-size: 1.35rem; letter-spacing: .02em; text-decoration: none; }
+.mbiling-marque img { width: 42px; height: 42px; filter: drop-shadow(0 4px 10px rgba(227,173,106,.3)); }
+.mbiling-marque b { background: var(--or-degrade-texte); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* Carte */
+.pf-v5-c-login__main {
+  background: var(--carte);
+  border: 1px solid var(--ligne);
+  border-radius: 1.25rem;
+  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+}
+html[data-theme="clair"] .pf-v5-c-login__main { box-shadow: 0 30px 70px -35px rgba(60, 40, 10, 0.35); }
+.pf-v5-c-login__main-header { border-top: 0; padding: 2rem 2rem .5rem; }
+.pf-v5-c-login__main-body { padding: .75rem 2rem 1.5rem; }
+.pf-v5-c-login__main-footer { padding: 0 2rem 1.75rem; }
+#kc-page-title, .pf-v5-c-title { font-family: var(--police); font-weight: 800; font-size: 1.6rem; letter-spacing: -0.02em; color: var(--texte); line-height: 1.2; }
+
+/* Choix de la langue : discret, à droite du titre. */
+.pf-v5-c-login__main-header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+.pf-v5-c-login__main-header-utilities .pf-v5-c-form-control { width: auto; min-width: 0; border-radius: 999px; }
+.pf-v5-c-login__main-header-utilities .pf-v5-c-form-control > select { padding: .3rem 2rem .3rem .8rem; font-size: .85rem; color: var(--discret); }
+html.dans-fenetre .pf-v5-c-login__main-header { padding-right: 3.5rem; }
+
+/* Champs */
+.pf-v5-c-form__label-text, .pf-v5-c-form__label { color: var(--texte); font-weight: 600; font-size: .9rem; }
+.pf-v5-c-form-control {
+  --pf-v5-c-form-control--BackgroundColor: var(--panneau);
+  --pf-v5-c-form-control--Color: var(--texte);
+  background: var(--panneau) !important;
+  color: var(--texte);
+  border: 1px solid var(--ligne-forte);
+  border-radius: .75rem;
+  transition: border-color .2s, box-shadow .2s;
+}
+.pf-v5-c-form-control::before, .pf-v5-c-form-control::after { border: 0 !important; }
+.pf-v5-c-form-control:hover { border-color: color-mix(in srgb, var(--or) 45%, var(--ligne-forte)); }
+.pf-v5-c-form-control:focus-within { border-color: var(--or); box-shadow: 0 0 0 3px var(--or-doux); }
+.pf-v5-c-form-control > input, .pf-v5-c-form-control > select, .pf-v5-c-form-control > textarea {
+  color: var(--texte); background: transparent; font-family: var(--police); font-size: 1rem; padding: .7rem .9rem;
+}
+.pf-v5-c-form-control.pf-m-error, .pf-v5-c-form-control[aria-invalid="true"] { border-color: var(--danger); }
+.pf-v5-c-form-control.pf-m-readonly { background: var(--releve) !important; }
+.pf-v5-c-form-control__icon.pf-m-status { color: var(--danger); }
+.pf-v5-c-helper-text__item-text.pf-m-error, .kc-feedback-text.pf-m-error { color: var(--danger); }
+input:-webkit-autofill { -webkit-text-fill-color: var(--texte); -webkit-box-shadow: 0 0 0 1000px var(--panneau) inset; caret-color: var(--texte); }
+
+/* Boutons */
+.pf-v5-c-button { font-family: var(--police); border-radius: 999px; font-weight: 600; }
+.pf-v5-c-button.pf-m-primary {
+  background: var(--or-degrade); color: var(--or-encre); border: 0;
+  padding: .85rem 1.4rem; font-size: 1rem;
+  box-shadow: 0 10px 30px -10px var(--lueur), inset 0 1px 0 rgba(255,255,255,.35);
+  transition: transform .2s, box-shadow .25s;
+}
+.pf-v5-c-button.pf-m-primary:hover, .pf-v5-c-button.pf-m-primary:focus { color: var(--or-encre); transform: translateY(-1px); box-shadow: 0 16px 40px -12px var(--lueur), inset 0 1px 0 rgba(255,255,255,.35); }
+.pf-v5-c-button.pf-m-primary::after { border: 0; }
+.pf-v5-c-button.pf-m-secondary {
+  background: var(--panneau); color: var(--texte); border: 1px solid var(--ligne-forte); padding: .75rem 1.2rem;
+}
+.pf-v5-c-button.pf-m-secondary::after { border: 0 !important; }
+.pf-v5-c-button.pf-m-secondary:hover { border-color: var(--or); color: var(--or-texte); }
+.pf-v5-c-button.pf-m-control { background: transparent; color: var(--discret); border: 0; }
+.pf-v5-c-button.pf-m-control::after { border: 0 !important; }
+.pf-v5-c-button.pf-m-control:hover { color: var(--texte); }
+.pf-v5-c-button.pf-m-link, a { color: var(--or-texte); }
+.pf-v5-c-button.pf-m-link:hover, a:hover { color: var(--or); }
+
+/* Cases à cocher */
+.pf-v5-c-check__label { color: var(--discret); font-size: .92rem; }
+.pf-v5-c-check__input { accent-color: var(--or); }
+
+/* Messages */
+.pf-v5-c-alert {
+  background: var(--panneau); border: 1px solid var(--ligne-forte); border-radius: .9rem; box-shadow: none;
+  --pf-v5-c-alert--BorderTopWidth: 0; color: var(--texte);
+}
+.pf-v5-c-alert.pf-m-danger { border-color: color-mix(in srgb, var(--danger) 55%, transparent); background: color-mix(in srgb, var(--danger) 10%, var(--panneau)); }
+.pf-v5-c-alert.pf-m-success { border-color: color-mix(in srgb, var(--ok) 50%, transparent); }
+.pf-v5-c-alert.pf-m-warning, .pf-v5-c-alert.pf-m-info { border-color: color-mix(in srgb, var(--or) 50%, transparent); }
+.pf-v5-c-alert__title { color: var(--texte); font-weight: 600; }
+
+/* « ou » + Google */
+.pf-v5-c-login__main-footer-band { border-top: 0; color: var(--discret); text-align: center; }
+.pf-v5-c-login__main-footer-band-item { color: var(--discret); }
+#kc-social-providers ul { padding: 0; margin: .25rem 0 0; }
+#kc-social-providers a.pf-v5-c-button {
+  justify-content: center !important; gap: .6rem; background: var(--panneau); color: var(--texte);
+  border: 1px solid var(--ligne-forte); padding: .75rem 1rem;
+}
+#kc-social-providers a.pf-v5-c-button:hover { border-color: var(--or); }
+#kc-social-providers a.pf-v5-c-button::after { border: 0 !important; }
+#kc-social-providers svg { width: 20px; height: 20px; }
+#kc-social-providers .pf-v5-u-m-auto { margin: 0 !important; }
+
+/* Lien « Pas encore de compte ? Créer un compte » */
+#kc-registration, .mbiling-inscription { text-align: center; color: var(--discret); margin-top: .5rem; }
+.mbiling-inscription a { font-weight: 600; }
+
+/* Pied */
+.pf-v5-c-login__main-footer .pf-v5-c-list { color: var(--discret); }
+
+/* Pendant le passage automatique vers Google : rien ne clignote. */
+html.mbiling-redirection body { visibility: hidden; }
+
+/* Dans la fenêtre du site (iframe) : ni fond ni en-tête, la carte occupe toute la place. */
+html.dans-fenetre, html.dans-fenetre body { background: var(--carte); background-image: none; min-height: 0; height: auto; }
+html.dans-fenetre .pf-v5-c-login { min-height: 0; padding: 0; }
+html.dans-fenetre .pf-v5-c-login__container { max-width: none; padding: 0; grid-template-columns: minmax(0, 1fr); }
+html.dans-fenetre #kc-header { display: none; }
+html.dans-fenetre .pf-v5-c-login__main { border: 0; border-radius: 0; box-shadow: none; margin: 0; }
+html.dans-fenetre .pf-v5-c-login__main-header { padding-top: 1.5rem; }
+
+@media (max-width: 480px) {
+  .pf-v5-c-login__main-header { padding: 1.5rem 1.25rem .25rem; }
+  .pf-v5-c-login__main-body { padding: .5rem 1.25rem 1.25rem; }
+  .pf-v5-c-login__main-footer { padding: 0 1.25rem 1.5rem; }
+}

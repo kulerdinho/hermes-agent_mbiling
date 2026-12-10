@@ -34,10 +34,22 @@ def avancer(abonnement: dict[str, Any], reglages: dict[str, Any], maintenant: fl
     etat, echeance = abonnement["etat"], abonnement.get("echeance")
     if echeance is None or maintenant < float(echeance) or etat == "resilie":
         return None
+    if etat == "actif" and abonnement.get("annule"):
+        # Renouvellement annulé par le client (1b.3) : à l'échéance, l'abonnement se termine sans impayé.
+        return {"etat": "resilie", "depuis": maintenant, "echeance": None}
     suivant, duree = {"essai": ("impaye", "grace_jours"), "actif": ("impaye", "grace_jours"),
                       "impaye": ("suspendu", "suspension_jours"), "suspendu": ("resilie", None)}[etat]
     return {"etat": suivant, "depuis": maintenant,
             "echeance": maintenant + float(reglages[duree]) * JOUR if duree else None}
+
+
+def prolonger(abonnement: dict[str, Any] | None, jours: int, maintenant: float) -> dict[str, Any]:
+    """Un paiement (1b.3) : actif pour *jours* de plus, à partir de l'échéance en cours si l'abonnement
+    est encore actif (payer en avance ne fait rien perdre), sinon à partir de maintenant. Payer
+    rétablit le renouvellement s'il avait été annulé."""
+    echeance = (abonnement or {}).get("echeance")
+    depart = float(echeance) if (abonnement or {}).get("etat") == "actif" and echeance and float(echeance) > maintenant         else maintenant
+    return {"etat": "actif", "depuis": maintenant, "echeance": depart + int(jours) * JOUR}
 
 
 def rappel_du(abonnement: dict[str, Any], reglages: dict[str, Any], maintenant: float) -> bool:

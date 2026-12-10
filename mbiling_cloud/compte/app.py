@@ -482,6 +482,68 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
         return page("recu.html", session, recu=trouve, organisation=donnees_recus["organisation"],
                     facturation=donnees_recus["facturation"])
 
+    # --- Mon abonnement (1b.3) ------------------------------------------------------------------
+
+    def abonnement_de(session: Session, statut: int = 200, **contexte: Any) -> Response:
+        try:
+            rep = vers_journal.get(f"{config.journal_url}/interne/abonnement", params={"utilisateur": session.sub})
+            if rep.status_code == 404:
+                return page("abonnement.html", session, statut, organisation=None, **contexte)
+            rep.raise_for_status()
+            donnees = rep.json()
+        except (httpx.HTTPError, ValueError) as erreur:
+            journal.error("abonnement de %s illisible : %s", session.sub, erreur)
+            return page("message.html", session, 502, titre="Abonnement indisponible",
+                        texte="Votre abonnement est momentanément indisponible. Réessayez dans un instant.")
+        return page("abonnement.html", session, statut, **donnees, **contexte)
+
+    @app.get(f"{P}/abonnement")
+    def abonnement(request: Request) -> Response:
+        session = session_de(request)
+        if session is None:
+            return vers_connexion()
+        return abonnement_de(session)
+
+    @app.post(f"{P}/abonnement/payer")
+    async def payer(request: Request) -> Response:
+        session, formulaire, refus = await action(request)
+        if refus is not None:
+            return refus
+        try:
+            # Le fournisseur de paiement peut être lent à répondre : délai plus long que pour le journal.
+            rep = vers_journal.post(f"{config.journal_url}/interne/paiements", timeout=30, json={
+                "utilisateur": session.sub, "email": session.email, "plan": str(formulaire.get("plan", ""))})
+            donnees = rep.json()
+        except (httpx.HTTPError, ValueError) as erreur:
+            journal.error("paiement de %s non lancé : %s", session.sub, erreur)
+            return abonnement_de(session, 502, erreurs=["Le paiement n'a pas pu être lancé. Réessayez dans un instant."])
+        if rep.status_code != 200:
+            return abonnement_de(session, rep.status_code, erreurs=[donnees.get("erreur") or "Paiement refusé."])
+        if donnees.get("redirection"):
+            return RedirectResponse(donnees["redirection"], status_code=303)
+        message = {"reussi": "Paiement reçu : votre abonnement est prolongé. Le reçu est dans « Mes reçus ».",
+                   "echoue": "Le paiement a échoué. Aucun montant n'a été prélevé."}.get(
+            donnees.get("statut"), "Paiement en cours : votre abonnement sera prolongé dès sa confirmation.")
+        return abonnement_de(session, message=message)
+
+    @app.post(f"{P}/abonnement/renouvellement")
+    async def renouvellement(request: Request) -> Response:
+        session, formulaire, refus = await action(request)
+        if refus is not None:
+            return refus
+        annule = formulaire.get("annule") == "oui"
+        try:
+            rep = vers_journal.post(f"{config.journal_url}/interne/abonnement/annuler", json={
+                "utilisateur": session.sub, "email": session.email, "annule": annule})
+            donnees = rep.json()
+        except (httpx.HTTPError, ValueError) as erreur:
+            journal.error("renouvellement de %s non changé : %s", session.sub, erreur)
+            return abonnement_de(session, 502, erreurs=["Changement impossible pour l'instant. Réessayez dans un instant."])
+        if rep.status_code != 200:
+            return abonnement_de(session, rep.status_code, erreurs=[donnees.get("erreur") or "Changement refusé."])
+        return abonnement_de(session, message="Renouvellement annulé : l'abonnement s'arrêtera à son échéance."
+                             if annule else "Renouvellement rétabli.")
+
     # --- Mes données (C10) ---------------------------------------------------------------------
 
     def demande_suppression(compte: dict[str, Any]) -> dict[str, float] | None:

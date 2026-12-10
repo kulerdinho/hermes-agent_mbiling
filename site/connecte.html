@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Mbiling</title>
+  <meta name="robots" content="noindex">
+  <!-- Retour de la connexion faite dans la fenêtre du site : toute la page passe dans Mbiling Web
+       (Mbiling Web refuse d'être affiché dans une fenêtre). « suite » : page demandée avant. -->
+  <script>
+    (function () {
+      var suite = new URLSearchParams(window.location.search).get("suite") || "/";
+      if (!/^\/(?!\/)/.test(suite)) suite = "/";
+      try { window.top.location.replace(suite); } catch (e) { window.location.replace(suite); }
+    })();
+  </script>
+</head>
+<body style="background:#141317"></body>
+</html>

@@ -34,6 +34,11 @@
 		rewrite * {path}.html
 		file_server
 	}
+	# Connexion : la fenêtre « Se connecter » du site (page du serveur de comptes au thème Mbiling),
+	# au lieu de la page intermédiaire de la cellule. « next » (page demandée) suit jusqu'au retour.
+	handle /login {
+		redir * /?connexion=1&{query} 302
+	}
 	handle /site/donnees.json {
 		rewrite * /management/public/site.json
 		reverse_proxy management:8100

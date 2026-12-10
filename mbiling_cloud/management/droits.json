@@ -1,5 +1,5 @@
 {
-  "_note": "Rôles de Management et leurs permissions (valeurs de départ). Les rôles sont des rôles du royaume « mbiling » du serveur de comptes. « * » = toutes les permissions. « comptes.suspendre_management » (suspendre un compte qui a lui-même un rôle Management) n'est donné qu'au Super-admin. « securite_defauts » : valeurs de départ de l'écran « Sécurité » (ensuite réglées dans Management). « taches_secondes » : rythme de la copie du journal des comptes et des suppressions de comptes échues. « surveillance_defauts » : seuils et rappel de départ de l'écran « Surveillance » (ensuite réglés dans Management). « surveillance_services » : services vérifiés à chaque tour (adresse interne ; une réponse sous 500 = en marche), affichés sur la page d'état publique /etat. « surveillance_disques » : dossiers dont le disque est mesuré. « sauvegarde_defauts » : durées de conservation de départ des sauvegardes (jours pour les complètes, heures pour celles des bases), ensuite réglées dans Management → Surveillance. « abonnement_defauts » : durées de départ des états d'abonnement (essai, rappel, grâce, suspension ; en jours), ensuite réglées dans Management → Abonnements. « registre_lignes » : écritures montrées par l'écran Registre ; « registre_devise_defaut » : devise proposée pour une écriture manuelle. « site_defauts » : valeurs de départ de l'écran « Site public » (ensuite réglées dans Management). « facturation_defauts » : mentions de départ des reçus (émetteur, adresse, identifiants légaux, mentions), ensuite réglées dans Management → Registre.",
+  "_note": "Rôles de Management et leurs permissions (valeurs de départ). Les rôles sont des rôles du royaume « mbiling » du serveur de comptes. « * » = toutes les permissions. « comptes.suspendre_management » (suspendre un compte qui a lui-même un rôle Management) n'est donné qu'au Super-admin. « securite_defauts » : valeurs de départ de l'écran « Sécurité » (ensuite réglées dans Management). « taches_secondes » : rythme de la copie du journal des comptes et des suppressions de comptes échues. « surveillance_defauts » : seuils et rappel de départ de l'écran « Surveillance » (ensuite réglés dans Management). « surveillance_services » : services vérifiés à chaque tour (adresse interne ; une réponse sous 500 = en marche), affichés sur la page d'état publique /etat. « surveillance_disques » : dossiers dont le disque est mesuré. « sauvegarde_defauts » : durées de conservation de départ des sauvegardes (jours pour les complètes, heures pour celles des bases), ensuite réglées dans Management → Surveillance. « abonnement_defauts » : durées de départ des états d'abonnement (essai, rappel, grâce, suspension ; en jours), ensuite réglées dans Management → Abonnements. « registre_lignes » : écritures montrées par l'écran Registre ; « registre_devise_defaut » : devise proposée pour une écriture manuelle. « paiements_defauts » : réglages de départ des paiements en ligne (fournisseur actif, « aucun » = fermé ; durée payée par paiement en jours ; attente avant rapprochement en minutes), ensuite réglés dans Management → Paiements. « pawapay_defauts » : réglages de départ de l'adaptateur pawaPay (environnement sandbox ou production, langue de la page de paiement, motif affiché, pays imposé facultatif, délai des appels, adresses de l'API) ; le jeton d'API se saisit dans Management → Paiements, chiffré. « site_defauts » : valeurs de départ de l'écran « Site public » (ensuite réglées dans Management). « facturation_defauts » : mentions de départ des reçus (émetteur, adresse, identifiants légaux, mentions), ensuite réglées dans Management → Registre. « landing_defauts » : diaporama de départ du haut de l'accueil du site (écran « Landing page »). « inscription_defauts » : réglages de départ de l'écran « Inscription » (façons de créer un compte, indicatif pays, fournisseur de SMS « aucun », texte et durée des codes, limites contre les abus, adresses des API de SMS) ; le secret du fournisseur se saisit dans Management, chiffré.",
   "session_minutes": 480,
   "journal_lignes": 200,
   "comptes_recherche_max": 50,
@@ -64,7 +64,8 @@
     }
   },
   "site_defauts": {
-    "lien_commencer": "/login",
+    "lien_connexion": "/auth/login?provider=self-hosted",
+    "lien_commencer": "",
     "windows_systeme": "Windows 10 ou 11, 64 bits"
   },
   "taches_secondes": 60,
@@ -122,6 +123,22 @@
   },
   "registre_lignes": 200,
   "registre_devise_defaut": "XOF",
+  "paiements_defauts": {
+    "fournisseur": "aucun",
+    "periode_jours": 30,
+    "attente_minutes": 15
+  },
+  "pawapay_defauts": {
+    "environnement": "sandbox",
+    "langue": "FR",
+    "raison": "Abonnement Mbiling",
+    "pays": "",
+    "delai_secondes": 30,
+    "urls": {
+      "sandbox": "https://api.sandbox.pawapay.io",
+      "production": "https://api.pawapay.io"
+    }
+  },
   "facturation_defauts": {
     "emetteur": "Mbiling",
     "adresse": "",
@@ -146,5 +163,62 @@
       "sujet": "Mbiling : quota de crédits d'IA atteint pour {organisation}",
       "corps": "Bonjour,\n\nL'organisation {organisation} a utilisé les {quota} crédits d'IA inclus ce mois-ci. L'agent ne prend plus de nouvelle demande jusqu'au 1er du mois prochain.\nPour continuer dès maintenant, contactez l'équipe Mbiling.\n\nL'équipe Mbiling"
     }
+  },
+  "landing_defauts": {
+    "defilement": true,
+    "intervalle_secondes": 7,
+    "diapositives": [
+      {
+        "pastille": "Nouveau",
+        "surtitre": "Le Centre de contrôle : voyez vos agents travailler en direct",
+        "titre": "L'équipe d'agents IA qui *travaille pour vous*.",
+        "texte": "Mbiling met à votre service des agents qui se souviennent de vous, apprennent votre façon de faire et agissent pour de vrai : sur votre PC, dans votre navigateur et sur vos messageries. Vous déléguez, ils exécutent, et vous gardez la main sur chaque action.",
+        "bouton": "Créer mon espace",
+        "lien": "",
+        "bouton2": "Télécharger pour Windows",
+        "lien2": "/telecharger"
+      },
+      {
+        "pastille": "Mémoire",
+        "surtitre": "Ils retiennent ce qui compte pour vous",
+        "titre": "Des agents qui *apprennent votre façon de faire*.",
+        "texte": "Vos clients, vos tarifs habituels, vos préférences : Mbiling s'en souvient et s'en sert à chaque tâche. Vous n'avez plus à tout réexpliquer.",
+        "bouton": "Créer mon espace",
+        "lien": "",
+        "bouton2": "Voir les fonctionnalités",
+        "lien2": "/#fonctionnalites"
+      },
+      {
+        "pastille": "Partout",
+        "surtitre": "PC, navigateur et messageries",
+        "titre": "Déléguez depuis *votre messagerie ou votre PC*.",
+        "texte": "Écrivez à votre agent sur Telegram ou WhatsApp, ou depuis Mbiling Web : il prépare vos documents, range vos fichiers et vous demande votre accord avant chaque action sensible.",
+        "bouton": "Créer mon espace",
+        "lien": "",
+        "bouton2": "Comment ça marche",
+        "lien2": "/#fonctionnement"
+      }
+    ]
+  },
+  "inscription_defauts": {
+    "modes": [
+      "email",
+      "telephone",
+      "identifiant"
+    ],
+    "indicatif_defaut": "225",
+    "sms_fournisseur": "aucun",
+    "sms_compte": "",
+    "sms_expediteur": "",
+    "sms_message": "Votre code Mbiling : {code}. Il expire dans {minutes} minutes.",
+    "code_minutes": 10,
+    "code_essais": 5,
+    "sms_par_heure_numero": 3,
+    "sms_par_heure_ip": 10,
+    "inscriptions_par_heure_ip": 10,
+    "verifications_par_minute_ip": 60,
+    "delai_api_secondes": 10,
+    "twilio_api": "https://api.twilio.com/2010-04-01",
+    "orange_api": "https://api.orange.com"
   }
 }

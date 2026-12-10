@@ -176,13 +176,19 @@ done
 kc update authentication/required-actions/CONFIGURE_RECOVERY_AUTHN_CODES -r mbiling -s enabled=true
 kc update authentication/required-actions/UPDATE_EMAIL -r mbiling -s enabled=true
 
-# Attributs Mbiling d'un compte (ex. demande de suppression) : lisibles et modifiables par les
-# services seulement, jamais par l'utilisateur.
+# Attributs Mbiling d'un compte (ex. demande de suppression, téléphone) : lisibles et modifiables par
+# les services seulement, jamais par l'utilisateur. Email, prénom et nom ne sont pas exigés : un
+# compte peut être créé avec un numéro de téléphone ou un nom d'utilisateur seul (inscription du site).
 kc get users/profile -r mbiling | python3 -c '
 import json, sys
 profil = json.load(sys.stdin)
-if profil.get("unmanagedAttributePolicy") != "ADMIN_EDIT":
-    profil["unmanagedAttributePolicy"] = "ADMIN_EDIT"
+change = profil.get("unmanagedAttributePolicy") != "ADMIN_EDIT"
+profil["unmanagedAttributePolicy"] = "ADMIN_EDIT"
+for attribut in profil.get("attributes", []):
+    if attribut.get("name") in ("email", "firstName", "lastName") and attribut.get("required"):
+        del attribut["required"]
+        change = True
+if change:
     print(json.dumps(profil))
 ' | while IFS= read -r profil; do
 	printf '%s' "$profil" | compose exec -T comptes /opt/keycloak/bin/kcadm.sh update users/profile -r mbiling \
@@ -228,6 +234,12 @@ for e in json.load(sys.stdin):
 	printf '%s' "$execution" | compose exec -T comptes /opt/keycloak/bin/kcadm.sh update \
 		"authentication/flows/$flux_google/executions" -r mbiling --config /tmp/kcadm.config -f - >/dev/null
 done
+
+# Pages de connexion aux couleurs de Mbiling (thème monté par compose.yaml). L'identifiant n'est plus
+# forcément l'email : l'inscription du site crée aussi des comptes par téléphone ou nom d'utilisateur ;
+# les comptes existants gardent leur email comme identifiant. L'inscription du serveur de comptes
+# lui-même reste fermée : seul le formulaire de Mbiling (Management → Inscription) crée des comptes.
+kc update realms/mbiling -s loginTheme=mbiling -s registrationEmailAsUsername=false -s loginWithEmailAllowed=true
 
 # --- Emails ---------------------------------------------------------------------------------------
 

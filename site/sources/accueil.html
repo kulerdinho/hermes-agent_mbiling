@@ -5,14 +5,19 @@
     <!-- ================= Hero ================= -->
     <section class="hero">
       <div class="conteneur">
-        <div>
+        <div class="hero-texte">
+          <div class="diaporama" data-diaporama aria-roledescription="diaporama">
+          <div class="diapo active">
           <span class="surtitre apparait"><span class="pastille">Nouveau</span> Le Centre de contrôle : voyez vos agents travailler en direct</span>
           <h1 class="titre-hero apparait delai-1">L'équipe d'agents IA<br>qui <span class="or">travaille pour vous</span>.</h1>
           <p class="chapeau apparait delai-2">Mbiling met à votre service des agents qui se souviennent de vous, apprennent votre façon de faire et agissent pour de vrai : sur votre PC, dans votre navigateur et sur vos messageries. Vous déléguez, ils exécutent, et vous gardez la main sur chaque action.</p>
           <div class="hero-actions apparait delai-3">
-            <a class="bouton bouton-or bouton-grand" href="/login" data-lien-commencer data-libelle-commencer="Créer mon espace" data-libelle-ferme="Accéder à Mbiling">Créer mon espace</a>
+            <a class="bouton bouton-or bouton-grand" href="/?inscription=1" data-ouvrir="inscription" data-lien-commencer data-libelle-commencer="Créer mon espace" data-libelle-ferme="Accéder à Mbiling">Créer mon espace</a>
             <a class="bouton bouton-ligne bouton-grand" href="/telecharger"><svg><use href="/site/assets/icones.svg#telecharger"/></svg>Télécharger pour Windows</a>
           </div>
+          </div>
+          </div>
+          <div class="points-diaporama" data-points-diaporama hidden></div>
           <div class="hero-note apparait delai-3">
             <span><svg><use href="/site/assets/icones.svg#coche"/></svg>Rien à installer pour commencer</span>
             <span><svg><use href="/site/assets/icones.svg#coche"/></svg>Votre espace isolé, prêt en quelques instants</span>
@@ -261,7 +266,7 @@
             <div class="icone"><svg><use href="/site/assets/icones.svg#globe"/></svg></div>
             <h3>Mbiling Web</h3>
             <p>Dans votre navigateur, sans rien installer. Discussion, groupes d'agents, Centre de contrôle, messageries et réglages.</p>
-            <div class="bas"><a class="lien-fleche" href="/login">Ouvrir Mbiling Web <svg><use href="/site/assets/icones.svg#fleche"/></svg></a></div>
+            <div class="bas"><a class="lien-fleche" href="/auth/login?provider=self-hosted" data-ouvrir="connexion">Ouvrir Mbiling Web <svg><use href="/site/assets/icones.svg#fleche"/></svg></a></div>
           </article>
           <article class="carte surface apparait delai-1">
             <div class="icone"><svg><use href="/site/assets/icones.svg#ordinateur"/></svg></div>
@@ -371,7 +376,7 @@
           <h2 class="titre-section">Votre première équipe d'agents<br><span class="or">vous attend</span>.</h2>
           <p class="texte-section" style="max-width:36rem;margin-inline:auto">Créez votre espace, confiez une première tâche, et regardez-la se faire.</p>
           <div class="hero-actions">
-            <a class="bouton bouton-or bouton-grand" href="/login" data-lien-commencer data-libelle-commencer="Créer mon espace" data-libelle-ferme="Accéder à Mbiling">Créer mon espace</a>
+            <a class="bouton bouton-or bouton-grand" href="/?inscription=1" data-ouvrir="inscription" data-lien-commencer data-libelle-commencer="Créer mon espace" data-libelle-ferme="Accéder à Mbiling">Créer mon espace</a>
             <a class="bouton bouton-ligne bouton-grand" href="/tarifs">Voir les tarifs</a>
           </div>
         </div>

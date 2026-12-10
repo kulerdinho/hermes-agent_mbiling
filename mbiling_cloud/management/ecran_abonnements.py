@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 import math
 import re
+import threading
 import time
 from typing import Any, Callable
 
@@ -87,6 +88,9 @@ def installer(app: FastAPI, *, droits: dict[str, Any], stockage: Stockage, page:
     if stockage.lire(CLE_TEXTES) is None:
         stockage.ecrire(CLE_TEXTES, ab.charger_textes(), "système")
 
+    # La tâche de fond et les paiements écrivent les mêmes états : un seul à la fois.
+    verrou = threading.RLock()
+
     def propre(valeur: dict[str, Any] | None) -> dict[str, Any]:
         return {k: v for k, v in (valeur or {}).items() if not k.startswith("_")}
 
@@ -145,6 +149,10 @@ def installer(app: FastAPI, *, droits: dict[str, Any], stockage: Stockage, page:
         """Un tour : nouvelles organisations, rappels, états échus, bandeaux à jour."""
         if not actif:
             return
+        with verrou:
+            _tourner(maintenant)
+
+    def _tourner(maintenant: float | None) -> None:
         maintenant = time.time() if maintenant is None else maintenant
         liste = cellules()
         if liste is None:
@@ -180,6 +188,39 @@ def installer(app: FastAPI, *, droits: dict[str, Any], stockage: Stockage, page:
             change = True
         if change:
             stockage.ecrire(CLE_ETATS, tous, "système")
+
+    def changer(alias: str, calcul: Callable[[dict[str, Any] | None, float], dict[str, Any]], qui: str,
+                action: str) -> dict[str, Any]:
+        """Applique un changement venu d'un paiement (1b.3) ; si l'orchestrateur est injoignable, l'état
+        est enregistré et sera poussé au prochain tour."""
+        maintenant = time.time()
+        with verrou:
+            tous = etats()
+            avant = tous.get(alias)
+            nouveau = tous[alias] = calcul(avant, maintenant)
+            stockage.ecrire(CLE_ETATS, tous, qui)
+        stockage.journaliser(qui, action, {"organisation": alias, "avant": avant, "apres": nouveau})
+        cellule = next((c for c in (cellules() or []) if c["alias"] == alias), None)
+        if cellule is not None:
+            try:
+                pousser(cellule, nouveau, maintenant)
+            except httpx.HTTPError as erreur:
+                journal.warning("état d'abonnement de %s non poussé : %s", alias, erreur)
+        return nouveau
+
+    def prolonger(alias: str, jours: int, qui: str) -> None:
+        changer(alias, lambda avant, t: ab.prolonger(avant, jours, t), qui, "abonnement payé")
+
+    def annuler(alias: str, qui: str, annule: bool = True) -> dict[str, Any]:
+        def calcul(avant: dict[str, Any] | None, t: float) -> dict[str, Any]:
+            if not avant or avant.get("etat") != "actif":
+                raise ValueError("Seul un abonnement actif se renouvelle ou s'annule.")
+            return {**avant, "annule": annule}
+        return changer(alias, calcul, qui, "renouvellement annulé" if annule else "renouvellement rétabli")
+
+    app.state.prolonger_abonnement = prolonger
+    app.state.annuler_abonnement = annuler
+    app.state.etats_abonnement = etats
 
     def ecran(session: Any, statut: int = 200, **contexte: Any) -> Response:
         liste = cellules() if actif else None

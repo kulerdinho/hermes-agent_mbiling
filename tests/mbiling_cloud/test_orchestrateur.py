@@ -335,7 +335,10 @@ def test_les_reglages_imposes_sont_ecrits_pour_chaque_cellule(orch, tmp_path):
     assert gere("org-test") == {"terminal": {"backend": "mbiling_mains"},
                                 "approvals": {"mode": "manual", "cron_mode": "deny"},
                                 "mains": {"approbation": "risque"},
-                                "platforms": {"webhook": {"extra": {"public_url": "https://exemple.test/entrant/org-test"}}}}
+                                "platforms": {"webhook": {"extra": {"public_url": "https://exemple.test/entrant/org-test"}}},
+                                # 1b.5 : l'IA d'essai en bascule, avec sa propre variable de clé.
+                                "fallback_providers": [{"provider": "custom", "base_url": "https://ia.exemple/v1",
+                                                        "model": "gpt-test", "key_env": "MBILING_IA_ESSAI_CLE"}]}
     # Une organisation personnelle hérite des valeurs communes.
     mettre_en_personnel(client)
     aiguiller(client, Authorization=f"Bearer {comptes.jeton('u-lea')}")
@@ -359,6 +362,15 @@ def test_les_reglages_imposes_sont_ecrits_pour_chaque_cellule(orch, tmp_path):
     client.put(f"/interne/imposes/{alias}", json={"approvals.mode": ""}, headers=entete)
     assert gere(alias)["approvals"]["mode"] == "smart"
     assert client.get("/interne/imposes/org-inconnue", headers=entete).status_code == 404
+
+
+def test_l_ia_d_essai_est_le_secours_et_sa_cle_a_son_propre_nom():
+    from mbiling_cloud.orchestrateur.cellules import secours_ia
+    ia = {"modele": "m", "secours": "petit", "url": "https://ia/v1"}
+    assert secours_ia(ia, True) == [{"provider": "custom", "base_url": "https://ia/v1", "model": "petit",
+                                     "key_env": "MBILING_IA_ESSAI_CLE"}]
+    assert "key_env" not in secours_ia(ia, False)[0]
+    assert secours_ia({"modele": "m"}, True) == []
 
 
 def test_section_ia_sans_passerelle():

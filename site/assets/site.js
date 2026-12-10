@@ -141,7 +141,7 @@
   function prixHtml(plan) {
     const c = plan.commercial || {};
     if (c.prix === null || c.prix === undefined || c.prix === "") {
-      return `<div class="prix"><b>${echapper(c.prix_texte || "Sur demande")}</b></div>`;
+      return `<div class="prix prix-texte"><b>${echapper(c.prix_texte || "Sur demande")}</b></div>`;
     }
     const montant = Number(c.prix);
     if (montant === 0) return `<div class="prix"><b>${echapper(c.prix_texte || "Gratuit")}</b>${c.periode ? `<span>${echapper(c.periode)}</span>` : ""}</div>`;
@@ -169,14 +169,15 @@
         points.push(`<li>${echapper(e.libelle_site || e.libelle)}${v === true ? "" : ` : <b>${echapper(v)}</b>`}</li>`);
       }
     }
-    const lien = site.lien_commencer || "/login";
+    const lien = site.lien_commencer || "/?inscription=1";
+    const ouvrir = site.lien_commencer ? "" : ' data-ouvrir="inscription"';
     return `<article class="carte offre${c.vedette ? " vedette" : ""}">
       ${c.vedette ? `<span class="ruban">${echapper(c.ruban || "Le plus choisi")}</span>` : ""}
       <h3>${echapper(plan.libelle)}</h3>
       <p class="accroche">${echapper(c.accroche || "")}</p>
       ${prixHtml(plan)}
       <ul>${points.join("")}</ul>
-      <a class="bouton ${c.vedette ? "bouton-or" : "bouton-ligne"}" href="${echapper(lien)}">${echapper(c.bouton || "Commencer")}</a>
+      <a class="bouton ${c.vedette ? "bouton-or" : "bouton-ligne"}" href="${echapper(lien)}"${ouvrir}>${echapper(c.bouton || "Commencer")}</a>
     </article>`;
   }
 
@@ -214,7 +215,8 @@
     document.querySelectorAll("[data-libelle-commencer]").forEach((el) => {
       el.textContent = site.inscription_ouverte ? el.dataset.libelleCommencer : (el.dataset.libelleFerme || "Se connecter");
     });
-    if (site.lien_commencer) document.querySelectorAll("[data-lien-commencer]").forEach((a) => { a.href = site.lien_commencer; });
+    // Un lien « Commencer » réglé dans Management remplace la fenêtre d'inscription de Mbiling.
+    if (site.lien_commencer) document.querySelectorAll("[data-lien-commencer]").forEach((a) => { a.href = site.lien_commencer; a.removeAttribute("data-ouvrir"); });
     document.querySelectorAll("[data-contact]").forEach((a) => {
       if (site.contact_email) { a.href = `mailto:${site.contact_email}`; a.hidden = false; if (a.dataset.contact === "texte") a.textContent = site.contact_email; }
     });
@@ -236,12 +238,300 @@
     }
   }
 
-  const besoinDonnees = document.querySelector("[data-tarifs], [data-telecharger-windows], [data-contact], [data-libelle-commencer]");
-  if (besoinDonnees) {
-    fetch("/site/donnees.json", { headers: { Accept: "application/json" }, cache: "no-cache" })
-      .then((r) => (r.ok ? r.json() : null))
-      .catch(() => null)
-      .then((donnees) => { remplirSite(donnees?.site); remplirTarifs(donnees); });
+  const donneesSite = fetch("/site/donnees.json", { headers: { Accept: "application/json" }, cache: "no-cache" })
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null);
+  donneesSite.then((donnees) => { remplirSite(donnees?.site); remplirTarifs(donnees); remplirDiaporama(donnees?.landing, donnees?.site); });
+
+  /* ---------- Diaporama du hero (Management → Landing page) ---------- */
+  const titreHtml = (titre) => echapper(titre).replace(/\*([^*]+)\*/g, '<span class="or">$1</span>');
+
+  function diapoHtml(d, site, rang) {
+    const fermee = !site?.inscription_ouverte;
+    const principal = d.bouton ? (d.lien
+      ? `<a class="bouton bouton-or bouton-grand" href="${echapper(d.lien)}">${echapper(d.bouton)}</a>`
+      : `<a class="bouton bouton-or bouton-grand" href="/?inscription=1" data-ouvrir="inscription">${echapper(fermee ? "Accéder à Mbiling" : d.bouton)}</a>`) : "";
+    const second = d.bouton2 && d.lien2 ? `<a class="bouton bouton-ligne bouton-grand" href="${echapper(d.lien2)}">${echapper(d.bouton2)}</a>` : "";
+    return `<div class="diapo" role="group" aria-roledescription="diapositive">
+      ${d.surtitre || d.pastille ? `<span class="surtitre">${d.pastille ? `<span class="pastille">${echapper(d.pastille)}</span>` : ""}${echapper(d.surtitre || "")}</span>` : ""}
+      ${rang === 0 ? `<h1 class="titre-hero">${titreHtml(d.titre)}</h1>` : `<p class="titre-hero" role="heading" aria-level="2">${titreHtml(d.titre)}</p>`}
+      ${d.texte ? `<p class="chapeau">${echapper(d.texte)}</p>` : ""}
+      ${principal || second ? `<div class="hero-actions">${principal}${second}</div>` : ""}
+    </div>`;
+  }
+
+  function remplirDiaporama(landing, site) {
+    const zone = document.querySelector("[data-diaporama]");
+    const diapos = landing?.diapositives || [];
+    if (!zone || !diapos.length) return;
+    // Un seul titre de page (h1) : celui de la première diapositive.
+    zone.innerHTML = diapos.map((d, i) => diapoHtml(d, site, i)).join("");
+    const elements = [...zone.querySelectorAll(".diapo")];
+    zone.classList.add("pret");
+    let courante = 0;
+    const points = document.querySelector("[data-points-diaporama]");
+    const montrer = (n) => {
+      courante = (n + elements.length) % elements.length;
+      elements.forEach((el, i) => { el.classList.toggle("active", i === courante); el.toggleAttribute("inert", i !== courante); });
+      points?.querySelectorAll("button").forEach((b, i) => b.setAttribute("aria-selected", String(i === courante)));
+    };
+    if (points && elements.length > 1) {
+      points.innerHTML = elements.map((_, i) => `<button type="button" role="tab" aria-label="Diapositive ${i + 1}"></button>`).join("");
+      points.hidden = false;
+      points.setAttribute("role", "tablist");
+      points.addEventListener("click", (e) => {
+        const b = e.target.closest("button");
+        if (b) { montrer([...points.children].indexOf(b)); relancer(); }
+      });
+    }
+    montrer(0);
+    const reduit = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let minuteur = null;
+    const relancer = () => {
+      clearInterval(minuteur);
+      if (landing.defilement && !reduit && elements.length > 1) {
+        minuteur = setInterval(() => montrer(courante + 1), Math.max(3, Number(landing.intervalle_secondes) || 7) * 1000);
+      }
+    };
+    const texte = zone.closest(".hero-texte") || zone;
+    texte.addEventListener("pointerenter", () => clearInterval(minuteur));
+    texte.addEventListener("pointerleave", relancer);
+    texte.addEventListener("focusin", () => clearInterval(minuteur));
+    texte.addEventListener("focusout", relancer);
+    relancer();
+  }
+
+  /* ---------- Fenêtres « Se connecter » et « Commencer » ---------- */
+  // « Se connecter » : la page de connexion du serveur de comptes (thème Mbiling) dans une fenêtre.
+  // Une fois connecté, /site/connecte.html fait passer toute la page dans Mbiling Web.
+  // « Commencer » : le formulaire d'inscription de Mbiling (Management → Inscription).
+  const GOOGLE = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+  const MODES = { email: "Email", telephone: "Téléphone", identifiant: "Nom d'utilisateur" };
+  const parametres = new URLSearchParams(window.location.search);
+  const suite = (() => { const s = parametres.get("next") || ""; return /^\/(?!\/)/.test(s) ? s : ""; })();
+  let fenetre = null;
+  let configuration = null;
+
+  const memoriser = (cle, valeur) => { try { localStorage.setItem(cle, JSON.stringify({ ...valeur, t: Date.now() })); } catch { /* rien */ } };
+
+  async function lienConnexion() {
+    const site = (await donneesSite)?.site || {};
+    const base = site.lien_connexion || "/auth/login?provider=self-hosted";
+    const retour = `/site/connecte.html${suite ? `?suite=${encodeURIComponent(suite)}` : ""}`;
+    return `${base}${base.includes("?") ? "&" : "?"}next=${encodeURIComponent(retour)}`;
+  }
+
+  function creerFenetre() {
+    if (fenetre) return fenetre;
+    fenetre = document.createElement("dialog");
+    fenetre.className = "fenetre-compte";
+    fenetre.setAttribute("aria-label", "Compte Mbiling");
+    fenetre.innerHTML = `
+      <button class="bouton-icone fermer" type="button" aria-label="Fermer" data-fermer>✕</button>
+      <div class="vue vue-connexion"><div class="chargement">Chargement…</div><iframe title="Connexion à Mbiling"></iframe></div>
+      <div class="vue vue-inscription"><div class="inscription" data-inscription></div></div>`;
+    document.body.appendChild(fenetre);
+    fenetre.addEventListener("click", (e) => {
+      if (e.target === fenetre || e.target.closest("[data-fermer]")) fenetre.close();
+    });
+    const cadre = fenetre.querySelector("iframe");
+    // La fenêtre prend la hauteur de la page de connexion (même origine : sa taille se lit).
+    let observateur = null;
+    const ajuster = () => {
+      try {
+        // La carte elle-même (la page, elle, fait au moins la hauteur de la fenêtre et ne rétrécirait jamais).
+        const carte = cadre.contentDocument?.querySelector(".pf-v5-c-login__container");
+        if (carte) cadre.style.height = `${Math.min(Math.ceil(carte.getBoundingClientRect().height) + 2, window.innerHeight - 48)}px`;
+      } catch { /* autre origine (ex. Google) : hauteur par défaut */ }
+    };
+    cadre.addEventListener("load", () => {
+      fenetre.querySelector(".vue-connexion").classList.add("charge");
+      observateur?.disconnect();
+      try {
+        observateur = new ResizeObserver(ajuster);
+        observateur.observe(cadre.contentDocument.querySelector(".pf-v5-c-login__container") || cadre.contentDocument.body);
+      } catch { /* rien */ }
+      ajuster();
+    });
+    window.addEventListener("message", (e) => {
+      if (e.origin === window.location.origin && e.data?.mbiling === "inscription") ouvrir("inscription");
+    });
+    return fenetre;
+  }
+
+  async function ouvrir(vue) {
+    const f = creerFenetre();
+    if (vue === "inscription") {
+      configuration = configuration || await fetch("/management/public/inscription", { headers: { Accept: "application/json" }, cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      if (!configuration?.ouverte) vue = "connexion";
+    }
+    f.querySelectorAll(".vue").forEach((v) => v.classList.toggle("active", v.classList.contains(`vue-${vue}`)));
+    if (vue === "connexion") {
+      const cadre = f.querySelector("iframe");
+      f.querySelector(".vue-connexion").classList.remove("charge");
+      cadre.src = await lienConnexion();
+    } else {
+      dessinerInscription(f.querySelector("[data-inscription]"));
+    }
+    if (!f.open) f.showModal();
+  }
+
+  document.addEventListener("click", (e) => {
+    const lien = e.target.closest("[data-ouvrir]");
+    if (!lien || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    ouvrir(lien.getAttribute("data-ouvrir"));
+  });
+  if (parametres.has("inscription") || parametres.has("connexion")) {
+    ouvrir(parametres.has("inscription") ? "inscription" : "connexion");
+    history.replaceState(null, "", window.location.pathname + window.location.hash);
+  }
+
+  function dessinerInscription(zone) {
+    const c = configuration;
+    const modes = c.modes || [];
+    let mode = modes[0];
+    const minimum = c.mot_de_passe_min || 8;
+    zone.innerHTML = `
+      <h2>Créer votre compte</h2>
+      <p class="sous-titre">Quelques secondes, puis vous entrez dans Mbiling.</p>
+      ${c.google ? `<button class="bouton bouton-ligne google" type="button" data-google>${GOOGLE}Continuer avec Google</button>` : ""}
+      ${c.google && modes.length ? '<div class="separateur">ou</div>' : ""}
+      ${modes.length ? `
+      <form novalidate data-formulaire-inscription>
+        ${modes.length > 1 ? `<div class="onglets-mode" role="tablist">${modes.map((m) => `<button type="button" role="tab" data-mode="${m}">${MODES[m]}</button>`).join("")}</div>` : ""}
+        <label class="champ" data-champ="email"><span>Adresse email</span><input name="email" type="email" autocomplete="email" inputmode="email" placeholder="vous@exemple.com"><small class="etat"></small></label>
+        <div data-champ="telephone">
+          <label class="champ" data-champ-tel><span>Numéro de téléphone</span>
+            <div class="ligne-code"><input name="telephone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+${echapper(c.indicatif_defaut || "")} 07 00 00 00 00"><button class="bouton bouton-ligne" type="button" data-envoyer-code>Recevoir le code</button></div>
+            <small class="etat"></small></label>
+          <label class="champ" data-champ-code hidden><span>Code reçu par SMS</span><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 chiffres"><small class="etat"></small></label>
+        </div>
+        <div data-champ="identifiant">
+          <label class="champ"><span>Nom d'utilisateur</span><input name="identifiant" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ex. awa.kone"><small class="etat"></small></label>
+          <p class="avertissement">Sans email ni téléphone, un mot de passe oublié ne pourra pas être récupéré : notez-le bien.</p>
+        </div>
+        <label class="champ"><span>Votre nom <small>(facultatif)</small></span><input name="nom" autocomplete="name" maxlength="80"><small class="etat"></small></label>
+        <label class="champ" data-champ-mdp><span>Mot de passe</span><input name="mot_de_passe" type="password" autocomplete="new-password" minlength="${minimum}"><small class="etat">${minimum} caractères au moins.</small></label>
+        <label class="champ" data-champ-confirmation><span>Confirmez le mot de passe</span><input name="confirmation" type="password" autocomplete="new-password"><small class="etat"></small></label>
+        <label class="piege" aria-hidden="true">Site web <input name="site_web" tabindex="-1" autocomplete="off"></label>
+        <p class="erreur-generale" data-erreur hidden></p>
+        <button class="bouton bouton-or bouton-grand" type="submit">Créer mon compte</button>
+      </form>` : ""}
+      <p class="basculer">Déjà un compte ? <button type="button" data-vers-connexion>Se connecter</button></p>`;
+
+    zone.querySelector("[data-vers-connexion]").addEventListener("click", () => ouvrir("connexion"));
+    zone.querySelector("[data-google]")?.addEventListener("click", async () => {
+      memoriser("mbiling-idp", { idp: "google" });
+      window.location.href = await lienConnexion();
+    });
+    const form = zone.querySelector("[data-formulaire-inscription]");
+    if (!form) return;
+
+    const etat = (champ, classe, texte) => {
+      champ.classList.remove("ok", "erreur");
+      if (classe) champ.classList.add(classe);
+      champ.querySelector(".etat").textContent = texte || "";
+    };
+    const champDe = (nom) => form.querySelector(`[name="${nom}"]`).closest(".champ");
+    const pris = {};
+
+    const choisirMode = (m) => {
+      mode = m;
+      form.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.mode === m)));
+      form.querySelectorAll("[data-champ]").forEach((el) => { el.hidden = el.dataset.champ !== m; });
+      form.querySelector("[data-erreur]").hidden = true;
+    };
+    form.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => choisirMode(b.dataset.mode)));
+    choisirMode(mode);
+
+    // « Déjà pris ? » pendant la saisie : réponse claire tout de suite.
+    let attente = null;
+    let demande = 0;
+    const verifier = (nom) => {
+      const champ = champDe(nom);
+      const valeur = form.elements[nom].value.trim();
+      clearTimeout(attente);
+      delete pris[nom];
+      if (!valeur) { etat(champ, "", ""); return; }
+      etat(champ, "", "Vérification…");
+      attente = setTimeout(async () => {
+        const numero = ++demande;
+        const r = await fetch(`/management/public/inscription/disponible?champ=${nom}&valeur=${encodeURIComponent(valeur)}`, { cache: "no-store" })
+          .then((x) => x.json()).catch(() => null);
+        if (numero !== demande || !r) { if (!r) etat(champ, "", ""); return; }
+        if (r.erreur) { etat(champ, "", r.erreur); return; }
+        if (r.disponible) etat(champ, "ok", nom === "identifiant" ? "Ce nom est libre." : "C'est bon, aucun compte ne l'utilise.");
+        else { pris[nom] = r.message; etat(champ, "erreur", r.message); }
+      }, 450);
+    };
+    ["email", "identifiant", "telephone"].forEach((nom) => form.elements[nom]?.addEventListener("input", () => verifier(nom)));
+
+    const mdp = form.elements.mot_de_passe;
+    const conf = form.elements.confirmation;
+    const verifierMdp = () => {
+      const champ = champDe("mot_de_passe");
+      if (!mdp.value) etat(champ, "", `${minimum} caractères au moins.`);
+      else if (mdp.value.length < minimum) etat(champ, "erreur", `Encore ${minimum - mdp.value.length} caractère(s) au moins.`);
+      else etat(champ, "ok", "Longueur suffisante.");
+      if (conf.value) etat(champDe("confirmation"), conf.value === mdp.value ? "ok" : "erreur",
+        conf.value === mdp.value ? "Les deux mots de passe sont identiques." : "Les deux mots de passe sont différents.");
+    };
+    mdp.addEventListener("input", verifierMdp);
+    conf.addEventListener("input", verifierMdp);
+
+    const montrerErreur = (texte) => { const p = form.querySelector("[data-erreur]"); p.textContent = texte; p.hidden = !texte; };
+    const poster = (url, corps) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(corps) })
+      .then(async (r) => ({ statut: r.status, corps: await r.json().catch(() => ({})) }))
+      .catch(() => ({ statut: 0, corps: { erreur: "Connexion impossible. Vérifiez votre accès à internet et réessayez." } }));
+
+    form.querySelector("[data-envoyer-code]")?.addEventListener("click", async (e) => {
+      const bouton = e.currentTarget;
+      const champ = champDe("telephone");
+      bouton.disabled = true;
+      const { statut, corps } = await poster("/management/public/inscription/code", { telephone: form.elements.telephone.value });
+      if (statut === 200) {
+        etat(champ, "ok", `Code envoyé au ${corps.telephone}. Il est valable ${corps.expire_minutes} minutes.`);
+        form.querySelector("[data-champ-code]").hidden = false;
+        form.elements.code.focus();
+        let reste = 60;
+        const compte = setInterval(() => {
+          reste -= 1;
+          bouton.textContent = reste > 0 ? `Renvoyer (${reste} s)` : "Renvoyer le code";
+          if (reste <= 0) { clearInterval(compte); bouton.disabled = false; }
+        }, 1000);
+      } else {
+        etat(champ, "erreur", corps.erreur || "L'envoi du code a échoué.");
+        bouton.disabled = false;
+      }
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      montrerErreur("");
+      if (pris[mode]) { montrerErreur(pris[mode]); return; }
+      if (mdp.value.length < minimum) { verifierMdp(); mdp.focus(); return; }
+      if (mdp.value !== conf.value) { etat(champDe("confirmation"), "erreur", "Les deux mots de passe sont différents."); conf.focus(); return; }
+      const bouton = form.querySelector('[type="submit"]');
+      bouton.disabled = true;
+      bouton.textContent = "Création du compte…";
+      const corps = { mode, [mode]: form.elements[mode].value, nom: form.elements.nom.value, mot_de_passe: mdp.value,
+        code: form.elements.code?.value || "", site_web: form.elements.site_web.value };
+      const r = await poster("/management/public/inscription", corps);
+      bouton.disabled = false;
+      bouton.textContent = "Créer mon compte";
+      if (r.statut === 201) {
+        memoriser("mbiling-identifiant", { v: r.corps.identifiant });
+        zone.innerHTML = `<div class="reussite"><b>Votre compte est créé.</b><p class="sous-titre">${
+          r.corps.verification_email ? "Connectez-vous : un email vous demandera ensuite de confirmer votre adresse." : "Connectez-vous avec votre mot de passe pour entrer dans Mbiling."}</p></div>`;
+        setTimeout(() => ouvrir("connexion"), 1400);
+        return;
+      }
+      const champ = r.corps.champ && (r.corps.champ === "code" ? form.querySelector("[data-champ-code]") : champDe(r.corps.champ === mode ? mode : r.corps.champ));
+      if (champ) { etat(champ, "erreur", r.corps.erreur); champ.querySelector("input")?.focus(); }
+      else montrerErreur(r.corps.erreur || "La création du compte a échoué. Réessayez dans un instant.");
+    });
   }
 
   const annee = document.getElementById("annee");
