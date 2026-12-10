@@ -273,16 +273,17 @@ class Parc:
                 return str(candidat)
         raise RuntimeError(f"plus aucun réseau libre dans {plage} : agrandir « reseaux_cellules »")
 
-    def services_relies(self) -> list[str]:
-        """Conteneurs des services de compose à joindre à chaque réseau de cellule, trouvés sur le
-        réseau commun (celui de la cellule d'accueil)."""
+    def services_relies(self) -> list[tuple[str, str]]:
+        """(conteneur, service) des services de compose à joindre à chaque réseau de cellule, trouvés
+        sur le réseau commun (celui de la cellule d'accueil)."""
         voulus = set(self.reglages().get("services_relies", ["passerelle", "relais", "orchestrateur"]))
         commun = self.docker.reseau(self.config.reseau) or {}
         noms = []
         for ident in (commun.get("Containers") or {}):
             info = self.docker.conteneur(ident) or {}
-            if (info.get("Config", {}).get("Labels") or {}).get("com.docker.compose.service") in voulus:
-                noms.append(info.get("Name", "").lstrip("/") or ident)
+            service = (info.get("Config", {}).get("Labels") or {}).get("com.docker.compose.service")
+            if service in voulus:
+                noms.append((info.get("Name", "").lstrip("/") or ident, service))
         return sorted(noms)
 
     def cloisonner(self, alias: str) -> str:
@@ -291,8 +292,16 @@ class Parc:
         if self.docker.reseau(nom) is None:
             self.docker.creer_reseau(nom, self._sous_reseau_libre(),
                                      {"mbiling.orchestrateur": "1", "mbiling.organisation": alias})
-        for service in self.services_relies():
-            self.docker.relier(nom, service)
+        for conteneur, service in self.services_relies():
+            # La cellule joint les services par leur nom de service (``http://relais:8000``) : une
+            # liaison sans cet alias ne sert à rien, on la refait.
+            reseaux = ((self.docker.conteneur(conteneur) or {}).get("NetworkSettings") or {}).get("Networks") or {}
+            liaison = reseaux.get(nom)
+            if liaison is not None and service in (liaison.get("Aliases") or []) + (liaison.get("DNSNames") or []):
+                continue
+            if liaison is not None:
+                self.docker.delier(nom, conteneur)
+            self.docker.relier(nom, conteneur, [service])
         return nom
 
     def migrer_reseau(self, alias: str) -> None:

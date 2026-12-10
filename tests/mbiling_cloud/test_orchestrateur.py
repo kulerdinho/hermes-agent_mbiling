@@ -51,7 +51,7 @@ class FauxDocker:
         }
 
     def reseaux_de(self, nom: str) -> dict:
-        return {r: {} for r, v in self.reseaux.items() if nom in v["membres"]}
+        return {r: {"Aliases": v.get("alias", {}).get(nom, [])} for r, v in self.reseaux.items() if nom in v["membres"]}
 
     def __call__(self, requete: httpx.Request) -> httpx.Response:
         chemin, methode = requete.url.path.removeprefix("/v1.43"), requete.method
@@ -75,11 +75,13 @@ class FauxDocker:
         if m := re.fullmatch(r"/networks/([^/]+)/(connect|disconnect)", chemin):
             if m[1] not in self.reseaux:
                 return httpx.Response(404)
-            qui = json.loads(requete.content)["Container"]
-            membres = self.reseaux[m[1]]["membres"]
+            corps = json.loads(requete.content)
+            qui, membres = corps["Container"], self.reseaux[m[1]]["membres"]
             if m[2] == "connect" and qui in membres:
                 return httpx.Response(403, json={"message": "endpoint already exists in network"})
             (membres.add if m[2] == "connect" else membres.discard)(qui)
+            alias = self.reseaux[m[1]].setdefault("alias", {})
+            alias[qui] = corps.get("EndpointConfig", {}).get("Aliases", []) if m[2] == "connect" else []
             return httpx.Response(200)
         if m := re.fullmatch(r"/networks/([^/]+)", chemin):
             if m[1] not in self.reseaux:
@@ -470,11 +472,15 @@ def test_chaque_cellule_sur_son_reseau_isole(orch):
     assert f"mbiling-cellule-{paul}" not in docker.reseaux["mbiling_interne"]["membres"]
     # Petits sous-réseaux distincts, hors de celui déjà pris par un autre projet.
     assert {rp["subnet"], rz["subnet"]} == {"10.213.0.16/28", "10.213.0.32/28"}
+    # La cellule joint les services par leur nom de service (``relais:8000``), pas par celui du conteneur.
+    assert rp["alias"]["mbiling-relais-1"] == ["relais"] and rp["alias"]["mbiling-orchestrateur-1"] == ["orchestrateur"]
     # Une cellule d'avant 1e.2 (sur le réseau commun) est migrée ; un service recréé est relié de nouveau.
     docker.reseaux["mbiling_interne"]["membres"].add(f"mbiling-cellule-{paul}")
     rp["membres"].discard("mbiling-passerelle-1")
+    rp["alias"]["mbiling-relais-1"] = []  # relié sans son nom de service (défaut vu sur le serveur)
     app.state.parc.cloisonner_tous()
     assert f"mbiling-cellule-{paul}" not in docker.reseaux["mbiling_interne"]["membres"]
     assert "mbiling-passerelle-1" in rp["membres"]
+    assert rp["alias"]["mbiling-relais-1"] == ["relais"]
     rep = client.post(f"/interne/cellules/{paul}/supprimer", headers={"Authorization": f"Bearer {JETON}"})
     assert rep.status_code == 200 and f"mbiling_cellule_{paul}" not in docker.reseaux
