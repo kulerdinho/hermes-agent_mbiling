@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block titre %}Mon abonnement{% endblock %}
+{% block contenu %}
+<h1>Mon abonnement</h1>
+{% if organisation %}
+{% set libelles = {"essai": "Essai", "actif": "Actif", "impaye": "Impayé", "suspendu": "Suspendu", "resilie": "Résilié"} %}
+<p>Organisation <strong>{{ organisation.nom }}</strong>.
+{% if abonnement %}État : <strong>{{ libelles.get(abonnement.etat, abonnement.etat) }}</strong>{% if abonnement.echeance %},
+jusqu'au {{ abonnement.echeance | date }}{% endif %}.
+{% if abonnement.etat == "actif" and abonnement.annule %}Renouvellement annulé : l'abonnement s'arrêtera à son échéance.{% endif %}
+{% endif %}</p>
+
+{% if abonnement and abonnement.etat == "actif" and abonnement.echeance %}
+<form method="post" action="{{ P }}/abonnement/renouvellement">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  {% if abonnement.annule %}
+  <input type="hidden" name="annule" value="non"><button type="submit">Rétablir le renouvellement</button>
+  {% else %}
+  <input type="hidden" name="annule" value="oui"><button type="submit" class="secondaire">Annuler le renouvellement</button>
+  {% endif %}
+</form>
+{% endif %}
+
+<h2 class="section">Payer</h2>
+{% if not ouvert %}
+<p class="aide">Le paiement en ligne n'est pas encore ouvert. Contactez l'équipe Mbiling pour régler votre abonnement.</p>
+{% elif plans %}
+<p class="aide">Un paiement prolonge votre abonnement de la durée indiquée, à partir de son échéance s'il est encore actif.</p>
+<table>
+  <thead><tr><th>Plan</th><th>Prix</th><th>Durée</th><th></th></tr></thead>
+  <tbody>
+  {% for p in plans %}
+    <tr><td>{{ p.libelle }}{% if organisation.plan == p.id %} <small>(votre plan)</small>{% endif %}</td><td>{{ p.prix }}</td>
+      <td>{{ p.jours }} jours</td>
+      <td><form method="post" action="{{ P }}/abonnement/payer">
+        <input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="plan" value="{{ p.id }}">
+        <button type="submit">Payer</button></form></td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="aide">Aucun plan n'est payable en ligne pour l'instant.</p>
+{% endif %}
+
+{% if paiements %}
+<h2 class="section">Derniers paiements</h2>
+<table>
+  <thead><tr><th>Date</th><th>Plan</th><th>Montant</th><th>Statut</th></tr></thead>
+  <tbody>{% for i in paiements %}<tr><td>{{ i.creee | date }}</td><td>{{ i.plan }}</td><td>{{ i.prix }}</td><td>{{ i.statut_libelle }}</td></tr>{% endfor %}</tbody>
+</table>
+<p><a href="{{ P }}/recus">Voir mes reçus</a></p>
+{% endif %}
+{% else %}
+<p class="aide">Votre compte n'appartient à aucune organisation : il n'y a pas d'abonnement à afficher.</p>
+{% endif %}
+{% endblock %}

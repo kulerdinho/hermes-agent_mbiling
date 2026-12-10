@@ -40,7 +40,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 import httpx
 from cryptography.fernet import Fernet, InvalidToken
@@ -50,11 +50,12 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from . import (ecran_abonnements, ecran_consommation, ecran_plans, ecran_registre, ecran_site, ecran_surveillance,
+from . import (ecran_abonnements, ecran_consommation, ecran_paiements, ecran_plans, ecran_registre, ecran_site, ecran_surveillance,
                ecran_textes, securite, taches)
 from .emails import envoyer, envoyer_essai
 from .keycloak import ErreurComptes, Keycloak
 from .relais_client import Relais
+from .paiements import FournisseurEssai, Paiements
 from .registre import Registre
 from .stockage import Stockage
 
@@ -233,6 +234,7 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
         app, stockage=stockage, comptes=comptes, page=page, exiger=exiger, csrf_valide=csrf_valide, ip=_ip,
         actif=config.taches)
     # Registre comptable (1b.4), dans sa propre base à côté de celle de Management.
+    app.state.stockage = stockage
     app.state.registre = Registre(config.base.parent / "registre.db")
     ecran_registre.installer(app, droits=droits, registre=app.state.registre, page=page, exiger=exiger,
                              csrf_valide=csrf_valide, journaliser=stockage.journaliser, ip=_ip, stockage=stockage,
@@ -242,6 +244,15 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
     app.state.tourner_abonnements = ecran_abonnements.installer(
         app, droits=droits, stockage=stockage, page=page, exiger=exiger, csrf_valide=csrf_valide, ip=_ip,
         orchestrateur=orchestrateur, actif=bool(config.orchestrateur_jeton), comptes=comptes, envoyeur=envoyeur_alertes)
+    # Cœur de paiement (1b.3) : intentions dans leur propre base, à côté du registre.
+    app.state.paiements = Paiements(config.base.parent / "paiements.db", app.state.registre,
+                                    {"essai": FournisseurEssai()},
+                                    lambda alias, jours, qui: app.state.prolonger_abonnement(alias, jours, qui))
+    origine = "{0.scheme}://{0.netloc}".format(urlsplit(config.url_publique))
+    app.state.rapprocher_paiements = ecran_paiements.installer(
+        app, droits=droits, stockage=stockage, paiements=app.state.paiements, page=page, exiger=exiger,
+        csrf_valide=csrf_valide, ip=_ip, jeton_interne=config.journal_jeton,
+        orchestrateur=orchestrateur if config.orchestrateur_jeton else None, origine=origine)
     # Quotas de crédits d'IA (1b.7).
     app.state.tourner_quotas = ecran_consommation.installer(
         app, droits=droits, stockage=stockage, page=page, exiger=exiger, csrf_valide=csrf_valide, ip=_ip,
@@ -251,7 +262,7 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
                                                  [app.state.importer_evenements, app.state.executer_suppressions,
                                                   app.state.surveiller, app.state.synchroniser_plans,
                                                   app.state.tourner_abonnements, app.state.reposer_textes,
-                                                  app.state.tourner_quotas])
+                                                  app.state.tourner_quotas, app.state.rapprocher_paiements])
 
     # --- Connexion -----------------------------------------------------------------------------
 

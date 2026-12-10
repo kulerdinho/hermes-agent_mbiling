@@ -21,6 +21,7 @@
       {% if session.peut("plans.voir") %}<a href="{{ P }}/plans">Plans</a>{% endif %}
       {% if session.peut("abonnements.voir") %}<a href="{{ P }}/abonnements">Abonnements</a>{% endif %}
       {% if session.peut("registre.voir") %}<a href="{{ P }}/registre">Registre</a>{% endif %}
+      {% if session.peut("registre.voir") %}<a href="{{ P }}/paiements">Paiements</a>{% endif %}
       {% if session.peut("site.voir") %}<a href="{{ P }}/site">Site public</a>{% endif %}
       {% if session.peut("consommation.voir") %}<a href="{{ P }}/consommation">Consommation</a>{% endif %}
       {% if session.peut("securite.voir") %}<a href="{{ P }}/securite">Sécurité</a>{% endif %}
