@@ -143,7 +143,8 @@ class Paiements:
         if montant <= 0 or jours <= 0:
             raise ErreurPaiement("Ce plan n'a pas de prix payable en ligne.")
         maintenant = time.time()
-        intention = {"id": uuid.uuid4().hex, "creee": maintenant, "maj": maintenant, "organisation": organisation,
+        intention = {"id": str(uuid.uuid4()),  # UUID v4 de 36 caractères, comme pawaPay l'exige
+                      "creee": maintenant, "maj": maintenant, "organisation": organisation,
                      "qui": qui, "plan": plan, "montant": int(montant), "devise": devise.upper(), "jours": int(jours),
                      "fournisseur": fournisseur, "statut": "en_attente", "reference_fournisseur": None, "detail": {}}
         with self._verrou:
@@ -172,9 +173,9 @@ class Paiements:
         """Applique le résultat d'un paiement. Idempotent : une notification reçue deux fois ne compte
         qu'une fois (l'intention déjà conclue reste telle quelle, le registre refuse le doublon)."""
         intention = self.intention(ident)
-        if intention is None or statut not in ("reussi", "echoue"):
+        if intention is None:
             return None
-        if intention["statut"] in FINIS:
+        if intention["statut"] in FINIS or statut not in ("reussi", "echoue"):  # déjà conclue, ou encore en cours
             return intention
         if statut == "echoue":
             self._maj(ident, "echoue")

@@ -138,4 +138,4 @@ def test_parcours_mon_compte_et_management(ecran):  # noqa: F811
     assert rep.status_code == 200 and "Remboursement inscrit" in rep.text
     assert sum(e["montant"] for e in app.state.registre.ecritures("org-ab12cd34")) == 4000
     # Une notification d'un fournisseur inconnu est refusée.
-    assert client.post("/management/paiements/notification/inconnu", content=b"{}").status_code == 400
+    assert client.post("/management/paiements/notification/inconnu", content=b"{}").status_code == 404

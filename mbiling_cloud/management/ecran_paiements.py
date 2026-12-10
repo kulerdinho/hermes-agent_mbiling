@@ -22,14 +22,16 @@ from .paiements import STATUTS, ErreurPaiement, Paiements, montant_lisible, mont
 
 P = "/management"
 CLE_REGLAGES = "paiements_reglages"
+CLE_PAWAPAY = "pawapay"
+_PAYS = re.compile(r"^([A-Z]{3})?$")
 _ALIAS = re.compile(r"^org-[a-z0-9-]{2,40}$")
-_IDENT = re.compile(r"^[0-9a-f]{32}$")
+_IDENT = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
 
 def installer(app: FastAPI, *, droits: dict[str, Any], stockage: Any, paiements: Paiements, page: Callable[..., Response],
               exiger: Callable[[Request, str], Any], csrf_valide: Callable[[Any, Any], bool],
               ip: Callable[[Request], str | None], jeton_interne: str, orchestrateur: httpx.Client | None,
-              origine: str) -> Callable[..., None]:
+              origine: str, reglages_pawapay: Callable[[], dict[str, Any]]) -> Callable[..., None]:
     """*origine* : adresse publique du Cloud (ex. https://mbiling.exemple), pour les adresses de retour."""
     """Ajoute les routes ; rend la tâche de fond (rapprochement des paiements en attente)."""
     defauts = dict(droits.get("paiements_defauts", {}))
@@ -136,9 +138,14 @@ def installer(app: FastAPI, *, droits: dict[str, Any], stockage: Any, paiements:
     @app.post(P + "/paiements/notification/{fournisseur}")
     async def notification(request: Request, fournisseur: str) -> Response:
         corps = await request.body()
+        if fournisseur not in paiements.fournisseurs:
+            return Response(status_code=404)
         resultat = paiements.notification(fournisseur, corps, {k.lower(): v for k, v in request.headers.items()})
         if resultat is None:
-            return Response(status_code=400)
+            # Notification refusée ou inconnue : répondre 200 quand même, sinon le fournisseur la renvoie
+            # sans fin ; le rapprochement interroge de toute façon le fournisseur.
+            stockage.journaliser(f"fournisseur:{fournisseur}", "notification de paiement ignorée", {}, ip(request))
+            return Response(status_code=200)
         stockage.journaliser(f"fournisseur:{fournisseur}", "notification de paiement",
                              {"intention": resultat["id"], "statut": resultat["statut"]}, ip(request))
         return Response(status_code=200)
@@ -151,7 +158,8 @@ def installer(app: FastAPI, *, droits: dict[str, Any], stockage: Any, paiements:
                   for i in paiements.intentions(organisation or None, int(droits.get("registre_lignes", 200)))]
         return page("paiements.html", session, statut, reglages=reglages(), lignes=lignes, filtre=organisation,
                     fournisseurs={n: f.libelle for n, f in paiements.fournisseurs.items()}, plans=plans_payables(),
-                    adresse_notification=f"{origine}{P}/paiements/notification/", **contexte)
+                    adresse_notification=f"{origine}{P}/paiements/notification/", pawapay=reglages_pawapay(),
+                    pawapay_jeton=bool(stockage.secret(CLE_PAWAPAY)), **contexte)
 
     async def formulaire(request: Request, permission: str) -> tuple[Any, Any] | Response:
         session = exiger(request, permission)
@@ -196,6 +204,31 @@ def installer(app: FastAPI, *, droits: dict[str, Any], stockage: Any, paiements:
         stockage.journaliser(session.email, "réglages des paiements modifiés", {"avant": avant, "apres": nouveau},
                              ip(request))
         return ecran(session, message="Réglages des paiements enregistrés.")
+
+    @app.post(f"{P}/paiements/pawapay")
+    async def poser_pawapay(request: Request) -> Response:
+        res = await formulaire(request, "abonnements.modifier")
+        if isinstance(res, Response):
+            return res
+        session, f = res
+        avant = reglages_pawapay()
+        nouveau = {"environnement": str(f.get("environnement", "")), "langue": str(f.get("langue", "")),
+                   "raison": str(f.get("raison", "")).strip()[:50], "pays": str(f.get("pays", "")).strip().upper()}
+        erreurs = []
+        if nouveau["environnement"] not in (avant.get("urls") or {}):
+            erreurs.append("Environnement pawaPay inconnu.")
+        if nouveau["langue"] not in ("FR", "EN"):
+            erreurs.append("Langue de la page de paiement : FR ou EN.")
+        if not _PAYS.fullmatch(nouveau["pays"]):
+            erreurs.append("Pays : code ISO de 3 lettres (ex. CMR, CIV, GAB), ou vide.")
+        if erreurs:
+            return ecran(session, 400, erreurs=erreurs)
+        jeton = str(f.get("jeton", "")).strip()
+        stockage.ecrire(CLE_PAWAPAY, nouveau, session.email, secret=jeton or None)
+        stockage.journaliser(session.email, "réglages pawaPay modifiés",
+                             {"avant": {k: avant.get(k) for k in nouveau}, "apres": nouveau, "jeton_change": bool(jeton)},
+                             ip(request))
+        return ecran(session, message="Réglages pawaPay enregistrés.")
 
     @app.post(P + "/paiements/{ident}/rembourser")
     async def rembourser(request: Request, ident: str) -> Response:

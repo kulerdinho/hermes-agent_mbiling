@@ -56,6 +56,7 @@ from .emails import envoyer, envoyer_essai
 from .keycloak import ErreurComptes, Keycloak
 from .relais_client import Relais
 from .paiements import FournisseurEssai, Paiements
+from .pawapay import FournisseurPawapay
 from .registre import Registre
 from .stockage import Stockage
 
@@ -143,7 +144,8 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
               transport_orchestrateur: httpx.BaseTransport | None = None,
               envoyeur: Callable[[dict[str, Any], str | None, str], None] = envoyer_essai,
               envoyeur_alertes: Callable[..., None] = envoyer,
-              transport_sondes: httpx.BaseTransport | None = None) -> FastAPI:
+              transport_sondes: httpx.BaseTransport | None = None,
+              transport_pawapay: httpx.BaseTransport | None = None) -> FastAPI:
     config = config or Config.depuis_env()
     droits = json.loads(config.droits.read_text(encoding="utf-8"))
     roles_connus: dict[str, dict[str, Any]] = droits["roles"]
@@ -245,14 +247,22 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
         app, droits=droits, stockage=stockage, page=page, exiger=exiger, csrf_valide=csrf_valide, ip=_ip,
         orchestrateur=orchestrateur, actif=bool(config.orchestrateur_jeton), comptes=comptes, envoyeur=envoyeur_alertes)
     # Cœur de paiement (1b.3) : intentions dans leur propre base, à côté du registre.
+    def reglages_pawapay() -> dict[str, Any]:
+        propre = {k: v for k, v in (stockage.lire(ecran_paiements.CLE_PAWAPAY) or {}).items() if not k.startswith("_")}
+        return {**droits.get("pawapay_defauts", {}), **propre}
+
     app.state.paiements = Paiements(config.base.parent / "paiements.db", app.state.registre,
-                                    {"essai": FournisseurEssai()},
+                                    {"essai": FournisseurEssai(),
+                                     "pawapay": FournisseurPawapay(reglages_pawapay,
+                                                                   lambda: stockage.secret(ecran_paiements.CLE_PAWAPAY),
+                                                                   transport=transport_pawapay)},
                                     lambda alias, jours, qui: app.state.prolonger_abonnement(alias, jours, qui))
     origine = "{0.scheme}://{0.netloc}".format(urlsplit(config.url_publique))
     app.state.rapprocher_paiements = ecran_paiements.installer(
         app, droits=droits, stockage=stockage, paiements=app.state.paiements, page=page, exiger=exiger,
         csrf_valide=csrf_valide, ip=_ip, jeton_interne=config.journal_jeton,
-        orchestrateur=orchestrateur if config.orchestrateur_jeton else None, origine=origine)
+        orchestrateur=orchestrateur if config.orchestrateur_jeton else None, origine=origine,
+        reglages_pawapay=reglages_pawapay)
     # Quotas de crédits d'IA (1b.7).
     app.state.tourner_quotas = ecran_consommation.installer(
         app, droits=droits, stockage=stockage, page=page, exiger=exiger, csrf_valide=csrf_valide, ip=_ip,

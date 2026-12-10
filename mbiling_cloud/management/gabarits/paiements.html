@@ -27,6 +27,25 @@ durée payée : {{ reglages.periode_jours }} jours.</p>
 {% endif %}
 <p class="aide">Adresse de notification à donner au fournisseur : <code>{{ adresse_notification }}&lt;fournisseur&gt;</code>.</p>
 
+<h2 class="section">pawaPay (mobile money)</h2>
+<p class="aide">Le client paie sur la page de pawaPay (choix de l'opérateur, numéro). Jeton d'API :
+{% if pawapay_jeton %}<strong>enregistré</strong>{% else %}<strong>absent</strong>{% endif %} (il est différent en sandbox et en
+production). Adresse de notification à déclarer dans le tableau de bord pawaPay (dépôts et remboursements) :
+<code>{{ adresse_notification }}pawapay</code>.</p>
+{% if session.peut("abonnements.modifier") %}
+<form method="post" action="{{ P }}/paiements/pawapay" class="formulaire">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <label>Environnement <select name="environnement">{% for nom in pawapay.urls %}
+    <option value="{{ nom }}" {% if pawapay.environnement == nom %}selected{% endif %}>{{ nom }}</option>{% endfor %}</select></label>
+  <label>Langue de la page <select name="langue">{% for l in ("FR", "EN") %}
+    <option {% if pawapay.langue == l %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+  <label>Motif affiché au client <input name="raison" maxlength="50" value="{{ pawapay.raison }}"></label>
+  <label>Pays imposé (vide : le client choisit) <input name="pays" maxlength="3" value="{{ pawapay.pays }}" placeholder="CMR"></label>
+  <label>Jeton d'API (vide : garder l'actuel) <input name="jeton" type="password" autocomplete="off"></label>
+  <button type="submit">Enregistrer</button>
+</form>
+{% endif %}
+
 <h2 class="section">Plans payables en ligne</h2>
 {% if plans %}
 <table>
