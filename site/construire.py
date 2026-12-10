@@ -9,6 +9,7 @@ les sert telles quelles, sans étape de construction. Relancer après chaque mod
 """
 from __future__ import annotations
 
+import hashlib
 import html
 import re
 from pathlib import Path
@@ -42,6 +43,15 @@ FIN = """  <script src="/site/assets/site.js" defer></script>
 _META = re.compile(r"^<!--(titre|description|sortie|lien):\s*(.*?)-->\n", re.M)
 
 
+def versionner(page: str) -> str:
+    """Ajoute ?v=<empreinte> aux feuilles et scripts du site : un changement change l'adresse,
+    donc le cache (Cloudflare, navigateur) sert toujours la bonne version."""
+    for nom in ("site.css", "site.js"):
+        empreinte = hashlib.sha256((ICI / "assets" / nom).read_bytes()).hexdigest()[:10]
+        page = page.replace(f"/site/assets/{nom}\"", f"/site/assets/{nom}?v={empreinte}\"")
+    return page
+
+
 def construire() -> list[Path]:
     entete = (SOURCES / "_entete.html").read_text(encoding="utf-8")
     pied = (SOURCES / "_pied.html").read_text(encoding="utf-8")
@@ -56,6 +66,7 @@ def construire() -> list[Path]:
             tete_page = tete_page.replace(f'<a href="{meta["lien"]}">', f'<a href="{meta["lien"]}" aria-current="page">', 1)
         page = (TETE.format(titre=html.escape(meta["titre"]), description=html.escape(meta["description"]))
                 + tete_page + corps + pied + FIN)
+        page = versionner(page)
         sortie = ICI / meta["sortie"]
         sortie.write_text(page, encoding="utf-8", newline="\n")
         produits.append(sortie)
