@@ -110,6 +110,9 @@ def _fernet(cle: str) -> Fernet:
     return Fernet(base64.urlsafe_b64encode(derivee))
 
 
+CHAMPS_PRIX = ("prix", "prix_texte", "devise", "periode")
+
+
 def _jeton_de(request: Request) -> tuple[str | None, str | None]:
     """(JWT, organisation lue sur un ticket WebSocket) de la requête d'origine."""
     entete = request.headers.get("authorization", "")
@@ -351,6 +354,40 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
                              "atteint": bool(m.get("atteint")), "mois": m.get("mois")},
                             headers={"Cache-Control": "no-store"})
 
+    @app.get("/mbiling/compte")
+    def mon_compte(request: Request) -> Response:
+        """Paramètres du compte de Mbiling Web : organisation, plan et ses droits, abonnement, crédits du mois.
+        Seulement ce qui concerne l'organisation du compte connecté."""
+        jeton, _ = _jeton_de(request)
+        qui = identite(jeton) if jeton else None
+        if qui is None:
+            return JSONResponse({"erreur": "non connecté"}, status_code=401, headers={"Cache-Control": "no-store"})
+        alias = organisation_pour(*qui)
+        org = stockage.organisation(alias) or {"nom": ""}
+        d = droits_de(alias)
+        presentation = stockage.presentation(d["plan"]) if d["plan"] else None
+        ab = stockage.abonnement(alias) or {"etat": "actif", "echeance": None, "bandeau": ""}
+        m = mesures.get(alias) or {}
+        droits = []
+        for e in catalogue_droits:
+            try:
+                valeur = plans_droits.normaliser(e, d["valeurs"].get(e["cle"]))
+            except ValueError:
+                valeur = None
+            droits.append({"cle": e["cle"], "libelle": e.get("libelle_site") or e["libelle"], "type": e["type"],
+                           "unite": e.get("unite", ""), "valeur": valeur})
+        return JSONResponse({
+            "nom": qui[1],
+            "organisation": {"nom": org["nom"], "membres": len(stockage.membres(alias))},
+            "plan": ({"id": d["plan"], "libelle": (presentation or {}).get("libelle") or d["plan"],
+                      **(presentation or {}).get("commercial", {})} if d["plan"] else None),
+            "droits": droits,
+            "abonnement": {"etat": ab["etat"], "libelle": abonnements.LIBELLES.get(ab["etat"], ab["etat"]),
+                           "echeance": ab["echeance"], "bloque": ab["etat"] in abonnements.BLOQUES},
+            "consommation": {"credits": m.get("credits", 0), "quota": m.get("quota"), "pourcent": m.get("pourcent"),
+                             "atteint": bool(m.get("atteint")), "mois": m.get("mois")},
+        }, headers={"Cache-Control": "no-store"})
+
     @app.post("/interne/backchannel-logout")
     async def deconnexion_poussee(request: Request) -> Response:
         """Le serveur de comptes prévient d'une déconnexion : toutes les cellules allumées l'apprennent."""
@@ -492,6 +529,11 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
         if erreurs:
             return JSONResponse({"erreurs": erreurs}, status_code=400)
         stockage.poser_droits(portee, plan, valeurs)
+        if corps.get("libelle"):
+            # Ce que voit le client de ce plan (Paramètres du compte de Mbiling Web) : nom et prix seulement.
+            commercial = corps.get("commercial") if isinstance(corps.get("commercial"), dict) else {}
+            stockage.poser_presentation(plan, str(corps["libelle"])[:60],
+                                        {k: commercial[k] for k in CHAMPS_PRIX if k in commercial})
         if portee == TOUTES:
             parc.ecrire_tous_verrous()
         else:

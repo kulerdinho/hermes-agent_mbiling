@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, Info, X } from "lucide-react";
 
+import { ouvrirParametres } from "./ParametresCompte";
+
 /**
  * Bandeau d'abonnement (1b.2) : état de l'abonnement de l'organisation du compte connecté, servi par
  * l'orchestrateur du Cloud (`/mbiling/abonnement`). Le texte est réglé dans Management →
@@ -75,6 +77,13 @@ export function BandeauAbonnement() {
     >
       {grave ? <AlertTriangle className="h-3.5 w-3.5 shrink-0" /> : <Info className="h-3.5 w-3.5 shrink-0" />}
       <span className="min-w-0 flex-1">{etat.bandeau}</span>
+      <button
+        type="button"
+        onClick={() => ouvrirParametres("facturation")}
+        className="shrink-0 font-medium underline underline-offset-2 opacity-90 hover:opacity-100"
+      >
+        Mon abonnement
+      </button>
       {refermable && (
         <button type="button" aria-label="Fermer" onClick={fermer} className="shrink-0 opacity-70 hover:opacity-100">
           <X className="h-3.5 w-3.5" />
