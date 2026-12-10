@@ -10,7 +10,7 @@
   <meta property="og:description" content="Les règles d&#x27;usage de Mbiling et de ses offres.">
   <meta property="og:image" content="/site/assets/mbiling-320.png">
   <link rel="icon" href="/site/assets/favicon.ico">
-  <link rel="stylesheet" href="/site/assets/site.css?v=76eb7b7053">
+  <link rel="stylesheet" href="/site/assets/site.css?v=59f789809b">
   <script>document.documentElement.classList.add("js");try{if(localStorage.getItem("mbiling-site-theme")==="clair")document.documentElement.setAttribute("data-theme","clair")}catch(e){}</script>
 </head>
 <body>
@@ -26,12 +26,12 @@
         <a href="/#securite">Sécurité</a>
         <a href="/tarifs">Tarifs</a>
         <a href="/telecharger">Télécharger</a>
-        <a href="/login" class="seulement-menu">Se connecter</a>
+        <a href="/auth/login?provider=self-hosted" class="seulement-menu" data-ouvrir="connexion">Se connecter</a>
       </nav>
       <div class="actions-entete">
         <button class="bouton-icone" type="button" data-basculer-theme aria-label="Passer en clair ou en sombre"><svg><use href="/site/assets/icones.svg#lune"/></svg></button>
-        <a class="bouton bouton-discret" href="/login">Se connecter</a>
-        <a class="bouton bouton-or" href="/login" data-lien-commencer data-libelle-commencer="Commencer" data-libelle-ferme="Accéder à Mbiling">Commencer</a>
+        <a class="bouton bouton-discret" href="/auth/login?provider=self-hosted" data-ouvrir="connexion">Se connecter</a>
+        <a class="bouton bouton-or" href="/?inscription=1" data-ouvrir="inscription" data-lien-commencer data-libelle-commencer="Commencer" data-libelle-ferme="Accéder à Mbiling">Commencer</a>
         <button class="bouton-icone menu-mobile" type="button" aria-label="Ouvrir le menu" aria-expanded="false"><svg><use href="/site/assets/icones.svg#menu"/></svg></button>
       </div>
     </div>
@@ -75,13 +75,13 @@
           <li><a href="/tarifs">Tarifs</a></li>
         </ul></div>
         <div><h4>Applications</h4><ul>
-          <li><a href="/login">Mbiling Web</a></li>
+          <li><a href="/auth/login?provider=self-hosted" data-ouvrir="connexion">Mbiling Web</a></li>
           <li><a href="/telecharger">Mbiling Desktop</a></li>
           <li><a href="/telecharger#cli">Mbiling CLI</a></li>
           <li><a href="/etat">État des services</a></li>
         </ul></div>
         <div><h4>Compte</h4><ul>
-          <li><a href="/login">Se connecter</a></li>
+          <li><a href="/auth/login?provider=self-hosted" data-ouvrir="connexion">Se connecter</a></li>
           <li><a href="/compte">Mon compte</a></li>
           <li><a href="/#faq">Questions fréquentes</a></li>
           <li><a href="#" data-contact hidden>Nous écrire</a></li>
@@ -98,6 +98,6 @@
       </div>
     </div>
   </footer>
-  <script src="/site/assets/site.js?v=118f21bf79" defer></script>
+  <script src="/site/assets/site.js?v=be739f78aa" defer></script>
 </body>
 </html>

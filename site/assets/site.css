@@ -89,11 +89,12 @@ button { font: inherit; color: inherit; }
   transition: border-color .3s, background .3s;
 }
 .entete.defile { border-bottom-color: var(--ligne); }
-.entete .conteneur { display: flex; align-items: center; gap: 1.5rem; height: 68px; }
+/* Le logo et les boutons vont aux coins de l'écran (petite marge), le menu reste au centre. */
+.entete .conteneur { display: flex; align-items: center; gap: 1.5rem; height: 68px; width: auto; max-width: none; margin: 0; padding-inline: clamp(1rem, 2vw, 1.75rem); }
 .marque { display: flex; align-items: center; gap: .6rem; font-weight: 700; letter-spacing: .02em; font-size: 1.15rem; }
 .marque img { width: 38px; height: 38px; object-fit: contain; filter: drop-shadow(0 4px 10px rgba(227,173,106,.25)); }
 .marque b { background: var(--or-degrade-texte); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.nav { display: flex; gap: .25rem; margin-left: auto; }
+.nav { display: flex; gap: .25rem; margin-inline: auto; }
 .nav a { white-space: nowrap; padding: .5rem .8rem; border-radius: 999px; color: var(--discret); font-size: .93rem; transition: color .2s, background .2s; }
 .nav a:hover, .nav a[aria-current="page"] { color: var(--texte); background: var(--carte); }
 .actions-entete { display: flex; align-items: center; gap: .5rem; }
@@ -132,7 +133,7 @@ button { font: inherit; color: inherit; }
 }
 .surtitre .pastille { background: var(--or-doux); color: var(--or-texte); border-radius: 999px; padding: .12rem .55rem; font-weight: 600; }
 h1, h2, h3 { line-height: 1.12; letter-spacing: -0.025em; margin: 0; }
-.titre-hero { font-size: clamp(2.5rem, 5.6vw, 4.6rem); font-weight: 800; margin-top: 1.4rem; }
+.titre-hero { font-size: clamp(2.1rem, 4.2vw, 3.5rem); font-weight: 800; margin-top: 1.2rem; line-height: 1.08; }
 .or { background: var(--or-degrade-texte); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .chapeau { font-size: clamp(1.05rem, 1.6vw, 1.25rem); color: var(--discret); max-width: 40rem; margin: 1.4rem 0 0; }
 .section { padding: clamp(4.5rem, 9vw, 7.5rem) 0; position: relative; }
@@ -377,7 +378,7 @@ table.comparatif { width: 100%; border-collapse: collapse; font-size: .93rem; mi
 /* ---------- Pages simples (tarifs, téléchargement, légal) ---------- */
 .tete-page { padding: clamp(3.5rem, 7vw, 5.5rem) 0 2.5rem; text-align: center; }
 .tete-page .chapeau { margin-inline: auto; }
-.tete-page .titre-hero { font-size: clamp(2.2rem, 4.6vw, 3.6rem); }
+.tete-page .titre-hero { font-size: clamp(2rem, 4vw, 3.2rem); }
 .telechargement { display: grid; grid-template-columns: 1.2fr 1fr; gap: 1.1rem; }
 .telechargement .principal { padding: 2.2rem; }
 .telechargement .principal .hero-actions { margin-top: 1.6rem; }
@@ -435,3 +436,65 @@ table.comparatif { width: 100%; border-collapse: collapse; font-size: .93rem; mi
   .pied .colonnes { grid-template-columns: 1fr; }
   .actions-entete .bouton-or { padding: .6rem 1rem; }
 }
+
+/* ---------- Diaporama du hero (réglé dans Management → Landing page) ---------- */
+.diaporama { display: grid; }
+.diapo { grid-area: 1 / 1; min-width: 0; }
+/* L'ancienne diapositive s'efface d'abord, puis la nouvelle apparaît : jamais deux textes l'un sur l'autre. */
+.diaporama.pret .diapo { opacity: 0; visibility: hidden; transform: translateY(-8px); transition: opacity .3s ease, transform .3s ease, visibility 0s linear .3s; }
+.diaporama.pret .diapo.active { opacity: 1; visibility: visible; transform: none; transition: opacity .5s ease .32s, transform .5s ease .32s, visibility 0s linear .3s; }
+.points-diaporama { display: flex; gap: .45rem; margin-top: 2rem; }
+.points-diaporama button {
+  width: 10px; height: 10px; padding: 0; border-radius: 999px; border: 0; cursor: pointer;
+  background: var(--ligne-forte); transition: width .3s, background .3s;
+}
+.points-diaporama button[aria-selected="true"] { width: 30px; background: var(--or); }
+.points-diaporama button:focus-visible { outline: 2px solid var(--or); outline-offset: 3px; }
+
+/* ---------- Fenêtres « Se connecter » et « Commencer » ---------- */
+.fenetre-compte {
+  width: min(460px, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); padding: 0; border: 1px solid var(--ligne);
+  border-radius: var(--rayon-grand); background: var(--carte); color: var(--texte); box-shadow: var(--ombre); overflow: hidden;
+}
+.fenetre-compte::backdrop { background: color-mix(in srgb, #000 62%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.fenetre-compte[open] { animation: fenetre-entree .28s cubic-bezier(.2,.7,.2,1); }
+@keyframes fenetre-entree { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
+.fenetre-compte .fermer { position: absolute; top: .7rem; right: .7rem; z-index: 2; }
+.fenetre-compte .vue { display: none; }
+.fenetre-compte .vue.active { display: block; }
+.fenetre-compte iframe { display: block; width: 100%; height: min(640px, calc(100dvh - 4rem)); border: 0; background: var(--carte); }
+.fenetre-compte .chargement { position: absolute; inset: 0; display: grid; place-items: center; color: var(--discret); font-size: .92rem; pointer-events: none; }
+.fenetre-compte .vue-connexion { position: relative; }
+.fenetre-compte .vue-connexion.charge .chargement { display: none; }
+.inscription { padding: 1.7rem 1.75rem 1.5rem; overflow-y: auto; max-height: calc(100dvh - 2rem); }
+.inscription h2 { font-size: 1.55rem; font-weight: 800; letter-spacing: -0.02em; margin: 0 2rem .35rem 0; }
+.inscription .sous-titre { color: var(--discret); margin: 0 0 1.3rem; font-size: .95rem; }
+.inscription .bouton { width: 100%; }
+.inscription .google svg { width: 20px; height: 20px; }
+.inscription .separateur { display: flex; align-items: center; gap: .8rem; color: var(--discret); font-size: .85rem; margin: 1.1rem 0; }
+.inscription .separateur::before, .inscription .separateur::after { content: ""; flex: 1; height: 1px; background: var(--ligne); }
+.onglets-mode { display: flex; gap: .3rem; padding: .3rem; border: 1px solid var(--ligne); border-radius: 999px; background: var(--panneau); margin-bottom: 1.1rem; }
+.onglets-mode button { flex: 1; border: 0; background: transparent; border-radius: 999px; padding: .5rem .6rem; font-size: .86rem; font-weight: 600; color: var(--discret); cursor: pointer; white-space: nowrap; }
+.onglets-mode button[aria-selected="true"] { background: var(--or-doux); color: var(--or-texte); }
+.champ { display: block; margin-bottom: .95rem; }
+.champ > span { display: block; font-weight: 600; font-size: .88rem; margin-bottom: .35rem; }
+.champ input {
+  width: 100%; font: inherit; color: var(--texte); background: var(--panneau); border: 1px solid var(--ligne-forte);
+  border-radius: .75rem; padding: .7rem .9rem; transition: border-color .2s, box-shadow .2s;
+}
+.champ input:focus { outline: 0; border-color: var(--or); box-shadow: 0 0 0 3px var(--or-doux); }
+.champ.erreur input { border-color: var(--danger); }
+.champ.ok input { border-color: color-mix(in srgb, var(--ok) 60%, var(--ligne-forte)); }
+.champ .etat { display: block; min-height: 1.1em; margin-top: .35rem; font-size: .84rem; color: var(--discret); }
+.champ.erreur .etat { color: var(--danger); }
+.champ.ok .etat { color: var(--ok); }
+.ligne-code { display: flex; gap: .5rem; }
+.ligne-code input { flex: 1; }
+.ligne-code .bouton { width: auto; padding-inline: 1rem; }
+.avertissement { font-size: .84rem; color: var(--discret); background: var(--or-doux); border-radius: .75rem; padding: .6rem .8rem; margin: -.2rem 0 1rem; }
+.erreur-generale { color: var(--danger); font-size: .9rem; margin: 0 0 .9rem; }
+.reussite { text-align: center; padding: 1rem 0; }
+.reussite b { display: block; font-size: 1.2rem; margin-bottom: .4rem; }
+.basculer { text-align: center; margin-top: 1.1rem; color: var(--discret); font-size: .92rem; }
+.basculer button { background: none; border: 0; color: var(--or-texte); font: inherit; font-weight: 600; cursor: pointer; padding: 0; }
+.piege { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
