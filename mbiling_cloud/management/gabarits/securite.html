@@ -9,7 +9,7 @@
 
   <h2 class="section">Inscription</h2>
   <label class="case"><input type="checkbox" name="inscription_ouverte" {% if reglages.inscription_ouverte %}checked{% endif %} {% if not modifiable %}disabled{% endif %}>
-    Ouvrir l'inscription libre (lien « S'inscrire » sur la page de connexion)</label>
+    Ouvrir l'inscription libre (bouton « Commencer » du site ; façons de créer un compte : écran <a href="{{ P }}/inscription">Inscription</a>)</label>
   <p class="aide">Ouverte : n'importe qui crée son compte ; l'adresse email doit être vérifiée avant tout usage (envoi des emails réglé
   obligatoire) et les tentatives répétées sont freinées. Fermée (conseillé tant qu'une seule cellule de test sert tous les comptes :
   chaque inscrit utiliserait sa clé d'IA) : les comptes sont créés par l'équipe.</p>

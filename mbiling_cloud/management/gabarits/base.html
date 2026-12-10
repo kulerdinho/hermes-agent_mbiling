@@ -24,8 +24,10 @@
       {% if session.peut("registre.voir") %}{{ onglet("registre", "Registre", ["registre"]) }}{% endif %}
       {% if session.peut("registre.voir") %}{{ onglet("paiements", "Paiements", ["paiements"]) }}{% endif %}
       {% if session.peut("site.voir") %}{{ onglet("site", "Site public", ["site"]) }}{% endif %}
+      {% if session.peut("site.voir") %}{{ onglet("landing", "Landing page", ["landing"]) }}{% endif %}
       {% if session.peut("consommation.voir") %}{{ onglet("consommation", "Consommation", ["consommation"]) }}{% endif %}
       {% if session.peut("securite.voir") %}{{ onglet("securite", "Sécurité", ["securite"]) }}{% endif %}
+      {% if session.peut("securite.voir") %}{{ onglet("inscription", "Inscription", ["inscription"]) }}{% endif %}
       {% if session.peut("surveillance.voir") %}{{ onglet("surveillance", "Surveillance", ["surveillance"]) }}{% endif %}
       {% if session.peut("journal.voir") %}{{ onglet("journal", "Journal", ["journal"]) }}{% endif %}
     </nav>

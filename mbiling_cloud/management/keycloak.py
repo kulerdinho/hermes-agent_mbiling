@@ -208,6 +208,49 @@ class Keycloak:
         if rep.status_code not in (204, 404):
             raise ErreurComptes(f"suppression du compte impossible ({rep.status_code})")
 
+    # --- Inscription depuis le site public ------------------------------------------------------
+
+    def existe(self, *, identifiant: str | None = None, email: str | None = None) -> bool:
+        """Un compte porte-t-il exactement cet identifiant (nom d'utilisateur) ou cette adresse ?"""
+        params = {"exact": "true", "max": 1, "briefRepresentation": "true"}
+        if identifiant is not None:
+            params["username"] = identifiant
+        if email is not None:
+            params["email"] = email
+        rep = self._http.get(f"{self._admin}/users", headers=self._entetes_api(), params=params)
+        if rep.status_code != 200:
+            raise ErreurComptes(f"recherche des comptes impossible ({rep.status_code})")
+        return bool(rep.json())
+
+    def creer_utilisateur(self, representation: dict[str, Any]) -> str:
+        """Crée un compte ; rend son id. ``ErreurComptes("existe")`` si l'identifiant ou l'email est pris."""
+        rep = self._http.post(f"{self._admin}/users", headers=self._entetes_api(), json=representation)
+        if rep.status_code == 409:
+            raise ErreurComptes("existe")
+        if rep.status_code != 201:
+            raise ErreurComptes(f"création du compte refusée ({rep.status_code})")
+        return rep.headers.get("location", "").rstrip("/").rsplit("/", 1)[-1]
+
+    def poser_mot_de_passe(self, utilisateur: str, mot_de_passe: str) -> str | None:
+        """Pose le mot de passe ; rend ``None`` si accepté, sinon la règle refusée (clé du serveur de comptes)."""
+        rep = self._http.put(f"{self._admin}/users/{utilisateur}/reset-password", headers=self._entetes_api(),
+                             json={"type": "password", "value": mot_de_passe, "temporary": False})
+        if rep.status_code == 204:
+            return None
+        if rep.status_code == 400:
+            try:
+                corps = rep.json()
+            except ValueError:
+                corps = {}
+            return str(corps.get("error") or corps.get("errorMessage") or "invalidPasswordMessage")
+        raise ErreurComptes(f"mot de passe refusé ({rep.status_code})")
+
+    def royaume(self) -> dict[str, Any]:
+        rep = self._http.get(self._admin, headers=self._entetes_api())
+        if rep.status_code != 200:
+            raise ErreurComptes(f"lecture du serveur de comptes impossible ({rep.status_code})")
+        return rep.json()
+
     # --- Réglages partagés du royaume ------------------------------------------------------------
     # Management les règle ; « Mon compte » les lit. Ils vivent dans les attributs du royaume
     # (préfixe « mbiling. »), seul endroit que les deux services voient.
@@ -273,14 +316,16 @@ class Keycloak:
 
     def poser_inscription(self, ouverte: bool) -> None:
         """Ouvre ou ferme l'inscription libre. Ouverte, l'adresse email doit être vérifiée avant tout
-        usage, ce qui exige que l'envoi des emails soit réglé (écran « Emails »)."""
+        usage, ce qui exige que l'envoi des emails soit réglé (écran « Emails »). Les comptes se créent
+        par le formulaire de Mbiling (Management → Inscription) : la page d'inscription du serveur de
+        comptes lui-même reste fermée, elle ne passerait pas par ses vérifications."""
         rep = self._http.get(self._admin, headers=self._entetes_api())
         if rep.status_code != 200:
             raise ErreurComptes(f"lecture du serveur de comptes impossible ({rep.status_code})")
         royaume = rep.json()
         if ouverte and not (royaume.get("smtpServer") or {}).get("host"):
             raise ErreurComptes("envoi des emails non réglé")
-        changement: dict[str, Any] = {"registrationAllowed": ouverte}
+        changement: dict[str, Any] = {"registrationAllowed": False}
         if ouverte:
             changement |= {"verifyEmail": True, "bruteForceProtected": True}
         rep = self._http.put(self._admin, headers=self._entetes_api(), json=changement)
