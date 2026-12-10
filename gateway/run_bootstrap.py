@@ -891,6 +891,8 @@ async def start_gateway(config: Optional[GatewayConfig] = None, replace: bool = 
                 # gateway (chat -q, TUI) only uses the native WebSocket; it mounts on first request.
                 from gateway.run_api import warm_gateway_dashboard
                 warm_gateway_dashboard(runner)
+                from gateway.run_dependency_restart import arm_dependency_restart
+                arm_dependency_restart(runner)
             await wait_gateway_runtime(runner)
         finally:
             try:

@@ -2349,6 +2349,12 @@ DEFAULT_CONFIG = {
     "updates": {
         # Passive version/banner checks only; explicit `mbiling update --check` remains enabled.
         "check": True,
+        # A supervised gateway / dashboard (s6, systemd, launchd) restarts itself between turns once
+        # an install (extra, lazy package, plugin requirements) publishes a new dependency
+        # generation, so the package works without a manual restart. False = restart by hand.
+        "restart_after_install": True,
+        # How often (seconds) a running process checks for such an install.
+        "restart_after_install_poll_seconds": 30,
         # Pre-update backup. quick = snapshot small critical state (pairing JSONs, cron jobs,
         # config.yaml, .env, auth.json, profile DBs) into <MBILING_HOME>/state-snapshots/, skipping
         # files >1 GiB; restore via ``/snapshot``. full = quick PLUS a ``mbiling backup`` zip in

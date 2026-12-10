@@ -22,6 +22,9 @@ esac
 # with-contenv repopulates HOME from /init as /root. Reset it before
 # dropping privileges so HOME-anchored state lands under /opt/data.
 export HOME=/opt/data
+# s6 restarts this dashboard when it exits: it may restart itself to load newly installed
+# dependencies (mbiling_cli.web_server_dependency_exit, updates.restart_after_install).
+export MBILING_DASHBOARD_SUPERVISED=1
 
 cd /opt/data
 
