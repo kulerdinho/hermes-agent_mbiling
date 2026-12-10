@@ -91,9 +91,12 @@ def initialiser(catalogue: list[dict[str, Any]], stockage: Any) -> None:
     stockage.poser_reglages({"imposes_inities": sorted(faites | {e["cle"] for e in catalogue})})
 
 
-def document(valeurs: dict[str, Any], terminal: str) -> str:
-    """Contenu du config.yaml « managed » (JSON, que YAML lit tel quel)."""
+def document(valeurs: dict[str, Any], terminal: str, secours: list[dict[str, str]] | None = None) -> str:
+    """Contenu du config.yaml « managed » (JSON, que YAML lit tel quel). *secours* : l'IA d'essai de
+    Mbiling, imposée en bascule (``fallback_providers``) derrière l'IA choisie par l'utilisateur."""
     arbre: dict[str, Any] = {"terminal": {"backend": terminal}}
+    if secours:
+        arbre["fallback_providers"] = secours
     for cle, valeur in sorted(valeurs.items()):
         noeud = arbre
         *parents, feuille = cle.split(".")

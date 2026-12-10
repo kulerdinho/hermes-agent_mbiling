@@ -54,6 +54,25 @@ class ConfigCellules:
     port: int = 9119
 
 
+#: Variable de la clé de l'IA d'essai de Mbiling dans chaque cellule. Elle a son propre nom : une clé
+#: OpenAI (ou autre) que l'utilisateur apporte ne la remplace jamais, et elle n'est jamais envoyée ailleurs.
+CLE_IA_ESSAI = "MBILING_IA_ESSAI_CLE"
+
+
+def secours_ia(ia: dict[str, str], avec_cle: bool) -> list[dict[str, str]]:
+    """1b.5 : l'IA d'essai de Mbiling en bascule automatique. Chaque utilisateur apporte sa clé (ou
+    son abonnement) ; si elle échoue (clé invalide, crédit épuisé, panne), l'agent continue sur l'IA
+    d'essai au lieu de s'arrêter. Vide quand le serveur n'a pas d'IA d'essai."""
+    if not ia.get("url"):
+        return []
+    entree = {"provider": "custom", "base_url": ia["url"], "model": ia.get("secours") or ia.get("modele", "")}
+    if not entree["model"]:
+        return []
+    if avec_cle:
+        entree["key_env"] = CLE_IA_ESSAI
+    return [entree]
+
+
 def section_ia(ia: dict[str, str]) -> str:
     """Même résultat que section_ia() d'installer.sh."""
     if not ia.get("url"):
@@ -212,7 +231,8 @@ class Parc:
     def verrous(self, alias: str) -> str:
         """config.yaml des réglages imposés : le terminal des Mains et le plan de configuration."""
         terminal = self.config.env_communs.get("MBILING_TERMINAL_IMPOSE") or "mbiling_mains"
-        return document(self.imposes(alias), terminal)
+        avec_cle = bool(self.config.cle_ia and self.config.cle_ia[0] and self.config.cle_ia[1])
+        return document(self.imposes(alias), terminal, secours_ia(self.config.ia, avec_cle))
 
     def ecrire_verrous(self, alias: str) -> None:
         """Écrit (remplacement atomique) les réglages imposés d'une cellule ; une cellule allumée
@@ -364,6 +384,7 @@ class Parc:
         valeurs = {"BROWSER_CDP_URL": f"http://relais:8000/cdp/{self.config.relais_jeton}/{alias}"}
         if self.config.cle_ia and self.config.cle_ia[0] and self.config.cle_ia[1]:
             valeurs[self.config.cle_ia[0]] = self.config.cle_ia[1]
+            valeurs[CLE_IA_ESSAI] = self.config.cle_ia[1]
         return valeurs
 
     def _ecrire_secrets(self, alias: str) -> None:
