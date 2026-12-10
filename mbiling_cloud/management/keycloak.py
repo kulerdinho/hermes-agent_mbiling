@@ -316,14 +316,16 @@ class Keycloak:
 
     def poser_inscription(self, ouverte: bool) -> None:
         """Ouvre ou ferme l'inscription libre. Ouverte, l'adresse email doit être vérifiée avant tout
-        usage, ce qui exige que l'envoi des emails soit réglé (écran « Emails »)."""
+        usage, ce qui exige que l'envoi des emails soit réglé (écran « Emails »). Les comptes se créent
+        par le formulaire de Mbiling (Management → Inscription) : la page d'inscription du serveur de
+        comptes lui-même reste fermée, elle ne passerait pas par ses vérifications."""
         rep = self._http.get(self._admin, headers=self._entetes_api())
         if rep.status_code != 200:
             raise ErreurComptes(f"lecture du serveur de comptes impossible ({rep.status_code})")
         royaume = rep.json()
         if ouverte and not (royaume.get("smtpServer") or {}).get("host"):
             raise ErreurComptes("envoi des emails non réglé")
-        changement: dict[str, Any] = {"registrationAllowed": ouverte}
+        changement: dict[str, Any] = {"registrationAllowed": False}
         if ouverte:
             changement |= {"verifyEmail": True, "bruteForceProtected": True}
         rep = self._http.put(self._admin, headers=self._entetes_api(), json=changement)
