@@ -91,8 +91,11 @@ services:
   orchestrateur:
     image: ${MBILING_IMAGE_MOTEUR:?voir .env.exemple}
     restart: unless-stopped
+    # « --ws none » : forward_auth recopie les en-têtes de la requête d'origine, dont « Upgrade:
+    # websocket » ; sans cela uvicorn prend la question d'aiguillage pour une connexion WebSocket,
+    # que l'orchestrateur ne sert pas, et répond 403 : toute discussion échouait avant la cellule.
     command: ["/opt/mbiling/.venv/bin/python", "-m", "uvicorn", "mbiling_cloud.orchestrateur.app:creer_app",
-              "--factory", "--host", "0.0.0.0", "--port", "8120", "--log-level", "warning"]
+              "--factory", "--host", "0.0.0.0", "--port", "8120", "--log-level", "warning", "--ws", "none"]
     environment:
       MBILING_ORCH_JETON: ${MBILING_ORCH_JETON:?généré par installer.sh}
       MBILING_ORCH_CLE: ${MBILING_ORCH_CLE:?généré par installer.sh}
