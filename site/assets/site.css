@@ -136,15 +136,16 @@ h1, h2, h3 { line-height: 1.12; letter-spacing: -0.025em; margin: 0; }
 .titre-hero { font-size: clamp(2.1rem, 4.2vw, 3.5rem); font-weight: 800; margin-top: 1.2rem; line-height: 1.08; }
 .or { background: var(--or-degrade-texte); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .chapeau { font-size: clamp(1.05rem, 1.6vw, 1.25rem); color: var(--discret); max-width: 40rem; margin: 1.4rem 0 0; }
-.section { padding: clamp(4.5rem, 9vw, 7.5rem) 0; position: relative; }
-.entete-section { max-width: 46rem; margin-bottom: 3rem; }
+/* Espacement entre sections : resserré (au plus 2 × 3,5 rem entre deux blocs). */
+.section { padding: clamp(2.25rem, 4.5vw, 3.5rem) 0; position: relative; }
+.entete-section { max-width: 46rem; margin-bottom: 2.25rem; }
 .entete-section.centre { margin-inline: auto; text-align: center; }
 .etiquette { color: var(--or-texte); font-weight: 700; font-size: .8rem; text-transform: uppercase; letter-spacing: .16em; }
 .titre-section { font-size: clamp(1.9rem, 3.6vw, 2.9rem); font-weight: 750; margin-top: .8rem; }
 .texte-section { color: var(--discret); font-size: 1.08rem; margin-top: 1rem; }
 
 /* ---------- Hero ---------- */
-.hero { padding: clamp(3.5rem, 8vw, 6rem) 0 4rem; }
+.hero { padding: clamp(1.5rem, 3.5vw, 2.75rem) 0 2.5rem; }
 .hero .conteneur { display: grid; grid-template-columns: 1.02fr 1fr; gap: 3.5rem; align-items: center; }
 .hero-actions { display: flex; gap: .8rem; flex-wrap: wrap; margin-top: 2.2rem; }
 .hero-note { margin-top: 1.1rem; font-size: .86rem; color: var(--discret); display: flex; gap: 1.2rem; flex-wrap: wrap; }
@@ -363,7 +364,7 @@ table.comparatif { width: 100%; border-collapse: collapse; font-size: .93rem; mi
 .appel .hero-actions { justify-content: center; }
 
 /* ---------- Pied de page ---------- */
-.pied { border-top: 1px solid var(--ligne); padding: 3.5rem 0 2rem; margin-top: 4rem; background: color-mix(in srgb, var(--panneau) 60%, transparent); }
+.pied { border-top: 1px solid var(--ligne); padding: 3rem 0 2rem; margin-top: 1.5rem; background: color-mix(in srgb, var(--panneau) 60%, transparent); }
 .pied .colonnes { display: grid; grid-template-columns: 1.4fr repeat(4, 1fr); gap: 2rem; }
 .pied h4 { font-size: .8rem; text-transform: uppercase; letter-spacing: .12em; color: var(--discret); margin: 0 0 .9rem; }
 .pied ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .55rem; }
@@ -376,7 +377,7 @@ table.comparatif { width: 100%; border-collapse: collapse; font-size: .93rem; mi
 .reseaux a:hover { color: var(--texte); border-color: var(--ligne-forte); }
 
 /* ---------- Pages simples (tarifs, téléchargement, légal) ---------- */
-.tete-page { padding: clamp(3.5rem, 7vw, 5.5rem) 0 2.5rem; text-align: center; }
+.tete-page { padding: clamp(2rem, 4.5vw, 3.25rem) 0 1.5rem; text-align: center; }
 .tete-page .chapeau { margin-inline: auto; }
 .tete-page .titre-hero { font-size: clamp(2rem, 4vw, 3.2rem); }
 .telechargement { display: grid; grid-template-columns: 1.2fr 1fr; gap: 1.1rem; }
