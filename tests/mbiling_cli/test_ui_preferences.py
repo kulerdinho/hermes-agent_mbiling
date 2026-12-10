@@ -162,3 +162,49 @@ def test_the_route_exists_only_on_the_webapp(monkeypatch, webapp_state, surface)
         monkeypatch.setattr(web_server.app.state, "ui_surface", surface, raising=False)
 
     assert _client(token=True).get("/api/ui-preferences").status_code == 404
+
+
+def _cell_app(surface: str):
+    """The route as a Mbiling cloud cell serves it: the sign-in gate has put the account's
+    session on the request (``X-Compte`` stands in for it here)."""
+    from types import SimpleNamespace
+
+    from fastapi import FastAPI, Request
+
+    from mbiling_cli.web_routers import ui_preferences as routes
+
+    app = FastAPI()
+    app.state.ui_surface = surface
+
+    @app.middleware("http")
+    async def signed_in(request: Request, call_next):
+        account = request.headers.get("X-Compte")
+        request.state.session = SimpleNamespace(user_id=account) if account else None
+        return await call_next(request)
+
+    app.include_router(routes.router)
+    return TestClient(app)
+
+
+def test_on_a_cloud_cell_each_account_has_its_own_store_shared_by_all_its_clients(monkeypatch, tmp_path):
+    """Mbiling Web and a Desktop connected to the cell, signed in as the same account, read the
+    same preferences; another account of the organisation never sees them."""
+    monkeypatch.setenv("MBILING_HOME", str(tmp_path))
+    web, desktop = _cell_app("gateway"), _cell_app("gateway")
+
+    written = web.patch("/api/ui-preferences", json={"values": {"mbiling-desktop-mode-v1": "dark"}},
+                        headers={"X-Compte": "paul"})
+    assert written.status_code == 200
+    assert desktop.get("/api/ui-preferences", headers={"X-Compte": "paul"}).json()["values"] == {
+        "mbiling-desktop-mode-v1": "dark"}
+    assert desktop.get("/api/ui-preferences", headers={"X-Compte": "zoe"}).json()["values"] == {}
+    # Neither the machine store nor any path carries the account id.
+    assert not (tmp_path / "ui-preferences.json").exists()
+    assert not any("paul" in str(p) for p in tmp_path.rglob("*"))
+
+
+def test_the_webapp_keeps_the_machine_store_even_when_signed_in(monkeypatch, tmp_path):
+    monkeypatch.setenv("MBILING_HOME", str(tmp_path))
+    _cell_app("webapp").patch("/api/ui-preferences", json={"values": {"mbiling-desktop-mode-v1": "light"}},
+                              headers={"X-Compte": "paul"})
+    assert json.loads((tmp_path / "ui-preferences.json").read_text())["values"] == {"mbiling-desktop-mode-v1": "light"}
