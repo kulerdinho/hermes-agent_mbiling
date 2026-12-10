@@ -36,6 +36,7 @@ import {
   type LucideIcon,
   ChevronDown,
   MessageSquareText,
+  ShieldUser,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router";
@@ -61,7 +62,8 @@ export function entreesAplaties(groupes: EntreeMenu[][]): EntreeMenu[] {
 }
 
 /** Rail groups, top to bottom. Plugin pages are appended by the caller when present. */
-export function groupesMenu(options: { kanban: boolean; consommation: boolean }): EntreeMenu[][] {
+/** `management` : le compte a un rôle d'administrateur ou de modérateur (droits.json, « dans_mbiling_web »). */
+export function groupesMenu(options: { kanban: boolean; consommation: boolean; management?: boolean }): EntreeMenu[][] {
   return [
     [
       { chemin: "/", libelle: "Tableau de bord", icone: LayoutDashboard },
@@ -98,6 +100,7 @@ export function groupesMenu(options: { kanban: boolean; consommation: boolean })
       // Terminal, Succès et Documentation restent accessibles par leur adresse, mais ne sont
       // pas proposés dans le menu pour l'instant (choix produit du 2026-12-01).
     ],
+    ...(options.management ? [[{ chemin: "/administration", libelle: "Management", icone: ShieldUser }]] : []),
   ];
 }
 

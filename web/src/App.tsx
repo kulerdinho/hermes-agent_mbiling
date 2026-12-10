@@ -49,8 +49,11 @@ const DashboardPage = lazy(() => import("@/pages/DashboardPage"));
 const ConversationPage = lazy(() => import("@/pages/ConversationPage"));
 const GroupesPage = lazy(() => import("@/pages/GroupesPage"));
 const ControlePage = lazy(() => import("@/pages/ControlePage"));
+const MonComptePage = lazy(() => import("@/pages/CadrePage").then((m) => ({ default: m.MonComptePage })));
+const ManagementPage = lazy(() => import("@/pages/CadrePage").then((m) => ({ default: m.ManagementPage })));
 import { PluginPage, PluginSlot, usePlugins } from "@/plugins";
 import { BarreHaut, MenuMobile, Rail, groupesMenu } from "@/components/mbiling/Coquille";
+import { useCompteMbiling } from "@/components/mbiling/ParametresCompte";
 import { useActivite } from "@/lib/mbiling-activite";
 import type { PluginManifest } from "@/plugins";
 import { useTheme } from "@/themes";
@@ -97,6 +100,8 @@ const BUILTIN_ROUTES_CORE: Record<string, ComponentType> = {
   "/chat": ConversationPage,
   "/chat/groupes": GroupesPage,
   "/controle": ControlePage,
+  "/mon-compte": MonComptePage,
+  "/administration": ManagementPage,
   "/sessions": SessionsPage,
   "/files": FilesPage,
   "/analytics": AnalyticsPage,
@@ -277,13 +282,15 @@ export default function App() {
 
   const layoutVariant = theme.layoutVariant ?? "standard";
   const activite = useActivite();
+  const { compte: compteMbiling } = useCompteMbiling();
   const groupes = useMemo(
     () =>
       groupesMenu({
         kanban: manifests.some((m) => m.tab.path === "/kanban"),
         consommation: showTokenAnalytics,
+        management: Boolean(compteMbiling?.management),
       }),
-    [manifests, showTokenAnalytics],
+    [manifests, showTokenAnalytics, compteMbiling?.management],
   );
   const redemarrer = useCallback(() => {
     if (window.confirm("Redémarrer la passerelle ? Les messageries se reconnectent en quelques secondes.")) {

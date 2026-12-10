@@ -30,6 +30,8 @@ Configuration (variables d'environnement, posées par ``serveur/compose.yaml``) 
 """
 from __future__ import annotations
 
+import contextvars
+
 import base64
 import hashlib
 import json
@@ -112,6 +114,10 @@ class Config:
                    orchestrateur_jeton=os.environ.get("MBILING_ORCHESTRATEUR_JETON", "").strip())
 
 
+# Vrai pendant une requête venue d'un cadre de Mbiling Web (en-tête Sec-Fetch-Dest).
+integre: contextvars.ContextVar[bool] = contextvars.ContextVar("integre", default=False)
+
+
 def _fernet(cle: str, usage: bytes) -> Fernet:
     if len(cle) < 32:
         raise RuntimeError("MBILING_MANAGEMENT_CLE doit faire au moins 32 caractères")
@@ -176,10 +182,12 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
 
     @app.middleware("http")
     async def entetes_de_securite(request: Request, suivant):
+        # Affichée dans Mbiling Web (cadre de la même origine) : la page cache sa propre barre.
+        integre.set(request.headers.get("sec-fetch-dest") == "iframe")
         reponse = await suivant(request)
         reponse.headers["Content-Security-Policy"] = (
             "default-src 'none'; style-src 'self'; img-src 'self' data:; form-action 'self'; "
-            "frame-ancestors 'none'; base-uri 'none'")
+            "frame-ancestors 'self'; base-uri 'none'")
         reponse.headers["X-Content-Type-Options"] = "nosniff"
         reponse.headers["Referrer-Policy"] = "no-referrer"
         # no-transform : Cloudflare ne réécrit pas les pages (sinon il masque les adresses email
@@ -189,6 +197,8 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
 
     def page(nom: str, session: Session | None, statut: int = 200, **contexte: Any) -> HTMLResponse:
         contexte.setdefault("message", None)
+        contexte.setdefault("rubrique", nom.rsplit(".", 1)[0])
+        contexte.setdefault("integre", integre.get())
         return HTMLResponse(gabarits.get_template(nom).render(
             session=session, P=P, roles_connus=roles_connus, **contexte), status_code=statut)
 

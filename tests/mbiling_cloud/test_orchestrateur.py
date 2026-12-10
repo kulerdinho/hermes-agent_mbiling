@@ -525,3 +525,18 @@ def test_mon_compte_donne_le_plan_ses_droits_et_l_abonnement_de_mon_organisation
     # Un autre compte, dans une autre organisation, ne voit pas ce plan.
     autre = client.get("/mbiling/compte", headers={"Authorization": f"Bearer {comptes.jeton('u-marc')}"}).json()
     assert autre["plan"] is None
+    assert compte["management"] is False and autre["management"] is False
+
+
+def test_mon_compte_signale_un_role_de_management(orch):
+    client, comptes, _, _, _ = orch
+    mettre_en_personnel(client)
+    admin = comptes.jeton("u-ines", realm_access={"roles": ["default-roles-mbiling", "management-admin"]})
+    simple = comptes.jeton("u-paul", realm_access={"roles": ["default-roles-mbiling"]})
+    assert client.get("/mbiling/compte", headers={"Authorization": f"Bearer {admin}"}).json()["management"] is True
+    assert client.get("/mbiling/compte", headers={"Authorization": f"Bearer {simple}"}).json()["management"] is False
+    # Lecteur : rôle de Management, mais ni administrateur ni modérateur.
+    lecteur = comptes.jeton("u-zoe", realm_access={"roles": ["management-lecteur"]})
+    assert client.get("/mbiling/compte", headers={"Authorization": f"Bearer {lecteur}"}).json()["management"] is False
+    moderateur = comptes.jeton("u-max", realm_access={"roles": ["management-support"]})
+    assert client.get("/mbiling/compte", headers={"Authorization": f"Bearer {moderateur}"}).json()["management"] is True
