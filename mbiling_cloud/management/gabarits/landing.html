@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block titre %}Landing page{% endblock %}
+{% block contenu %}
+<h1>Landing page</h1>
+<p class="aide">Le haut de la page d'accueil du site est un diaporama. Chaque diapositive a son titre, son texte et ses boutons.
+Dans un titre, les mots entre <code>*astérisques*</code> s'affichent en or. Un lien de bouton principal vide ouvre le formulaire
+d'inscription (ou la connexion si l'inscription est fermée). Videz le titre d'une diapositive, ou cochez « Retirer », pour l'enlever.</p>
+{% set modifiable = session.peut("site.modifier") %}
+<form method="post" action="{{ P }}/landing" class="formulaire">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+
+  <h2 class="section">Défilement</h2>
+  <label class="case"><input type="checkbox" name="defilement" {% if reglages.defilement %}checked{% endif %} {% if not modifiable %}disabled{% endif %}>
+    Faire défiler les diapositives toutes seules</label>
+  <label>Temps d'affichage de chaque diapositive (secondes)
+    <input name="intervalle_secondes" inputmode="numeric" required value="{{ reglages.intervalle_secondes }}" {% if not modifiable %}disabled{% endif %}>
+    <span class="aide">Le défilement s'arrête quand le visiteur survole le texte, et n'a jamais lieu si son appareil demande moins d'animations.</span>
+  </label>
+
+  {% for d in diapositives %}
+  {% set i = loop.index0 %}
+  <h2 class="section">{% if d %}Diapositive {{ loop.index }}{% else %}Ajouter une diapositive{% endif %}</h2>
+  <label>Ordre
+    <input name="d{{ i }}:ordre" inputmode="numeric" value="{{ i + 1 }}" {% if not modifiable %}disabled{% endif %}>
+  </label>
+  {% for cle, (libelle, longueur, sorte) in champs.items() %}
+  <label>{{ libelle }}
+    {% if sorte == "long" %}
+    <textarea name="d{{ i }}:{{ cle }}" rows="3" maxlength="{{ longueur }}" {% if not modifiable %}disabled{% endif %}>{{ d.get(cle, "") }}</textarea>
+    {% else %}
+    <input name="d{{ i }}:{{ cle }}" maxlength="{{ longueur }}" value="{{ d.get(cle, "") }}" {% if not modifiable %}disabled{% endif %}>
+    {% endif %}
+  </label>
+  {% endfor %}
+  {% if d %}<label class="case"><input type="checkbox" name="d{{ i }}:retirer" {% if not modifiable %}disabled{% endif %}> Retirer cette diapositive</label>{% endif %}
+  {% endfor %}
+
+  {% if modifiable %}<button type="submit">Enregistrer</button>{% endif %}
+</form>
+{% endblock %}

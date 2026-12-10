@@ -24,7 +24,8 @@ _DEVISE = re.compile(r"^[A-Z]{3}$")
 CHAMPS_SITE = {
     # clé : (libellé, longueur max, sorte) ; sorte : texte, lien (https:// ou /…), email, reseaux
     "contact_email": ("Adresse de contact", 254, "email"),
-    "lien_commencer": ("Lien des boutons « Commencer »", 300, "lien"),
+    "lien_connexion": ("Lien de « Se connecter » (ouvert dans la fenêtre de connexion du site)", 300, "lien"),
+    "lien_commencer": ("Lien des boutons « Commencer » (vide : la fenêtre d'inscription de Mbiling)", 300, "lien"),
     "windows_url": ("Lien de téléchargement de Mbiling Desktop pour Windows", 500, "lien"),
     "windows_version": ("Version proposée", 40, "texte"),
     "windows_taille": ("Taille du fichier", 40, "texte"),
@@ -109,7 +110,7 @@ def verifier_commercial(formulaire: dict[str, Any], devise_defaut: str) -> tuple
 
 
 def donnees_publiques(plans: dict[str, Any], catalogue: list[dict[str, Any]], site: dict[str, Any],
-                      inscription_ouverte: bool) -> dict[str, Any]:
+                      inscription_ouverte: bool, landing: dict[str, Any] | None = None) -> dict[str, Any]:
     """Ce que lit le site public : rien d'autre ne sort (pas les plans masqués, pas les organisations)."""
     visibles = [(pid, p) for pid, p in plans.get("plans", {}).items() if (p.get("commercial") or {}).get("visible")]
     visibles.sort(key=lambda e: ((e[1].get("commercial") or {}).get("ordre", 0), e[1].get("libelle", "")))
@@ -122,12 +123,14 @@ def donnees_publiques(plans: dict[str, Any], catalogue: list[dict[str, Any]], si
                       for e in catalogue],
         "site": {**{k: v for k, v in site.items() if v not in ("", None, [])},
                  "inscription_ouverte": bool(inscription_ouverte)},
+        **({"landing": landing} if landing else {}),
     }
 
 
 def installer(app: FastAPI, *, stockage: Stockage, page: Callable[..., Response], exiger: Callable[[Request, str], Any],
               csrf_valide: Callable[[Any, Any], bool], ip: Callable[[Request], str | None],
-              inscription_ouverte: Callable[[], bool], defauts: dict[str, Any]) -> None:
+              inscription_ouverte: Callable[[], bool], defauts: dict[str, Any],
+              landing: Callable[[], dict[str, Any]] | None = None) -> None:
     catalogue = plans_droits.charger_catalogue()
 
     def reglages() -> dict[str, Any]:
@@ -168,5 +171,5 @@ def installer(app: FastAPI, *, stockage: Stockage, page: Callable[..., Response]
     @app.get(f"{P}/public/site.json")
     def publiques() -> Response:
         plans = stockage.lire(CLE_PLANS) or {}
-        corps = donnees_publiques(plans, catalogue, reglages(), inscription_ouverte())
+        corps = donnees_publiques(plans, catalogue, reglages(), inscription_ouverte(), landing() if landing else None)
         return JSONResponse(corps, headers={"Access-Control-Allow-Origin": "*"})
