@@ -74,19 +74,19 @@ import type {
 import { apiErrorFromResponse, errorMessage } from "@/lib/api-error";
 
 function formatBytes(n: number): string {
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  if (n < 1024 * 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
-  return `${(n / (1024 * 1024 * 1024)).toFixed(1)} GB`;
+  if (n < 1024) return `${n} o`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} Ko`;
+  if (n < 1024 * 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} Mo`;
+  return `${(n / (1024 * 1024 * 1024)).toFixed(1)} Go`;
 }
 
 function formatDuration(seconds: number): string {
   const d = Math.floor(seconds / 86400);
   const h = Math.floor((seconds % 86400) / 3600);
   const m = Math.floor((seconds % 3600) / 60);
-  if (d > 0) return `${d}d ${h}h ${m}m`;
-  if (h > 0) return `${h}h ${m}m`;
-  return `${m}m`;
+  if (d > 0) return `${d} j ${h} h ${m} min`;
+  if (h > 0) return `${h} h ${m} min`;
+  return `${m} min`;
 }
 
 type BackupImportTarget =
@@ -94,12 +94,12 @@ type BackupImportTarget =
   | { kind: "path"; path: string };
 
 function backupImportLabel(target: BackupImportTarget | null): string {
-  if (!target) return "the archive";
+  if (!target) return "l'archive";
   return target.kind === "upload" ? target.file.name : target.path;
 }
 
 function backupFileName(path: string | null): string {
-  if (!path) return "No backup created yet";
+  if (!path) return "Aucune sauvegarde créée pour l'instant";
   return path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 }
 
@@ -110,15 +110,15 @@ function backupFileName(path: string | null): string {
  */
 /** Badge for an available update; a rollback names the release it returns to. */
 function updateBadge(info: UpdateCheckResponse): string {
-  if (info.rollback_to) return `newer than v${info.rollback_to}`;
-  return info.behind && info.behind > 0 ? `${info.behind} behind` : "update available";
+  if (info.rollback_to) return `plus récente que v${info.rollback_to}`;
+  return info.behind && info.behind > 0 ? `${info.behind} en retard` : "mise à jour disponible";
 }
 
 function updateToast(info: UpdateCheckResponse): string {
   if (info.rollback_to && info.message) return info.message;
   return info.behind && info.behind > 0
-    ? `Update available — ${info.behind} commit${info.behind === 1 ? "" : "s"} behind`
-    : "Update available";
+    ? `Mise à jour disponible : ${info.behind} commit${info.behind === 1 ? "" : "s"} de retard`
+    : "Mise à jour disponible";
 }
 
 function ActionLogViewer({
@@ -170,24 +170,30 @@ function ActionLogViewer({
             <Terminal className="h-4 w-4 text-muted-foreground" />
             <span className="font-mono text-sm">{action}</span>
             {running ? (
-              <Badge tone="warning">running</Badge>
+              <Badge tone="warning">en cours</Badge>
             ) : (
               <Badge tone={exitCode === 0 ? "success" : "destructive"}>
-                {exitCode === 0 ? "done" : `exit ${exitCode}`}
+                {exitCode === 0 ? "terminé" : `code de sortie ${exitCode}`}
               </Badge>
             )}
           </div>
-          <Button ghost size="icon" onClick={onClose} aria-label="Close log">
+          <Button ghost size="icon" onClick={onClose} aria-label="Fermer le journal">
             <X />
           </Button>
         </div>
         <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words bg-background/50 border border-border p-3 text-xs font-mono text-muted-foreground">
-          {lines.length ? lines.join("\n") : "Starting…"}
+          {lines.length ? lines.join("\n") : "Démarrage…"}
         </pre>
       </CardContent>
     </Card>
   );
 }
+
+const GATEWAY_VERB_TOAST: Record<"start" | "stop" | "restart", string> = {
+  start: "Démarrage de la passerelle lancé.",
+  stop: "Arrêt de la passerelle lancé.",
+  restart: "Redémarrage de la passerelle lancé.",
+};
 
 const HOOK_EVENTS_FALLBACK = [
   "pre_tool_call",
@@ -199,10 +205,10 @@ const HOOK_EVENTS_FALLBACK = [
 ];
 
 const MEMORY_STATUS_LABEL: Record<MemoryProviderInfo["status"], string> = {
-  ready: "ready",
-  needs_config: "needs setup",
-  unavailable: "unavailable",
-  missing: "missing",
+  ready: "prêt",
+  needs_config: "à configurer",
+  unavailable: "indisponible",
+  missing: "absent",
 };
 
 const MEMORY_STATUS_TONE: Record<
@@ -333,7 +339,7 @@ export default function SystemPage() {
         await api.restartGateway();
         setActiveAction("gateway-restart");
       }
-      showToast(`Gateway ${verb} started`, "success");
+      showToast(GATEWAY_VERB_TOAST[verb], "success");
       setTimeout(loadAll, 3000);
       return true;
     } catch (e) {
@@ -375,10 +381,10 @@ export default function SystemPage() {
     try {
       await api.migrateGatewayToMultiplex();
       setActiveAction("gateway-migrate");
-      showToast("Migrating to a single multiplexed gateway", "success");
+      showToast("Migration vers une passerelle unique partagée en cours…", "success");
       setTimeout(loadAll, 5000);
     } catch (e) {
-      showToast(`Gateway migration failed: ${errorMessage(e)}`, "error");
+      showToast(`Échec de la migration de la passerelle : ${errorMessage(e)}`, "error");
     }
   };
 
@@ -387,10 +393,10 @@ export default function SystemPage() {
     if (!curator) return;
     try {
       await api.setCuratorPaused(!curator.paused);
-      showToast(curator.paused ? "Curator resumed" : "Curator paused", "success");
+      showToast(curator.paused ? "Curateur relancé." : "Curateur mis en pause.", "success");
       loadAll();
     } catch (e) {
-      showToast(`Curator toggle failed: ${errorMessage(e)}`, "error");
+      showToast(`Impossible de changer l'état du curateur : ${errorMessage(e)}`, "error");
     }
   };
 
@@ -405,10 +411,10 @@ export default function SystemPage() {
           const res = await api.resetMemory(
             target as "all" | "memory" | "user",
           );
-          showToast(`Reset: ${res.deleted.join(", ") || "nothing"}`, "success");
+          showToast(`Réinitialisé : ${res.deleted.join(", ") || "rien à effacer"}`, "success");
           loadAll();
         } catch (e) {
-          showToast(`Reset failed: ${errorMessage(e)}`, "error");
+          showToast(`Échec de la réinitialisation : ${errorMessage(e)}`, "error");
           throw e;
         }
       },
@@ -419,7 +425,7 @@ export default function SystemPage() {
   // ── Credential pool ────────────────────────────────────────────────
   const addCredential = async () => {
     if (!credProvider.trim() || !credKey.trim()) {
-      showToast("Provider and API key required", "error");
+      showToast("Indiquez le fournisseur et la clé API.", "error");
       return;
     }
     setAddingCred(true);
@@ -429,12 +435,12 @@ export default function SystemPage() {
         credKey.trim(),
         credLabel.trim() || undefined,
       );
-      showToast("Credential added", "success");
+      showToast("Clé ajoutée.", "success");
       setCredKey("");
       setCredLabel("");
       loadAll();
     } catch (e) {
-      showToast(`Failed to add credential: ${errorMessage(e)}`, "error");
+      showToast(`Impossible d'ajouter la clé : ${errorMessage(e)}`, "error");
     } finally {
       setAddingCred(false);
     }
@@ -446,10 +452,10 @@ export default function SystemPage() {
         const [provider, idxStr] = key.split("|");
         try {
           await api.removeCredentialPoolEntry(provider, Number(idxStr));
-          showToast("Credential removed", "success");
+          showToast("Clé supprimée.", "success");
           loadAll();
         } catch (e) {
-          showToast(`Failed to remove: ${errorMessage(e)}`, "error");
+          showToast(`Impossible de supprimer la clé : ${errorMessage(e)}`, "error");
           throw e;
         }
       },
@@ -462,9 +468,9 @@ export default function SystemPage() {
     try {
       const res = await fn();
       setActiveAction(res.name);
-      showToast(`${label} started`, "success");
+      showToast(`${label} : lancé.`, "success");
     } catch (e) {
-      showToast(`${label} failed: ${errorMessage(e)}`, "error");
+      showToast(`${label} : échec (${errorMessage(e)})`, "error");
     }
   };
 
@@ -474,9 +480,9 @@ export default function SystemPage() {
       setActiveAction(res.name);
       setPendingBackupArchive(res.archive ?? null);
       setDownloadableBackupArchive(null);
-      showToast("Backup started", "success");
+      showToast("Sauvegarde lancée.", "success");
     } catch (e) {
-      showToast(`Backup failed: ${errorMessage(e)}`, "error");
+      showToast(`Échec de la sauvegarde : ${errorMessage(e)}`, "error");
     }
   };
 
@@ -485,7 +491,7 @@ export default function SystemPage() {
       if (action === "backup" && pendingBackupArchive) {
         if (exitCode === 0) {
           setDownloadableBackupArchive(pendingBackupArchive);
-          showToast("Backup ready to download", "success");
+          showToast("Sauvegarde prête à télécharger.", "success");
         } else {
           setPendingBackupArchive(null);
         }
@@ -513,7 +519,7 @@ export default function SystemPage() {
       link.remove();
       URL.revokeObjectURL(url);
     } catch (e) {
-      showToast(`Download failed: ${errorMessage(e)}`, "error");
+      showToast(`Échec du téléchargement : ${errorMessage(e)}`, "error");
     } finally {
       setDownloadingBackup(false);
     }
@@ -532,10 +538,10 @@ export default function SystemPage() {
           ? await api.runImportUpload(target.file, true)
           : await api.runImport(target.path, true);
       setActiveAction(res.name);
-      showToast("Import started", "success");
+      showToast("Restauration lancée.", "success");
       if (target.kind === "upload") clearImportFile();
     } catch (e) {
-      showToast(`Import failed: ${errorMessage(e)}`, "error");
+      showToast(`Échec de la restauration : ${errorMessage(e)}`, "error");
     } finally {
       setImportingBackup(false);
     }
@@ -561,7 +567,7 @@ export default function SystemPage() {
           1500,
         );
       } else {
-        showToast("Couldn't copy to clipboard", "error");
+        showToast("Impossible de copier dans le presse-papiers.", "error");
       }
     },
     [showToast],
@@ -575,13 +581,13 @@ export default function SystemPage() {
       setShareResult(res);
       const n = Object.keys(res.urls).length;
       showToast(
-        `Uploaded ${n} paste${n === 1 ? "" : "s"}${
-          res.redacted ? " (redacted)" : ""
+        `${n} rapport${n === 1 ? "" : "s"} envoyé${n === 1 ? "" : "s"}${
+          res.redacted ? " (secrets masqués)" : ""
         }`,
         "success",
       );
     } catch (e) {
-      showToast(`Debug share failed: ${errorMessage(e)}`, "error");
+      showToast(`Échec du partage du rapport : ${errorMessage(e)}`, "error");
     } finally {
       setSharing(false);
     }
@@ -600,13 +606,13 @@ export default function SystemPage() {
           if (info.update_available) {
             showToast(updateToast(info), "success");
           } else if (info.behind === 0) {
-            showToast("You're on the latest version", "success");
+            showToast("Vous avez la dernière version.", "success");
           } else if (info.message) {
             showToast(info.message, "error");
           }
         }
       } catch (e) {
-        showToast(`Update check failed: ${errorMessage(e)}`, "error");
+        showToast(`Impossible de vérifier les mises à jour : ${errorMessage(e)}`, "error");
       } finally {
         setCheckingUpdate(false);
       }
@@ -620,7 +626,7 @@ export default function SystemPage() {
     setUpdateConfirmOpen(false);
     if (status?.can_update_mbiling === false) {
       showToast(
-        "Mbiling updates are managed outside this dashboard.",
+        "Les mises à jour de Mbiling sont gérées en dehors de ce tableau de bord.",
         "success",
       );
       return;
@@ -630,15 +636,15 @@ export default function SystemPage() {
       if (!resp.ok) {
         showToast(
           resp.message ??
-            "Updates don't apply from this dashboard.",
+            "Les mises à jour ne s'appliquent pas depuis ce tableau de bord.",
           "success",
         );
         return;
       }
       setActiveAction(resp.name ?? "mbiling-update");
-      showToast("Update started", "success");
+      showToast("Mise à jour lancée.", "success");
     } catch (e) {
-      showToast(`Update failed: ${errorMessage(e)}`, "error");
+      showToast(`Échec de la mise à jour : ${errorMessage(e)}`, "error");
     }
   };
 
@@ -647,9 +653,9 @@ export default function SystemPage() {
       try {
         const res = await api.pruneCheckpoints();
         setActiveAction(res.name);
-        showToast("Checkpoint prune started", "success");
+        showToast("Nettoyage des points de restauration lancé.", "success");
       } catch (e) {
-        showToast(`Prune failed: ${errorMessage(e)}`, "error");
+        showToast(`Échec du nettoyage : ${errorMessage(e)}`, "error");
         throw e;
       }
     }, [showToast]),
@@ -658,7 +664,7 @@ export default function SystemPage() {
   // ── Hooks ──────────────────────────────────────────────────────────
   const createHook = async () => {
     if (!hookCommand.trim()) {
-      showToast("Command is required", "error");
+      showToast("Indiquez la commande à exécuter.", "error");
       return;
     }
     setCreatingHook(true);
@@ -670,14 +676,14 @@ export default function SystemPage() {
         timeout: hookTimeout.trim() ? Number(hookTimeout) : undefined,
         approve: hookApprove,
       });
-      showToast("Hook created", "success");
+      showToast("Hook créé.", "success");
       setHookCommand("");
       setHookMatcher("");
       setHookTimeout("");
       setHookModalOpen(false);
       loadAll();
     } catch (e) {
-      showToast(`Failed to create hook: ${errorMessage(e)}`, "error");
+      showToast(`Impossible de créer le hook : ${errorMessage(e)}`, "error");
     } finally {
       setCreatingHook(false);
     }
@@ -691,10 +697,10 @@ export default function SystemPage() {
         const command = key.slice(sep + 1);
         try {
           await api.deleteHook(event, command);
-          showToast("Hook removed", "success");
+          showToast("Hook supprimé.", "success");
           loadAll();
         } catch (e) {
-          showToast(`Failed to remove hook: ${errorMessage(e)}`, "error");
+          showToast(`Impossible de supprimer le hook : ${errorMessage(e)}`, "error");
           throw e;
         }
       },
@@ -736,54 +742,54 @@ export default function SystemPage() {
           setSharedRestartOpen(false);
           void restartShared();
         }}
-        title="Restart the shared gateway?"
+        title="Redémarrer la passerelle partagée ?"
         description={sharedGatewayRestartDescription(sharedGateway ?? [])}
-        confirmLabel="Restart all"
+        confirmLabel="Tout redémarrer"
       />
 
       <ConfirmDialog
         open={canUpdateMbiling && updateConfirmOpen}
         onCancel={() => setUpdateConfirmOpen(false)}
         onConfirm={() => void applyUpdate()}
-        title="Update Mbiling?"
+        title="Mettre à jour Mbiling ?"
         description={
           updateInfo && updateInfo.behind && updateInfo.behind > 0
-            ? `This will run 'mbiling update' (${updateInfo.update_command}) and pull ${updateInfo.behind} new commit${updateInfo.behind === 1 ? "" : "s"}. The gateway restarts when the update finishes; the current session keeps its prompt cache until then.`
-            : `This will run 'mbiling update' (${updateInfo?.update_command ?? "mbiling update"}) and restart the gateway when it finishes.`
+            ? `La commande « mbiling update » (${updateInfo.update_command}) va récupérer ${updateInfo.behind} nouveau${updateInfo.behind === 1 ? "" : "x"} commit${updateInfo.behind === 1 ? "" : "s"}. La passerelle redémarre à la fin ; la conversation en cours garde son cache jusque-là.`
+            : `La commande « mbiling update » (${updateInfo?.update_command ?? "mbiling update"}) va s'exécuter, puis la passerelle redémarrera.`
         }
-        confirmLabel="Update now"
+        confirmLabel="Mettre à jour"
       />
 
       <DeleteConfirmDialog
         open={memoryReset.isOpen}
         onCancel={memoryReset.cancel}
         onConfirm={memoryReset.confirm}
-        title="Reset memory"
-        description="This permanently erases the selected built-in memory files. This cannot be undone."
+        title="Réinitialiser la mémoire"
+        description="Les fichiers de mémoire intégrés sélectionnés seront effacés définitivement. Cette action est irréversible."
         loading={memoryReset.isDeleting}
       />
       <DeleteConfirmDialog
         open={credDelete.isOpen}
         onCancel={credDelete.cancel}
         onConfirm={credDelete.confirm}
-        title="Remove credential"
-        description="Remove this pooled API key? The agent will no longer rotate through it."
+        title="Supprimer la clé"
+        description="Supprimer cette clé API de la réserve ? L'agent ne l'utilisera plus en rotation."
         loading={credDelete.isDeleting}
       />
       <DeleteConfirmDialog
         open={checkpointsPrune.isOpen}
         onCancel={checkpointsPrune.cancel}
         onConfirm={checkpointsPrune.confirm}
-        title="Prune checkpoints"
-        description="Delete the rollback checkpoint shadow store? Existing /rollback points will be lost."
+        title="Nettoyer les points de restauration"
+        description="Supprimer le stockage des points de restauration ? Les points /rollback existants seront perdus."
         loading={checkpointsPrune.isDeleting}
       />
       <DeleteConfirmDialog
         open={hookDelete.isOpen}
         onCancel={hookDelete.cancel}
         onConfirm={hookDelete.confirm}
-        title="Remove shell hook"
-        description="Remove this hook from config and revoke its consent? It stops firing on the next restart."
+        title="Supprimer le hook shell"
+        description="Retirer ce hook des paramètres et révoquer son autorisation ? Il cessera de se déclencher au prochain redémarrage."
         loading={hookDelete.isDeleting}
       />
       <MbilingConsoleModal
@@ -806,18 +812,18 @@ export default function SystemPage() {
               size="icon"
               onClick={() => setHookModalOpen(false)}
               className="absolute right-2 top-2 text-muted-foreground hover:text-foreground"
-              aria-label="Close"
+              aria-label="Fermer"
             >
               <X />
             </Button>
             <header className="p-5 pb-3 border-b border-border">
               <h2 className="font-mondwest text-display text-base tracking-wider">
-                New shell hook
+                Nouveau hook shell
               </h2>
             </header>
             <div className="p-5 grid gap-4">
               <div className="grid gap-2">
-                <Label htmlFor="hook-event">Event</Label>
+                <Label htmlFor="hook-event">Événement</Label>
                 <Select
                   id="hook-event"
                   value={hookEvent}
@@ -831,7 +837,7 @@ export default function SystemPage() {
                 </Select>
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="hook-command">Command (absolute path)</Label>
+                <Label htmlFor="hook-command">Commande (chemin absolu)</Label>
                 <Input
                   id="hook-command"
                   autoFocus
@@ -842,16 +848,16 @@ export default function SystemPage() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="grid gap-2">
-                  <Label htmlFor="hook-matcher">Matcher (optional)</Label>
+                  <Label htmlFor="hook-matcher">Filtre (facultatif)</Label>
                   <Input
                     id="hook-matcher"
-                    placeholder="e.g. terminal"
+                    placeholder="ex. terminal"
                     value={hookMatcher}
                     onChange={(e) => setHookMatcher(e.target.value)}
                   />
                 </div>
                 <div className="grid gap-2">
-                  <Label htmlFor="hook-timeout">Timeout (s)</Label>
+                  <Label htmlFor="hook-timeout">Délai maximal (s)</Label>
                   <Input
                     id="hook-timeout"
                     placeholder="10"
@@ -871,13 +877,14 @@ export default function SystemPage() {
                   className="cursor-pointer text-sm font-normal normal-case tracking-normal text-muted-foreground"
                   htmlFor="hook-approve"
                 >
-                  Approve now (grant consent so it fires; otherwise it stays
-                  configured but inactive)
+                  Autoriser maintenant (sinon le hook reste configuré mais
+                  inactif)
                 </Label>
               </div>
               <p className="text-xs text-warning">
-                Shell hooks run arbitrary commands on this host. Only add scripts
-                you trust. Takes effect on the next gateway/session restart.
+                Un hook shell exécute n&apos;importe quelle commande sur cette
+                machine. N&apos;ajoutez que des scripts de confiance. Prend effet au
+                prochain redémarrage de la passerelle ou de la conversation.
               </p>
               <div className="flex justify-end">
                 <Button
@@ -887,7 +894,7 @@ export default function SystemPage() {
                   disabled={creatingHook}
                   prefix={creatingHook ? <Spinner /> : undefined}
                 >
-                  {creatingHook ? "Creating" : "Create hook"}
+                  {creatingHook ? "Création…" : "Créer le hook"}
                 </Button>
               </div>
             </div>
@@ -907,21 +914,21 @@ export default function SystemPage() {
       {/* ── Host / system stats ───────────────────────────────────── */}
       <section className="flex flex-col gap-3">
         <H2 variant="sm" className="flex items-center gap-2 text-muted-foreground">
-          <Server className="h-4 w-4" /> Host
+          <Server className="h-4 w-4" /> Machine
         </H2>
         <Card>
           <CardContent className="py-4">
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-y-3 gap-x-6 text-sm">
               <div>
-                <div className="text-xs uppercase tracking-wider text-muted-foreground">OS</div>
+                <div className="text-xs uppercase tracking-wider text-muted-foreground">Système</div>
                 <div>{stats?.os} {stats?.os_release}</div>
               </div>
               <div>
-                <div className="text-xs uppercase tracking-wider text-muted-foreground">Arch</div>
+                <div className="text-xs uppercase tracking-wider text-muted-foreground">Architecture</div>
                 <div>{stats?.arch}</div>
               </div>
               <div>
-                <div className="text-xs uppercase tracking-wider text-muted-foreground">Host</div>
+                <div className="text-xs uppercase tracking-wider text-muted-foreground">Nom d&apos;hôte</div>
                 <div className="truncate">{stats?.hostname}</div>
               </div>
               <div>
@@ -939,7 +946,7 @@ export default function SystemPage() {
                         {updateBadge(updateInfo)}
                       </Badge>
                     ) : updateInfo.behind === 0 ? (
-                      <Badge tone="success">latest</Badge>
+                      <Badge tone="success">à jour</Badge>
                     ) : null)}
                 </div>
               </div>
@@ -948,7 +955,7 @@ export default function SystemPage() {
                   <Cpu className="h-3 w-3" /> CPU
                 </div>
                 <div>
-                  {stats?.cpu_count ?? "—"} cores
+                  {stats?.cpu_count ?? "—"} cœurs
                   {typeof stats?.cpu_percent === "number"
                     ? ` · ${stats.cpu_percent.toFixed(0)}%`
                     : ""}
@@ -956,7 +963,7 @@ export default function SystemPage() {
               </div>
               {stats?.memory && (
                 <div>
-                  <div className="text-xs uppercase tracking-wider text-muted-foreground">Memory</div>
+                  <div className="text-xs uppercase tracking-wider text-muted-foreground">Mémoire vive</div>
                   <div>
                     {formatBytes(stats.memory.used)} / {formatBytes(stats.memory.total)} ({stats.memory.percent}%)
                   </div>
@@ -965,7 +972,7 @@ export default function SystemPage() {
               {stats?.disk && (
                 <div>
                   <div className="text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1">
-                    <HardDrive className="h-3 w-3" /> Disk
+                    <HardDrive className="h-3 w-3" /> Disque
                   </div>
                   <div>
                     {formatBytes(stats.disk.used)} / {formatBytes(stats.disk.total)} ({stats.disk.percent}%)
@@ -974,21 +981,21 @@ export default function SystemPage() {
               )}
               {typeof stats?.uptime_seconds === "number" && (
                 <div>
-                  <div className="text-xs uppercase tracking-wider text-muted-foreground">Uptime</div>
+                  <div className="text-xs uppercase tracking-wider text-muted-foreground">En service depuis</div>
                   <div>{formatDuration(stats.uptime_seconds)}</div>
                 </div>
               )}
               {stats?.load_avg && stats.load_avg.length >= 3 && (
                 <div>
-                  <div className="text-xs uppercase tracking-wider text-muted-foreground">Load avg</div>
+                  <div className="text-xs uppercase tracking-wider text-muted-foreground">Charge moyenne</div>
                   <div>{stats.load_avg.map((n) => n.toFixed(2)).join(" / ")}</div>
                 </div>
               )}
             </div>
             {stats && !stats.psutil && (
               <p className="mt-3 text-xs text-muted-foreground">
-                Install the <span className="font-mono">psutil</span> extra for
-                CPU / memory / disk metrics.
+                Installez le module <span className="font-mono">psutil</span> pour
+                afficher le processeur, la mémoire et le disque.
               </p>
             )}
             {canUpdateMbiling && (
@@ -1006,7 +1013,7 @@ export default function SystemPage() {
                   }
                   onClick={() => void checkForUpdate(true)}
                 >
-                  Check for updates
+                  Rechercher une mise à jour
                 </Button>
                 {updateInfo?.update_available && updateInfo.can_apply && (
                   <Button
@@ -1014,14 +1021,14 @@ export default function SystemPage() {
                     prefix={<Download className="h-3.5 w-3.5" />}
                     onClick={() => setUpdateConfirmOpen(true)}
                   >
-                    Update now
+                    Mettre à jour
                   </Button>
                 )}
                 {updateInfo &&
                   !updateInfo.can_apply &&
                   updateInfo.update_available && (
                     <span className="text-xs text-muted-foreground">
-                      Update with{" "}
+                      Mettez à jour avec{" "}
                       <span className="font-mono">{updateInfo.update_command}</span>
                     </span>
                   )}
@@ -1045,11 +1052,11 @@ export default function SystemPage() {
           <CardContent className="flex flex-col gap-3 py-4">
             <div className="flex items-center gap-3">
               <Badge tone={portal?.logged_in ? "success" : "secondary"}>
-                {portal?.logged_in ? "logged in" : "not logged in"}
+                {portal?.logged_in ? "connecté" : "non connecté"}
               </Badge>
               {portal?.provider && (
                 <span className="text-sm text-muted-foreground">
-                  inference provider: {portal.provider}
+                  fournisseur d&apos;inférence : {portal.provider}
                 </span>
               )}
               <a
@@ -1058,13 +1065,13 @@ export default function SystemPage() {
                 rel="noreferrer"
                 className="ml-auto text-xs text-primary underline"
               >
-                Manage subscription
+                Gérer l&apos;abonnement
               </a>
             </div>
             {portal?.features && portal.features.length > 0 && (
               <div className="flex flex-col gap-1 border-t border-border pt-3">
                 <span className="text-xs uppercase tracking-wider text-muted-foreground">
-                  Tool Gateway routing
+                  Routage par la passerelle d&apos;outils
                 </span>
                 {portal.features.map((f) => (
                   <div key={f.label} className="flex items-center justify-between text-sm">
@@ -1076,7 +1083,7 @@ export default function SystemPage() {
             )}
             {!portal?.logged_in && (
               <p className="text-xs text-muted-foreground">
-                Log in with <span className="font-mono">mbiling portal</span>.
+                Connectez-vous avec <span className="font-mono">mbiling portal</span>.
               </p>
             )}
           </CardContent>
@@ -1086,30 +1093,30 @@ export default function SystemPage() {
       {/* ── Curator ───────────────────────────────────────────────── */}
       <section className="flex flex-col gap-3">
         <H2 variant="sm" className="flex items-center gap-2 text-muted-foreground">
-          <Sparkles className="h-4 w-4" /> Skill curator
+          <Sparkles className="h-4 w-4" /> Curateur de compétences
         </H2>
         <Card>
           <CardContent className="flex items-center justify-between py-4">
             <div className="flex items-center gap-3">
               <Badge tone={curator?.paused ? "warning" : curator?.enabled ? "success" : "secondary"}>
-                {curator?.paused ? "paused" : curator?.enabled ? "active" : "disabled"}
+                {curator?.paused ? "en pause" : curator?.enabled ? "actif" : "désactivé"}
               </Badge>
               <span className="text-sm text-muted-foreground">
-                {curator?.interval_hours ? `every ${curator.interval_hours}h` : ""}
-                {curator?.last_run_at ? ` · last run ${new Date(curator.last_run_at).toLocaleString()}` : " · never run"}
+                {curator?.interval_hours ? `toutes les ${curator.interval_hours} h` : ""}
+                {curator?.last_run_at ? ` · dernier passage ${new Date(curator.last_run_at).toLocaleString()}` : " · jamais lancé"}
               </span>
             </div>
             <div className="flex items-center gap-2">
               <Button size="sm" ghost onClick={toggleCuratorPaused}>
-                {curator?.paused ? "Resume" : "Pause"}
+                {curator?.paused ? "Reprendre" : "Mettre en pause"}
               </Button>
               <Button
                 size="sm"
                 ghost
                 prefix={<Play className="h-3.5 w-3.5" />}
-                onClick={() => runOp(api.runCurator, "Curator review")}
+                onClick={() => runOp(api.runCurator, "Revue du curateur")}
               >
-                Run now
+                Lancer maintenant
               </Button>
             </div>
           </CardContent>
@@ -1119,20 +1126,20 @@ export default function SystemPage() {
       {/* ── Gateway ───────────────────────────────────────────────── */}
       <section className="flex flex-col gap-3">
         <H2 variant="sm" className="flex items-center gap-2 text-muted-foreground">
-          <Power className="h-4 w-4" /> Gateway
+          <Power className="h-4 w-4" /> Passerelle
         </H2>
         <Card>
           <CardContent className="flex items-center justify-between py-4">
             <div className="flex items-center gap-3">
               <Badge tone={gatewayRunning ? "success" : "secondary"}>
-                {gatewayRunning ? "running" : "stopped"}
+                {gatewayRunning ? "en marche" : "arrêtée"}
               </Badge>
               <span className="text-sm text-muted-foreground">
                 {gatewayStateDescription(status?.gateway_state, gatewayRunning)}
               </span>
               {gatewayStateNeedsLogs(status?.gateway_state) && (
                 <Link to="/logs?file=gateway" className="text-sm underline">
-                  Open logs
+                  Ouvrir les journaux
                 </Link>
               )}
             </div>
@@ -1144,7 +1151,7 @@ export default function SystemPage() {
                 disabled={gatewayRunning}
                 prefix={<Play className="h-3.5 w-3.5" />}
               >
-                Start
+                Démarrer
               </Button>
               <Button
                 size="sm"
@@ -1152,7 +1159,7 @@ export default function SystemPage() {
                 onClick={requestRestart}
                 prefix={<RotateCw className="h-3.5 w-3.5" />}
               >
-                Restart
+                Redémarrer
               </Button>
               <Button
                 size="sm"
@@ -1162,13 +1169,13 @@ export default function SystemPage() {
                 disabled={!gatewayRunning}
                 prefix={<Power className="h-3.5 w-3.5" />}
               >
-                Stop
+                Arrêter
               </Button>
             </div>
           </CardContent>
           {(sharedGateway || servedNotice) && (
             <CardContent className="border-t border-current/10 py-3 text-xs text-muted-foreground" data-slot="shared-gateway-notice">
-              {servedNotice ?? `Served by the shared gateway with ${sharedGateway!.join(", ")}.`}
+              {servedNotice ?? `Servi par la passerelle partagée avec ${sharedGateway!.join(", ")}.`}
             </CardContent>
           )}
           {migratePlan && !migratePlan.already_multiplexed && migratePlan.profiles.length > 1 && (
@@ -1177,16 +1184,16 @@ export default function SystemPage() {
             <CardContent className="flex flex-col gap-2 border-t border-border py-4 text-sm">
               <div className="flex items-center justify-between gap-3">
                 <span className="text-muted-foreground">
-                  Your profiles each run their own gateway. One multiplexed gateway serves every profile from a single process.
+                  Chacun de vos agents fait tourner sa propre passerelle. Une passerelle partagée peut tous les servir depuis un seul processus.
                 </span>
                 <Button
                   size="sm"
                   className="uppercase"
                   onClick={migrateToMultiplex}
                   disabled={!migratePlan.eligible}
-                  title={migratePlan.eligible ? undefined : "Fix the blockers below first"}
+                  title={migratePlan.eligible ? undefined : "Corrigez d'abord les blocages ci-dessous"}
                 >
-                  Migrate to a single multiplexed gateway
+                  Passer à une passerelle partagée
                 </Button>
               </div>
               {migratePlan.blockers.map((b) => (
@@ -1203,33 +1210,38 @@ export default function SystemPage() {
       {/* ── Credential pool ───────────────────────────────────────── */}
       <section className="flex flex-col gap-3">
         <H2 variant="sm" className="flex items-center gap-2 text-muted-foreground">
-          <KeyRound className="h-4 w-4" /> Credential pool
+          <KeyRound className="h-4 w-4" /> Réserve de clés API
         </H2>
         <Card>
           <CardContent className="flex flex-col gap-4 py-4">
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
               <div className="grid gap-2">
-                <Label htmlFor="cred-provider">Provider</Label>
+                <Label htmlFor="cred-provider">Fournisseur</Label>
                 <Input id="cred-provider" value={credProvider} onChange={(e) => setCredProvider(e.target.value)} placeholder="openrouter" />
               </div>
               <div className="grid gap-2 sm:col-span-2">
-                <Label htmlFor="cred-key">API key</Label>
+                <Label htmlFor="cred-key">Clé API</Label>
                 <Input id="cred-key" type="password" value={credKey} onChange={(e) => setCredKey(e.target.value)} placeholder="sk-…" />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="cred-label">Label</Label>
-                <Input id="cred-label" value={credLabel} onChange={(e) => setCredLabel(e.target.value)} placeholder="optional" />
+                <Label htmlFor="cred-label">Libellé</Label>
+                <Input id="cred-label" value={credLabel} onChange={(e) => setCredLabel(e.target.value)} placeholder="facultatif" />
               </div>
             </div>
             <div className="flex justify-end">
               <Button size="sm" className="uppercase" onClick={addCredential} disabled={addingCred} prefix={addingCred ? <Spinner /> : undefined}>
-                Add key
+                Ajouter la clé
               </Button>
             </div>
             {pool.length === 0 && (
-              <p className="text-sm text-muted-foreground">
-                No pooled credentials. Add one above to enable key rotation.
-              </p>
+              <div className="flex flex-col items-center gap-2 py-4 text-center text-sm text-muted-foreground">
+                <KeyRound className="h-6 w-6" aria-hidden />
+                <p>Aucune clé en réserve.</p>
+                <p className="text-xs">
+                  Ajoutez une clé ci-dessus : l&apos;agent fera tourner plusieurs
+                  clés d&apos;un même fournisseur.
+                </p>
+              </div>
             )}
             {pool.map((prov) => (
               <div key={prov.provider} className="flex flex-col gap-2">
@@ -1242,7 +1254,7 @@ export default function SystemPage() {
                     <span className="font-mono text-xs text-muted-foreground">{entry.token_preview}</span>
                     <Badge tone="outline">{entry.auth_type}</Badge>
                     {entry.last_status && <Badge tone="secondary">{entry.last_status}</Badge>}
-                    <Button ghost size="icon" className="ml-auto text-destructive" aria-label="Remove credential" onClick={() => credDelete.requestDelete(`${prov.provider}|${entry.index}`)}>
+                    <Button ghost size="icon" className="ml-auto text-destructive" aria-label="Supprimer la clé" onClick={() => credDelete.requestDelete(`${prov.provider}|${entry.index}`)}>
                       <Trash2 />
                     </Button>
                   </div>
@@ -1256,30 +1268,30 @@ export default function SystemPage() {
       {/* ── Operations ────────────────────────────────────────────── */}
       <section className="flex flex-col gap-3">
         <H2 variant="sm" className="flex items-center gap-2 text-muted-foreground">
-          <Activity className="h-4 w-4" /> Operations
+          <Activity className="h-4 w-4" /> Diagnostic et maintenance
         </H2>
         <Card>
           <CardContent className="flex flex-wrap gap-2 py-4">
             <Button size="sm" ghost prefix={<Terminal className="h-3.5 w-3.5" />} onClick={() => setConsoleOpen(true)}>
-              Open console
+              Ouvrir la console
             </Button>
-            <Button size="sm" ghost prefix={<Stethoscope className="h-3.5 w-3.5" />} onClick={() => runOp(api.runDoctor, "Doctor")}>
-              Run doctor
+            <Button size="sm" ghost prefix={<Stethoscope className="h-3.5 w-3.5" />} onClick={() => runOp(api.runDoctor, "Diagnostic")}>
+              Lancer le diagnostic
             </Button>
-            <Button size="sm" ghost prefix={<ShieldCheck className="h-3.5 w-3.5" />} onClick={() => runOp(api.runSecurityAudit, "Security audit")}>
-              Security audit
+            <Button size="sm" ghost prefix={<ShieldCheck className="h-3.5 w-3.5" />} onClick={() => runOp(api.runSecurityAudit, "Audit de sécurité")}>
+              Audit de sécurité
             </Button>
-            <Button size="sm" ghost prefix={<RotateCw className="h-3.5 w-3.5" />} onClick={() => runOp(api.updateSkillsFromHub, "Skills update")}>
-              Update skills
+            <Button size="sm" ghost prefix={<RotateCw className="h-3.5 w-3.5" />} onClick={() => runOp(api.updateSkillsFromHub, "Mise à jour des compétences")}>
+              Mettre à jour les compétences
             </Button>
-            <Button size="sm" ghost prefix={<Activity className="h-3.5 w-3.5" />} onClick={() => runOp(api.runPromptSize, "Prompt size")}>
-              Prompt size
+            <Button size="sm" ghost prefix={<Activity className="h-3.5 w-3.5" />} onClick={() => runOp(api.runPromptSize, "Taille du prompt")}>
+              Taille du prompt
             </Button>
-            <Button size="sm" ghost prefix={<Database className="h-3.5 w-3.5" />} onClick={() => runOp(api.runDump, "Support dump")}>
-              Support dump
+            <Button size="sm" ghost prefix={<Database className="h-3.5 w-3.5" />} onClick={() => runOp(api.runDump, "Export pour le support")}>
+              Export pour le support
             </Button>
-            <Button size="sm" ghost prefix={<RotateCw className="h-3.5 w-3.5" />} onClick={() => runOp(api.runConfigMigrate, "Config migrate")}>
-              Migrate config
+            <Button size="sm" ghost prefix={<RotateCw className="h-3.5 w-3.5" />} onClick={() => runOp(api.runConfigMigrate, "Migration des paramètres")}>
+              Migrer les paramètres
             </Button>
           </CardContent>
         </Card>
@@ -1288,7 +1300,7 @@ export default function SystemPage() {
           <CardContent className="flex flex-col gap-4 py-4">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
               <div className="grid min-w-0 flex-1 gap-2">
-                <Label>Full backup</Label>
+                <Label>Sauvegarde complète</Label>
                 <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
                   <Button
                     size="sm"
@@ -1296,7 +1308,7 @@ export default function SystemPage() {
                     prefix={<Database className="h-3.5 w-3.5" />}
                     onClick={() => void runDashboardBackup()}
                   >
-                    Create backup
+                    Créer une sauvegarde
                   </Button>
                   <Button
                     size="sm"
@@ -1311,11 +1323,11 @@ export default function SystemPage() {
                     }
                     onClick={() => void downloadBackup()}
                   >
-                    Download backup
+                    Télécharger la sauvegarde
                   </Button>
                   <span
                     className="min-w-0 truncate text-xs text-muted-foreground"
-                    title={pendingBackupArchive ?? "No backup created yet"}
+                    title={pendingBackupArchive ?? "Aucune sauvegarde créée pour l'instant"}
                   >
                     {backupFileName(pendingBackupArchive)}
                   </span>
@@ -1325,7 +1337,7 @@ export default function SystemPage() {
 
             <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-end">
               <div className="grid min-w-0 flex-1 gap-2">
-                <Label>Restore from backup upload</Label>
+                <Label>Restaurer depuis un fichier de sauvegarde</Label>
                 <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
                   <Button
                     type="button"
@@ -1335,13 +1347,13 @@ export default function SystemPage() {
                     prefix={<Upload className="h-3.5 w-3.5" />}
                     onClick={() => importUploadInputRef.current?.click()}
                   >
-                    Choose restore zip
+                    Choisir le fichier .zip
                   </Button>
                   <span
                     className="min-w-0 truncate text-xs text-muted-foreground"
-                    title={importFile?.name ?? "No backup archive selected"}
+                    title={importFile?.name ?? "Aucun fichier choisi"}
                   >
-                    {importFile?.name ?? "No backup archive selected"}
+                    {importFile?.name ?? "Aucun fichier choisi"}
                   </span>
                 </div>
               </div>
@@ -1355,13 +1367,13 @@ export default function SystemPage() {
                   setImportConfirmTarget({ kind: "upload", file: importFile });
                 }}
               >
-                Restore upload
+                Restaurer ce fichier
               </Button>
             </div>
 
             <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-end">
               <div className="grid min-w-0 flex-1 gap-2">
-                <Label htmlFor="import-path">Restore from backups path</Label>
+                <Label htmlFor="import-path">Restaurer depuis un chemin sur le serveur</Label>
                 <Input
                   id="import-path"
                   value={importPath}
@@ -1380,16 +1392,16 @@ export default function SystemPage() {
                   setImportConfirmTarget({ kind: "path", path });
                 }}
               >
-                Restore path
+                Restaurer ce chemin
               </Button>
             </div>
             <ConfirmDialog
               open={!!importConfirmTarget}
-              title="Restore full Mbiling backup?"
-              description={`This will overwrite your current Mbiling configuration, skills, sessions, and data with the contents of ${backupImportLabel(importConfirmTarget)}. This cannot be undone.`}
+              title="Restaurer une sauvegarde complète de Mbiling ?"
+              description={`Vos paramètres, compétences, conversations et données Mbiling actuels seront remplacés par le contenu de ${backupImportLabel(importConfirmTarget)}. Cette action est irréversible.`}
               destructive
-              confirmLabel="Restore"
-              cancelLabel="Cancel"
+              confirmLabel="Restaurer"
+              cancelLabel="Annuler"
               onCancel={() => setImportConfirmTarget(null)}
               onConfirm={() => {
                 const target = importConfirmTarget;
@@ -1409,11 +1421,11 @@ export default function SystemPage() {
               <div className="flex items-start gap-2">
                 <Share2 className="h-4 w-4 mt-0.5 text-muted-foreground" />
                 <div className="flex flex-col">
-                  <span className="text-sm font-medium">Share debug report</span>
+                  <span className="text-sm font-medium">Partager un rapport de diagnostic</span>
                   <span className="text-xs text-muted-foreground max-w-prose">
-                    Uploads system info + logs to a public paste service and
-                    returns links to send the Mbiling team. Pastes auto-delete
-                    after 6 hours.
+                    Envoie les informations système et les journaux sur un service
+                    de partage public et renvoie des liens à transmettre à
+                    l&apos;équipe Mbiling. Les liens expirent après 6 heures.
                   </span>
                 </div>
               </div>
@@ -1429,7 +1441,7 @@ export default function SystemPage() {
                 }
                 onClick={() => void runDebugShare()}
               >
-                {sharing ? "Uploading…" : "Generate share link"}
+                {sharing ? "Envoi…" : "Créer les liens de partage"}
               </Button>
             </div>
 
@@ -1445,7 +1457,7 @@ export default function SystemPage() {
                 className="cursor-pointer select-none text-xs font-normal normal-case tracking-normal text-muted-foreground"
                 htmlFor="share-redact"
               >
-                Redact credential-shaped tokens before upload (recommended)
+                Masquer les clés et jetons avant l&apos;envoi (recommandé)
               </Label>
             </div>
 
@@ -1453,16 +1465,16 @@ export default function SystemPage() {
               <div className="flex flex-col gap-2 border-t border-border pt-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Badge tone="success">uploaded</Badge>
+                    <Badge tone="success">envoyé</Badge>
                     {shareResult.redacted ? (
-                      <Badge tone="outline">redacted</Badge>
+                      <Badge tone="outline">secrets masqués</Badge>
                     ) : (
-                      <Badge tone="warning">not redacted</Badge>
+                      <Badge tone="warning">secrets non masqués</Badge>
                     )}
                     <span className="flex items-center gap-1 text-xs text-muted-foreground">
                       <Clock className="h-3 w-3" />
-                      auto-deletes in{" "}
-                      {Math.round(shareResult.auto_delete_seconds / 3600)}h
+                      expire dans{" "}
+                      {Math.round(shareResult.auto_delete_seconds / 3600)} h
                     </span>
                   </div>
                   {Object.keys(shareResult.urls).length > 1 && (
@@ -1485,7 +1497,7 @@ export default function SystemPage() {
                         )
                       }
                     >
-                      Copy all
+                      Tout copier
                     </Button>
                   )}
                 </div>
@@ -1510,7 +1522,7 @@ export default function SystemPage() {
                     <Button
                       ghost
                       size="icon"
-                      aria-label={`Copy ${label} link`}
+                      aria-label={`Copier le lien ${label}`}
                       onClick={() => void copyToClipboard(url, label)}
                     >
                       {copiedLabel === label ? <Check /> : <Copy />}
@@ -1520,7 +1532,7 @@ export default function SystemPage() {
 
                 {shareResult.failures.length > 0 && (
                   <span className="text-xs text-destructive">
-                    Some logs failed to upload: {shareResult.failures.join("; ")}
+                    Certains journaux n&apos;ont pas pu être envoyés : {shareResult.failures.join("; ")}
                   </span>
                 )}
               </div>
@@ -1532,16 +1544,16 @@ export default function SystemPage() {
       {/* ── Checkpoints ───────────────────────────────────────────── */}
       <section className="flex flex-col gap-3">
         <H2 variant="sm" className="flex items-center gap-2 text-muted-foreground">
-          <Database className="h-4 w-4" /> Checkpoints
+          <Database className="h-4 w-4" /> Points de restauration
         </H2>
         <Card>
           <CardContent className="flex items-center justify-between py-4">
             <span className="text-sm text-muted-foreground">
-              {checkpoints?.sessions.length ?? 0} session(s) ·{" "}
+              {checkpoints?.sessions.length ?? 0} conversation(s) ·{" "}
               {formatBytes(checkpoints?.total_bytes ?? 0)}
             </span>
             <Button size="sm" ghost className="text-destructive" disabled={!checkpoints?.sessions.length} prefix={<Trash2 className="h-3.5 w-3.5" />} onClick={() => checkpointsPrune.requestDelete("all")}>
-              Prune
+              Nettoyer
             </Button>
           </CardContent>
         </Card>
@@ -1551,16 +1563,22 @@ export default function SystemPage() {
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <H2 variant="sm" className="flex items-center gap-2 text-muted-foreground">
-            <Terminal className="h-4 w-4" /> Shell hooks
+            <Terminal className="h-4 w-4" /> Hooks shell
           </H2>
           <Button size="sm" className="uppercase" prefix={<Plus className="h-3.5 w-3.5" />} onClick={() => setHookModalOpen(true)}>
-            New hook
+            Nouveau hook
           </Button>
         </div>
         {(!hooks || hooks.hooks.length === 0) && (
           <Card>
-            <CardContent className="py-6 text-center text-sm text-muted-foreground">
-              No shell hooks configured.
+            <CardContent className="flex flex-col items-center gap-2 py-6 text-center text-sm text-muted-foreground">
+              <Terminal className="h-6 w-6" aria-hidden />
+              <p>Aucun hook shell configuré.</p>
+              <p className="text-xs">
+                Un hook lance un script à un moment précis (avant un outil, en
+                début de conversation…). Cliquez sur « Nouveau hook » pour en
+                ajouter un.
+              </p>
             </CardContent>
           </Card>
         )}
@@ -1569,20 +1587,20 @@ export default function SystemPage() {
             <CardContent className="flex items-center gap-3 py-3">
               <Badge tone="outline">{h.event}</Badge>
               {h.matcher && (
-                <span className="text-xs text-muted-foreground">matcher: {h.matcher}</span>
+                <span className="text-xs text-muted-foreground">filtre : {h.matcher}</span>
               )}
               <span className="font-mono text-xs truncate flex-1">{h.command}</span>
               {h.executable === false && (
-                <Badge tone="destructive">not executable</Badge>
+                <Badge tone="destructive">non exécutable</Badge>
               )}
               <Badge tone={h.allowed ? "success" : "warning"}>
-                {h.allowed ? "allowed" : "not approved"}
+                {h.allowed ? "autorisé" : "non autorisé"}
               </Badge>
               <Button
                 ghost
                 size="icon"
                 className="text-destructive"
-                aria-label="Remove hook"
+                aria-label="Supprimer le hook"
                 onClick={() =>
                   hookDelete.requestDelete(`${h.event}|${h.command ?? ""}`)
                 }
@@ -1613,7 +1631,7 @@ function MemorySection({
   return (
       <section className="flex flex-col gap-3">
         <H2 variant="sm" className="flex items-center gap-2 text-muted-foreground">
-          <Brain className="h-4 w-4" /> Memory
+          <Brain className="h-4 w-4" /> Mémoire
         </H2>
         <Card>
           <CardContent className="flex flex-col gap-4 py-4">
@@ -1630,19 +1648,19 @@ function MemorySection({
                 </Badge>
               )}
               <Link to="/plugins" className="underline">
-                Change in Plugins →
+                Changer dans Extensions →
               </Link>
               <span className="ml-auto">
-                Provider setup:{" "}
+                Réglages du fournisseur :{" "}
                 <Link to="/plugins" className="underline">
-                  configure in Plugins
+                  configurer dans Extensions
                 </Link>
               </span>
             </div>
 
             {activeMemoryProvider?.status === "missing" && (
               <p className="border border-destructive/50 px-3 py-2 text-xs text-destructive">
-                The configured provider is no longer installed. Switch to built-in memory or configure another provider in Plugins.
+                Le fournisseur configuré n&apos;est plus installé. Revenez à la mémoire intégrée ou choisissez un autre fournisseur dans Extensions.
               </p>
             )}
 
@@ -1657,13 +1675,13 @@ function MemorySection({
               </div>
               <div className="flex items-center gap-2 ml-auto">
                 <Button size="sm" ghost className="text-destructive" onClick={() => onReset("memory")}>
-                  Reset MEMORY.md
+                  Réinitialiser MEMORY.md
                 </Button>
                 <Button size="sm" ghost className="text-destructive" onClick={() => onReset("user")}>
-                  Reset USER.md
+                  Réinitialiser USER.md
                 </Button>
                 <Button size="sm" ghost className="text-destructive" onClick={() => onReset("all")}>
-                  Reset all
+                  Tout réinitialiser
                 </Button>
               </div>
             </div>

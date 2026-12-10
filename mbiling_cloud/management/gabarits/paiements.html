@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block titre %}Paiements{% endblock %}
+{% block contenu %}
+<h1>Paiements</h1>
+<p class="aide">Paiements en ligne des abonnements. Un paiement réussi est inscrit au registre (une seule fois, même si le
+fournisseur le notifie deux fois) et prolonge l'abonnement de l'organisation. Un paiement resté en attente est vérifié
+auprès du fournisseur après le délai de rapprochement.</p>
+
+<h2 class="section">Réglages</h2>
+{% if session.peut("abonnements.modifier") %}
+<form method="post" action="{{ P }}/paiements/reglages" class="formulaire">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <label>Fournisseur actif
+    <select name="fournisseur">
+      <option value="aucun" {% if reglages.fournisseur == "aucun" %}selected{% endif %}>Aucun (paiement en ligne fermé)</option>
+      {% for nom, libelle in fournisseurs.items() %}
+      <option value="{{ nom }}" {% if reglages.fournisseur == nom %}selected{% endif %}>{{ libelle }}</option>
+      {% endfor %}
+    </select></label>
+  <label>Durée payée par paiement (jours) <input name="periode_jours" inputmode="numeric" value="{{ reglages.periode_jours }}"></label>
+  <label>Attente avant rapprochement (minutes) <input name="attente_minutes" inputmode="numeric" value="{{ reglages.attente_minutes }}"></label>
+  <button type="submit">Enregistrer</button>
+</form>
+{% else %}
+<p>Fournisseur actif : <strong>{{ fournisseurs.get(reglages.fournisseur, "Aucun") }}</strong> ;
+durée payée : {{ reglages.periode_jours }} jours.</p>
+{% endif %}
+<p class="aide">Adresse de notification à donner au fournisseur : <code>{{ adresse_notification }}&lt;fournisseur&gt;</code>.</p>
+
+<h2 class="section">pawaPay (mobile money)</h2>
+<p class="aide">Le client paie sur la page de pawaPay (choix de l'opérateur, numéro). Jeton d'API :
+{% if pawapay_jeton %}<strong>enregistré</strong>{% else %}<strong>absent</strong>{% endif %} (il est différent en sandbox et en
+production). Adresse de notification à déclarer dans le tableau de bord pawaPay (dépôts et remboursements) :
+<code>{{ adresse_notification }}pawapay</code>.</p>
+{% if session.peut("abonnements.modifier") %}
+<form method="post" action="{{ P }}/paiements/pawapay" class="formulaire">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <label>Environnement <select name="environnement">{% for nom in pawapay.urls %}
+    <option value="{{ nom }}" {% if pawapay.environnement == nom %}selected{% endif %}>{{ nom }}</option>{% endfor %}</select></label>
+  <label>Langue de la page <select name="langue">{% for l in ("FR", "EN") %}
+    <option {% if pawapay.langue == l %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+  <label>Motif affiché au client <input name="raison" maxlength="50" value="{{ pawapay.raison }}"></label>
+  <label>Pays imposé (vide : le client choisit) <input name="pays" maxlength="3" value="{{ pawapay.pays }}" placeholder="CMR"></label>
+  <label>Jeton d'API (vide : garder l'actuel) <input name="jeton" type="password" autocomplete="off"></label>
+  <button type="submit">Enregistrer</button>
+</form>
+{% endif %}
+
+<h2 class="section">Plans payables en ligne</h2>
+{% if plans %}
+<table>
+  <thead><tr><th>Plan</th><th>Prix</th><th>Durée</th></tr></thead>
+  <tbody>{% for p in plans %}<tr><td>{{ p.libelle }}</td><td>{{ p.prix }}</td><td>{{ p.jours }} jours</td></tr>{% endfor %}</tbody>
+</table>
+{% else %}<p class="aide">Aucun plan n'a de prix : donnez-en un dans Plans → « Sur le site public ».</p>{% endif %}
+
+<h2 class="section">Paiements{% if filtre %} de <code>{{ filtre }}</code> <small><a href="{{ P }}/paiements">tous</a></small>{% endif %}</h2>
+{% if lignes %}
+<table>
+  <thead><tr><th>Date</th><th>Organisation</th><th>Plan</th><th>Montant</th><th>Fournisseur</th><th>Statut</th><th>Par</th><th></th></tr></thead>
+  <tbody>
+  {% for i in lignes %}
+    <tr><td>{{ i.creee | date }}</td><td><a href="{{ P }}/paiements?organisation={{ i.organisation }}"><code>{{ i.organisation }}</code></a></td>
+      <td>{{ i.plan }}</td><td>{{ i.prix }}</td><td>{{ i.fournisseur }}{% if i.reference_fournisseur %}<br><small>{{ i.reference_fournisseur }}</small>{% endif %}</td>
+      <td>{{ i.statut_libelle }}</td><td>{{ i.qui }}</td>
+      <td>{% if i.statut == "reussi" and session.peut("registre.ecrire") %}
+        <form method="post" action="{{ P }}/paiements/{{ i.id }}/rembourser" class="en-ligne">
+          <input type="hidden" name="csrf" value="{{ session.csrf }}">
+          <input name="montant" size="8" placeholder="tout" title="Montant à rembourser (vide : tout)">
+          <button type="submit">Rembourser</button>
+        </form>{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="aide">Aucun paiement pour l'instant.</p>{% endif %}
+{% endblock %}

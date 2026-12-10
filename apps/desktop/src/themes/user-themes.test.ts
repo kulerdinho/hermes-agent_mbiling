@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { BUILTIN_THEMES, DEFAULT_SKIN_NAME } from './presets'
+import { BUILTIN_THEMES, DEFAULT_SKIN_NAME, WEB_CATALOGUE } from './presets'
 import {
   $marketplaceInstalls,
   $userThemes,
@@ -38,12 +38,18 @@ describe('user theme registry', () => {
     expect(window.localStorage.getItem('mbiling-desktop-user-themes-v1')).toContain(theme.name)
   })
 
-  it('lists built-ins before user themes', () => {
+  it('lists built-ins (the Mbiling Web catalogue) before user themes', () => {
     installUserTheme(makeTheme('Custom'))
     const names = listAllThemes().map(t => t.name)
+    const offered = Object.keys(BUILTIN_THEMES).filter(name => WEB_CATALOGUE.has(name))
 
-    expect(names.slice(0, Object.keys(BUILTIN_THEMES).length)).toEqual(Object.keys(BUILTIN_THEMES))
+    expect(names.slice(0, offered.length)).toEqual(offered)
+    expect(names).not.toContain('everforest')
     expect(names.at(-1)).toBe('vsc-custom')
+  })
+
+  it('still lists the active built-in when it is outside the catalogue', () => {
+    expect(listAllThemes('everforest').map(t => t.name)).toContain('everforest')
   })
 
   it('removes a theme', () => {

@@ -4,8 +4,9 @@ interface SessionPruneResult {
 }
 
 export function formatSessionPruneResult(result: SessionPruneResult): string {
-  const removed = `Pruned ${result.removed} session${result.removed === 1 ? '' : 's'}`
+  const s = (n: number) => (n === 1 ? '' : 's')
+  const removed = `${result.removed} conversation${s(result.removed)} purgée${s(result.removed)}`
   if (!result.skipped_open) return removed
 
-  return `${removed}. Skipped ${result.skipped_open} open session${result.skipped_open === 1 ? '' : 's'}; prune only removes ended sessions.`
+  return `${removed}. ${result.skipped_open} conversation${s(result.skipped_open)} en cours conservée${s(result.skipped_open)} : la purge ne retire que les conversations terminées.`
 }

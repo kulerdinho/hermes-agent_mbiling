@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block titre %}Mes données{% endblock %}
+{% block contenu %}
+<h1>Mes données</h1>
+
+<h2 class="section">Exporter</h2>
+<p class="aide">Un fichier avec ce que Mbiling garde sur votre compte : identité, facteurs de connexion (sans aucun secret),
+connexions ouvertes, PC inscrits et activité.</p>
+<p><a class="bouton secondaire" href="{{ P }}/donnees/export">Télécharger mes données</a></p>
+
+<h2 class="section">Supprimer mon compte</h2>
+{% if demande %}
+  <p class="erreurs">Suppression demandée le {{ demande.demandee_le | date }} : votre compte sera supprimé le <strong>{{ demande.le | date }}</strong>.</p>
+  <p class="aide">D'ici là, tout fonctionne normalement. Après, le compte, ses connexions et ses PC sont supprimés pour de bon.</p>
+  <form method="post" action="{{ P }}/donnees/annuler" class="formulaire">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <button type="submit">Annuler la suppression</button>
+  </form>
+{% else %}
+  <p class="aide">La suppression a lieu {{ jours }} jours après la demande ; vous pouvez l'annuler jusque-là. Une connexion récente est demandée.</p>
+  <form method="post" action="{{ P }}/donnees/supprimer" class="formulaire">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <label>Pour confirmer, écrivez {{ confirmation }}
+      <input name="confirmation" autocomplete="off" required>
+    </label>
+    <button type="submit" class="secondaire">Demander la suppression de mon compte</button>
+  </form>
+{% endif %}
+{% endblock %}

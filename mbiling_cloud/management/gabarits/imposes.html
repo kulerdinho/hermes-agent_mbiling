@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block titre %}Réglages imposés{% endblock %}
+{% block contenu %}
+<p><a href="{{ P }}/cellules">← Cellules</a></p>
+<h1>Réglages imposés {% if toutes %}à toutes les organisations{% else %}à <code>{{ portee }}</code>{% endif %}</h1>
+<p class="aide">
+{% if toutes %}Ces valeurs s'appliquent à chaque organisation, sauf si l'organisation a sa propre valeur. « Libre » : chaque utilisateur choisit dans ses réglages.
+{% else %}Ces valeurs remplacent, pour cette organisation seulement, les réglages communs (<a href="{{ P }}/cellules/toutes/imposes">toutes les organisations</a>).
+{% endif %}
+Un réglage imposé est grisé dans l'écran des réglages des utilisateurs, et ils ne peuvent pas le changer. Il s'applique tout de suite, même aux cellules allumées.
+Le terminal reste toujours celui du PC de l'utilisateur (les Mains).</p>
+{% set modifiable = session.peut("cellules.modifier") %}
+{% set oui_non = {True: "Oui", False: "Non"} %}
+<form method="post" action="{{ P }}/cellules/{{ portee }}/imposes" class="formulaire">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  {% for e in catalogue %}
+  {% set actuel = valeurs.get(e.cle) %}
+  {% set commun = communs.get(e.cle) %}
+  {% if e.type == "choix" %}{% set texte_commun = e.options.get(commun, "libre") if commun is not none else "libre" %}
+  {% elif e.type == "booleen" %}{% set texte_commun = oui_non.get(commun, "libre") if commun is not none else "libre" %}
+  {% else %}{% set texte_commun = commun if commun is not none else "libre" %}{% endif %}
+  <label>{{ e.libelle }}
+    {% if e.type == "entier" %}
+    <input name="r:{{ e.cle }}" inputmode="numeric" value="{{ actuel if actuel is not none else '' }}"
+           placeholder="{% if toutes %}vide : libre{% else %}vide : comme toutes ({{ texte_commun }}){% endif %}" {% if not modifiable %}disabled{% endif %}>
+    {% else %}
+    <select name="r:{{ e.cle }}" {% if not modifiable %}disabled{% endif %}>
+      {% if not toutes %}<option value="" {% if actuel is none %}selected{% endif %}>Comme toutes les organisations ({{ texte_commun }})</option>
+      {% elif not e.toujours_impose %}<option value="" {% if actuel is none %}selected{% endif %}>Libre : chaque utilisateur choisit</option>{% endif %}
+      {% if e.type == "choix" %}
+        {% for valeur, texte in e.options.items() %}
+        <option value="{{ valeur }}" {% if actuel == valeur %}selected{% endif %}>{{ texte }}</option>
+        {% endfor %}
+      {% else %}
+        <option value="oui" {% if actuel is sameas true %}selected{% endif %}>Oui</option>
+        <option value="non" {% if actuel is sameas false %}selected{% endif %}>Non</option>
+      {% endif %}
+    </select>
+    {% endif %}
+    {% if e.aide %}<span class="aide">{{ e.aide }}</span>{% endif %}
+  </label>
+  {% endfor %}
+  {% if modifiable %}<button type="submit">Enregistrer</button>{% endif %}
+</form>
+{% endblock %}

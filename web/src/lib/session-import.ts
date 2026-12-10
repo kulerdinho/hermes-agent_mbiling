@@ -18,14 +18,14 @@ function normalizeImportSessions(value: unknown): ImportableSession[] {
       !!item && typeof item === "object" && !Array.isArray(item),
   );
   if (sessions.length !== candidate.length) {
-    throw new Error("Expected exported session JSON or JSONL");
+    throw new Error("Le fichier doit être un export de conversations (JSON ou JSONL).");
   }
   return sessions;
 }
 
 export function parseImportSessions(text: string): ImportableSession[] {
   const trimmed = text.trim();
-  if (!trimmed) throw new Error("File is empty");
+  if (!trimmed) throw new Error("Le fichier est vide.");
 
   try {
     return normalizeImportSessions(JSON.parse(trimmed));
@@ -37,10 +37,10 @@ export function parseImportSessions(text: string): ImportableSession[] {
 }
 
 export function importSummary(result: SessionImportResponse): string {
-  const parts = [`${result.imported} imported`];
-  if (result.skipped > 0) parts.push(`${result.skipped} skipped`);
+  const parts = [`${result.imported} importée${result.imported === 1 ? "" : "s"}`];
+  if (result.skipped > 0) parts.push(`${result.skipped} ignorée${result.skipped === 1 ? "" : "s"}`);
   if (result.detached > 0) {
-    parts.push(`${result.detached} detached from missing parents`);
+    parts.push(`${result.detached} détachée${result.detached === 1 ? "" : "s"} d'une conversation parente absente`);
   }
   return parts.join("; ");
 }

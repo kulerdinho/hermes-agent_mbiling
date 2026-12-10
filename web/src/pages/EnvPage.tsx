@@ -61,7 +61,7 @@ const PROVIDER_GROUPS: { prefix: string; name: string; priority: number }[] = [
   { prefix: "Z_AI_", name: "GLM / Z.AI", priority: 5 },
   { prefix: "HF_", name: "Hugging Face", priority: 6 },
   { prefix: "KIMI_", name: "Kimi / Moonshot", priority: 7 },
-  { prefix: "MINIMAX_CN_", name: "MiniMax (China)", priority: 9 },
+  { prefix: "MINIMAX_CN_", name: "MiniMax (Chine)", priority: 9 },
   { prefix: "MINIMAX_", name: "MiniMax", priority: 8 },
   { prefix: "OPENCODE_GO_", name: "OpenCode Go", priority: 10 },
   { prefix: "OPENCODE_ZEN_", name: "OpenCode Zen", priority: 11 },
@@ -262,7 +262,7 @@ function EnvVarRow({
               size="icon"
               onClick={() => onReveal(varKey)}
               title={isRevealed ? t.env.hideValue : t.env.showValue}
-              aria-label={isRevealed ? `Hide ${varKey}` : `Reveal ${varKey}`}
+              aria-label={isRevealed ? `Masquer ${varKey}` : `Afficher ${varKey}`}
             >
               {isRevealed ? <EyeOff /> : <Eye />}
             </Button>
@@ -401,7 +401,7 @@ function ProviderGroupCard({
           </span>
           {hasAnyConfigured && (
             <Badge tone="success" className="text-xs">
-              {configuredCount} {t.common.set.toLowerCase()}
+              {configuredCount} configurée{configuredCount > 1 ? "s" : ""}
             </Badge>
           )}
         </div>
@@ -629,14 +629,14 @@ export default function EnvPage() {
   const sections = useMemo(() => {
     const items: { id: string; label: string }[] = [
       { id: "section-oauth", label: "OAuth" },
-      { id: "section-providers", label: "Providers" },
+      { id: "section-providers", label: "Fournisseurs" },
     ];
     if (vars) {
       const categories = ["tool", "messaging", "setting"];
       const CATEGORY_LABELS: Record<string, string> = {
-        tool: "Tools",
-        messaging: t.common.gateway ?? "Gateway",
-        setting: "Settings",
+        tool: "Outils",
+        messaging: t.common.gateway ?? "Passerelle",
+        setting: "Paramètres",
       };
       for (const cat of categories) {
         const hasEntries = Object.values(vars).some(
@@ -663,7 +663,7 @@ export default function EnvPage() {
     setAfterTitle(
       <nav
         className="flex shrink-0 flex-nowrap items-center gap-1"
-        aria-label="Jump to section"
+        aria-label="Aller à la section"
       >
         {sections.map((s) => (
           <button
@@ -710,7 +710,7 @@ export default function EnvPage() {
         delete n[key];
         return n;
       });
-      showToast(`${key} ${t.common.save.toLowerCase()}d`, "success");
+      showToast(`${key} enregistrée.`, "success");
     } catch (e) {
       showToast(`${t.config.failedToSave} ${key}: ${errorMessage(e)}`, "error");
     } finally {
@@ -835,13 +835,13 @@ export default function EnvPage() {
     // settings and relabelled accordingly.
     const CATEGORY_META_LABELS: Record<string, string> = {
       tool: t.app.nav.keys,
-      messaging: t.common.gateway ?? "Gateway",
+      messaging: t.common.gateway ?? "Passerelle",
       setting: t.app.nav.config,
     };
     const CATEGORY_META_HINTS: Record<string, string | undefined> = {
       messaging:
         t.common.gatewayHint ??
-        "Messaging platforms, the API server and webhooks are configured on the Channels page. These are gateway-wide settings (proxy/relay mode and the global allowlist).",
+        "Les messageries, le serveur API et les webhooks se configurent sur la page Messageries. Ici, seulement les réglages communs à la passerelle (mode proxy/relais et liste d'autorisation globale).",
     };
     const otherCategories = ["tool", "messaging", "setting"];
     const nonProvider = otherCategories.map((cat) => {

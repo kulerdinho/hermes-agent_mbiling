@@ -3335,6 +3335,9 @@ def _build_cli_parser():
     from mbiling_cli.portal_cli import add_parser as _add_portal_parser
     _add_portal_parser(subparsers)
 
+    from mbiling_cli.nuage import ajouter_commandes as _ajouter_commandes_nuage
+    _ajouter_commandes_nuage(subparsers)
+
     from mbiling_cli.kanban import build_parser as _build_kanban_parser
     _build_kanban_parser(subparsers).set_defaults(func=cmd_kanban)
 

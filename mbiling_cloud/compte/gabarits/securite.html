@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block titre %}Sécurité{% endblock %}
+{% block contenu %}
+<h1>Sécurité</h1>
+
+<h2 class="section">Double authentification</h2>
+{% if otp %}
+  <p class="ok">Activée : un code de votre application d'authentification est demandé à chaque connexion.</p>
+  <ul>{% for f in otp %}<li>{{ f.userLabel or "Application d'authentification" }} — ajoutée le {{ ((f.createdDate or 0) / 1000) | date }}</li>{% endfor %}</ul>
+  {% if obligatoire %}
+    <p class="aide">Elle est obligatoire sur Mbiling : elle ne peut pas être retirée.</p>
+  {% else %}
+  <form method="post" action="{{ P }}/securite/double/retirer" class="formulaire">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <p class="aide">Retirer la double authentification supprime aussi vos codes de secours. Une connexion récente est demandée.</p>
+    <button type="submit" class="secondaire">Retirer la double authentification</button>
+  </form>
+  {% endif %}
+{% else %}
+  <p>{% if obligatoire %}<strong>Obligatoire sur Mbiling</strong> : elle vous sera demandée à la prochaine connexion.{% else %}Désactivée : seul votre mot de passe protège votre compte.{% endif %}</p>
+  <p class="aide">Installez une application d'authentification (Google Authenticator, Microsoft Authenticator, FreeOTP…), puis scannez le code qui s'affiche.</p>
+  <p><a class="bouton" href="{{ P }}/connexion?action=CONFIGURE_TOTP">Activer la double authentification</a></p>
+{% endif %}
+
+<h2 class="section">Codes de secours</h2>
+{% if codes %}
+  <p class="ok">Créés le {{ ((codes[0].createdDate or 0) / 1000) | date }}. Chacun ne sert qu'une fois, si vous n'avez plus votre téléphone.</p>
+  <p><a class="bouton secondaire" href="{{ P }}/connexion?action=CONFIGURE_RECOVERY_AUTHN_CODES">Créer de nouveaux codes</a></p>
+{% elif otp %}
+  <p>Aucun code de secours : si vous perdez votre téléphone, vous ne pourrez plus vous connecter.</p>
+  <p><a class="bouton" href="{{ P }}/connexion?action=CONFIGURE_RECOVERY_AUTHN_CODES">Créer mes codes de secours</a></p>
+{% else %}
+  <p class="aide">Disponibles une fois la double authentification activée.</p>
+{% endif %}
+
+<h2 class="section">Mot de passe et adresse email</h2>
+<p>{% if mot_de_passe %}Mot de passe défini le {{ ((mot_de_passe.createdDate or 0) / 1000) | date }}.{% else %}Aucun mot de passe (connexion par Google).{% endif %}
+Adresse email : <strong>{{ session.email }}</strong></p>
+<p>
+  <a class="bouton secondaire" href="{{ P }}/connexion?action=UPDATE_PASSWORD">Changer de mot de passe</a>
+  <a class="bouton secondaire" href="{{ P }}/connexion?action=UPDATE_EMAIL">Changer d'adresse email</a>
+</p>
+<p class="aide">Changer de mot de passe ne déconnecte pas vos autres appareils : faites-le depuis « Mes appareils » si besoin.</p>
+{% endblock %}

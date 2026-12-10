@@ -29,6 +29,7 @@ import { ChatWorkspacePicker } from "@/components/ChatWorkspacePicker";
 import { useI18n } from "@/i18n";
 import { api, type SessionInfo } from "@/lib/api";
 import { cn, timeAgo } from "@/lib/utils";
+import { sourceLabel } from "@/pages/SessionsPage_sources";
 
 const SESSION_LIMIT = 30;
 const SESSION_REFRESH_MS = 20_000;
@@ -107,7 +108,9 @@ export function ChatSessionList({
       })
       .catch((e: Error) => {
         if (reqRef.current !== myReq) return;
-        setError(e.message || "failed to load sessions");
+        setError(
+          e.message || "Impossible de charger les conversations. Réessayez.",
+        );
       })
       .finally(() => {
         if (reqRef.current === myReq) setLoading(false);
@@ -226,18 +229,20 @@ export function ChatSessionList({
               <span className="w-full truncate text-sm font-medium">
                 {rowLabel(s, t.sessions.untitledSession)}
               </span>
-              <span className="flex w-full items-center gap-1.5 text-[0.6875rem] text-text-tertiary">
+              <span className="flex w-full items-center gap-1.5 text-xs text-text-tertiary">
                 <span>{timeAgo(s.last_active)}</span>
                 {s.message_count > 0 && (
                   <>
                     <span aria-hidden>·</span>
-                    <span>{s.message_count} msgs</span>
+                    <span>
+                      {s.message_count} message{s.message_count > 1 ? "s" : ""}
+                    </span>
                   </>
                 )}
                 {s.source && s.source !== "cli" && (
                   <>
                     <span aria-hidden>·</span>
-                    <span className="truncate">{s.source}</span>
+                    <span className="truncate">{sourceLabel(s.source)}</span>
                   </>
                 )}
               </span>

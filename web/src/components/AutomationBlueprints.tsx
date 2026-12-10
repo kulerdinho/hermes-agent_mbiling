@@ -89,7 +89,7 @@ function BlueprintCard({
     try {
       const job = await api.instantiateAutomationBlueprint({ blueprint: blueprint.key, values }, profile);
       const when = job.schedule_display ? ` — ${job.schedule_display}` : "";
-      showToast(`${blueprint.title} scheduled${when}`, "success");
+      showToast(`${blueprint.title} : tâche planifiée${when}`, "success");
       setOpen(false);
       setValues(initialValues(blueprint));
       onCreated?.();
@@ -108,13 +108,13 @@ function BlueprintCard({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <Wand2 className="h-4 w-4 shrink-0 opacity-70" />
+              <Wand2 className="h-4 w-4 shrink-0 text-[var(--mb-accent-text)]" />
               <span className="font-medium">{blueprint.title}</span>
             </div>
             <p className="mt-1 text-sm opacity-70">{blueprint.description}</p>
             <div className="mt-2 flex flex-wrap gap-1">
               {blueprint.plugin ? (
-                <Badge tone="outline">plugin: {blueprint.plugin}</Badge>
+                <Badge tone="outline">extension : {blueprint.plugin}</Badge>
               ) : null}
               {blueprint.tags.map((t) => (
                 <Badge key={t} tone="secondary">
@@ -128,7 +128,7 @@ function BlueprintCard({
             size="sm"
             onClick={() => setOpen((o) => !o)}
           >
-            {open ? "Cancel" : "Set up"}
+            {open ? "Annuler" : "Configurer"}
           </Button>
         </div>
 
@@ -148,7 +148,7 @@ function BlueprintCard({
               </div>
             ))}
             {error ? (
-              <p className="text-sm text-red-500" role="alert">
+              <p className="text-sm text-[var(--mb-danger)]" role="alert">
                 {error}
               </p>
             ) : null}
@@ -158,7 +158,7 @@ function BlueprintCard({
                 disabled={submitting}
                 prefix={submitting ? <Spinner /> : <Clock />}
               >
-                Schedule it
+                Planifier
               </Button>
             </div>
           </div>
@@ -198,17 +198,27 @@ export function AutomationBlueprints({ profile, onCreated }: AutomationBlueprint
   }, [profile]);
 
   if (loadError) {
-    return <p className="text-sm text-red-500">Couldn't load blueprints: {loadError}</p>;
+    return (
+      <p className="text-sm text-[var(--mb-danger)]" role="alert">
+        Impossible de charger les modèles d'automatisation : {loadError}. Rechargez la page pour réessayer.
+      </p>
+    );
   }
   if (blueprints === null) {
     return (
       <div className="flex items-center gap-2 opacity-70">
-        <Spinner className="h-4 w-4" /> Loading blueprints…
+        <Spinner className="h-4 w-4" /> Chargement des modèles d'automatisation…
       </div>
     );
   }
   if (blueprints.length === 0) {
-    return <p className="opacity-70">No automation blueprints available.</p>;
+    return (
+      <div className="mb-card flex flex-col items-center gap-2 px-4 py-8 text-center text-sm text-muted-foreground">
+        <Wand2 className="h-6 w-6 opacity-60" />
+        <p>Aucun modèle d'automatisation disponible pour le moment.</p>
+        <p className="text-xs">Vous pouvez aussi créer une tâche à la main depuis l'onglet « Tâches ».</p>
+      </div>
+    );
   }
 
   return (

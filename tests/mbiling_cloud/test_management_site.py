@@ -1,0 +1,92 @@
+"""Management, écran « Site public » et données publiques du site (/management/public/site.json) :
+seuls les plans visibles sortent, avec leur présentation commerciale réglée dans l'écran Plans."""
+from __future__ import annotations
+
+from fastapi.testclient import TestClient
+
+from tests.mbiling_cloud.test_management import csrf
+from tests.mbiling_cloud.test_management_cellules import ecran, journal  # noqa: F401 — fixture
+
+FORMULAIRE_SOLO = {"libelle": "Solo", "d:etapes_max": "150", "d:memoire_agent": "oui", "d:messageries": "oui",
+                   "c:presence": "1", "c:visible": "oui", "c:ordre": "2", "c:prix": "15 000", "c:devise": "xof",
+                   "c:periode": "mois", "c:accroche": "Pour l'indépendant.", "c:points": "Un agent\n\nSa mémoire\n",
+                   "c:vedette": "oui", "c:ruban": "Le plus choisi", "c:bouton": "Choisir Solo"}
+
+
+def publiques(client):
+    anonyme = TestClient(client.app, base_url="https://exemple.test")
+    rep = anonyme.get("/management/public/site.json")
+    assert rep.status_code == 200
+    return rep.json()
+
+
+def test_sans_reglage_aucune_offre_ne_sort(ecran):
+    ouvrir, _, _ = ecran
+    donnees = publiques(ouvrir(["management-admin"]))
+    assert donnees["plans"] == []
+    assert {e["cle"] for e in donnees["catalogue"]} >= {"credits_ia_mois", "messageries"}
+    assert donnees["catalogue"][0]["libelle_site"]
+    assert donnees["site"] == {"lien_commencer": "/login", "windows_systeme": "Windows 10 ou 11, 64 bits",
+                               "inscription_ouverte": False}
+
+
+def test_un_plan_visible_sort_avec_son_prix(ecran):
+    ouvrir, _, base = ecran
+    client = ouvrir(["management-admin"])
+    jeton = csrf(client.get("/management/plans").text)
+    assert client.post("/management/plans/solo", data={"csrf": jeton, **FORMULAIRE_SOLO}).status_code == 200
+    page = client.get("/management/plans").text
+    assert "Choisir Solo" in page and "Le plus choisi" in page
+
+    donnees = publiques(client)
+    assert [p["id"] for p in donnees["plans"]] == ["solo"]
+    solo = donnees["plans"][0]
+    assert solo["commercial"] == {"vedette": True, "ordre": 2, "prix": 15000, "devise": "XOF", "prix_texte": "",
+                                  "periode": "mois", "accroche": "Pour l'indépendant.", "ruban": "Le plus choisi",
+                                  "bouton": "Choisir Solo", "points": ["Un agent", "Sa mémoire"]}
+    assert solo["droits"]["etapes_max"] == 150 and solo["droits"]["messageries"] is True
+    assert "organisations" not in donnees and "defaut" not in donnees
+
+    # Un enregistrement sans la partie « site public » (ancien formulaire) la garde intacte.
+    client.post("/management/plans/solo", data={"csrf": jeton, "libelle": "Solo", "d:etapes_max": "160"})
+    assert publiques(client)["plans"][0]["commercial"]["prix"] == 15000
+    # Masqué : il disparaît du site.
+    client.post("/management/plans/solo", data={"csrf": jeton, **FORMULAIRE_SOLO, "c:visible": "non"})
+    assert publiques(client)["plans"] == []
+    assert journal(base)[-1] == "plan modifié"
+
+
+def test_prix_et_devise_invalides_refuses(ecran):
+    ouvrir, _, _ = ecran
+    client = ouvrir(["management-admin"])
+    jeton = csrf(client.get("/management/plans").text)
+    rep = client.post("/management/plans/solo", data={"csrf": jeton, **FORMULAIRE_SOLO, "c:prix": "-3", "c:devise": "FRANC"})
+    assert rep.status_code == 400 and "nombre positif" in rep.text and "3 lettres" in rep.text
+    assert publiques(client)["plans"] == []
+
+
+def test_ecran_site_public(ecran):
+    ouvrir, _, base = ecran
+    support = ouvrir(["management-support"]).get("/management/site")
+    assert support.status_code == 200 and "Enregistrer" not in support.text
+    assert ouvrir(["management-lecteur"]).get("/management/site").status_code == 403
+
+    client = ouvrir(["management-admin"])
+    jeton = csrf(client.get("/management/site").text)
+    mauvais = client.post("/management/site", data={"csrf": jeton, "contact_email": "pas-une-adresse",
+                                                     "windows_url": "http://exemple.test/x.exe",
+                                                     "reseaux": "LinkedIn sans lien"})
+    assert mauvais.status_code == 400
+    assert "adresse email invalide" in mauvais.text and "https://" in mauvais.text and "Nom | https://" in mauvais.text
+
+    ok = client.post("/management/site", data={
+        "csrf": jeton, "contact_email": "contact@exemple.test", "lien_commencer": "/login",
+        "windows_url": "https://exemple.test/Mbiling.exe", "windows_version": "0.2.0", "windows_taille": "180 Mo",
+        "windows_systeme": "", "commande_cli": "", "reseaux": "LinkedIn | https://linkedin.example/mbiling\n"})
+    assert ok.status_code == 200 and "enregistrés" in ok.text
+    site = publiques(client)["site"]
+    assert site == {"contact_email": "contact@exemple.test", "lien_commencer": "/login",
+                    "windows_url": "https://exemple.test/Mbiling.exe", "windows_version": "0.2.0",
+                    "windows_taille": "180 Mo", "reseaux": [{"nom": "LinkedIn", "url": "https://linkedin.example/mbiling"}],
+                    "inscription_ouverte": False}
+    assert journal(base)[-1] == "site public modifié"

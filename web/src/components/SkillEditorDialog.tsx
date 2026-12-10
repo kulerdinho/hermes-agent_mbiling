@@ -27,12 +27,12 @@ import { errorMessage } from "@/lib/api-error";
 
 const CREATE_TEMPLATE = `---
 name: my-skill
-description: One-line description of when to use this skill.
+description: En une ligne, quand utiliser cette compétence.
 ---
 
-# My Skill
+# Ma compétence
 
-Numbered steps, exact commands, and pitfalls go here.
+Étapes numérotées, commandes exactes et pièges à éviter.
 `;
 
 export interface SkillEditorDialogProps {
@@ -103,11 +103,11 @@ function EditorBody({
   const handleSave = async () => {
     setError(null);
     if (!isEdit && !name.trim()) {
-      setError("Skill name is required.");
+      setError("Donnez un nom à la compétence.");
       return;
     }
     if (!content.trim()) {
-      setError("SKILL.md content is required.");
+      setError("Le contenu de SKILL.md est vide : décrivez la compétence avant d'enregistrer.");
       return;
     }
     setSaving(true);
@@ -139,12 +139,12 @@ function EditorBody({
     <>
       <DialogHeader>
         <DialogTitle>
-          {isEdit ? `Edit skill: ${editName}` : "New skill"}
+          {isEdit ? `Modifier la compétence : ${editName}` : "Nouvelle compétence"}
         </DialogTitle>
         <DialogDescription>
           {isEdit
-            ? "Rewrite this skill's SKILL.md. Frontmatter (name, description) is validated on save."
-            : "Author a custom skill — YAML frontmatter plus markdown instructions. It becomes available to the agent and attachable to cron jobs."}
+            ? "Modifiez le fichier SKILL.md de cette compétence. L'en-tête (name, description) est vérifié à l'enregistrement."
+            : "Rédigez une compétence sur mesure : un en-tête YAML puis des instructions en Markdown. L'agent pourra l'utiliser, et vous pourrez l'associer à des tâches planifiées."}
         </DialogDescription>
       </DialogHeader>
 
@@ -152,7 +152,7 @@ function EditorBody({
         {!isEdit && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="grid gap-1.5">
-              <Label htmlFor="skill-editor-name">Name</Label>
+              <Label htmlFor="skill-editor-name">Nom</Label>
               <Input
                 id="skill-editor-name"
                 autoFocus
@@ -162,7 +162,7 @@ function EditorBody({
               />
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="skill-editor-category">Category (optional)</Label>
+              <Label htmlFor="skill-editor-category">Catégorie (facultatif)</Label>
               <Input
                 id="skill-editor-category"
                 placeholder="devops"
@@ -198,16 +198,15 @@ function EditorBody({
 
         <div className="flex items-center justify-end gap-2">
           <Button ghost size="sm" onClick={onClose} disabled={saving}>
-            Cancel
+            Annuler
           </Button>
           <Button
             size="sm"
-            className="uppercase"
             onClick={handleSave}
             disabled={saving || loading}
             prefix={saving ? <Spinner /> : undefined}
           >
-            {saving ? "Saving…" : isEdit ? "Save changes" : "Create skill"}
+            {saving ? "Enregistrement…" : isEdit ? "Enregistrer les modifications" : "Créer la compétence"}
           </Button>
         </div>
       </div>

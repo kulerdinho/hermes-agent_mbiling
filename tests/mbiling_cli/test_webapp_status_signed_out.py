@@ -90,3 +90,19 @@ def test_a_cookie_the_gate_would_refuse_reads_as_signed_out_on_the_webapp(wildca
         forged.cookies.set(cookie.name, value, domain=cookie.domain, path=cookie.path)
     assert "profiles" not in forged.get("/api/status").json()
     assert "profiles" not in client.get("/api/status", headers={"Authorization": "Bearer forged"}).json()
+
+
+def test_a_mbiling_cloud_cell_trims_its_signed_out_status(wildcard_gate, monkeypatch):
+    """Mbiling (1a.3) : une cellule du Cloud (MBILING_ORGANISATION) sert son tableau de bord sur le
+    domaine public ; sans session, ni noms de profils ni identité d'installation."""
+    if wildcard_gate != "dashboard":
+        pytest.skip("cas du tableau de bord")
+    monkeypatch.setenv("MBILING_ORGANISATION", "org-test")
+    client = TestClient(web_server.app, base_url=LAN)
+    body = client.get("/api/status").json()
+    assert body["auth_required"] is True and body["version"]
+    assert [key for key in IDENTITY if key in body] == []
+    login = client.post("/auth/password-login",
+                        json={"provider": "basic", "username": "admin", "password": "hunter2"})
+    assert login.status_code == 200, login.text
+    assert client.get("/api/status").json()["profiles"] == ["default", "coder"]

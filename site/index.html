@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mbiling — Des agents IA qui travaillent pour vous</title>
+  <meta name="description" content="Mbiling met à votre service des agents IA qui se souviennent, apprennent et agissent : sur votre PC, dans votre navigateur et sur vos messageries. Pour les indépendants et les PME.">
+  <meta name="theme-color" content="#141317">
+  <meta property="og:title" content="Mbiling — Des agents IA qui travaillent pour vous">
+  <meta property="og:description" content="Mbiling met à votre service des agents IA qui se souviennent, apprennent et agissent : sur votre PC, dans votre navigateur et sur vos messageries. Pour les indépendants et les PME.">
+  <meta property="og:image" content="/site/assets/mbiling-320.png">
+  <link rel="icon" href="/site/assets/favicon.ico">
+  <link rel="stylesheet" href="/site/assets/site.css?v=76eb7b7053">
+  <script>document.documentElement.classList.add("js");try{if(localStorage.getItem("mbiling-site-theme")==="clair")document.documentElement.setAttribute("data-theme","clair")}catch(e){}</script>
+</head>
+<body>
+  <div class="decor" aria-hidden="true"></div>
+
+  <header class="entete">
+    <div class="conteneur">
+      <a class="marque" href="/" aria-label="Mbiling, accueil"><img src="/site/assets/mbiling-80.png" alt="" width="38" height="38"><b>Mbiling</b></a>
+      <nav class="nav" aria-label="Navigation principale">
+        <a href="/#fonctionnalites">Fonctionnalités</a>
+        <a href="/#fonctionnement">Comment ça marche</a>
+        <a href="/#controle">Centre de contrôle</a>
+        <a href="/#securite">Sécurité</a>
+        <a href="/tarifs">Tarifs</a>
+        <a href="/telecharger">Télécharger</a>
+        <a href="/login" class="seulement-menu">Se connecter</a>
+      </nav>
+      <div class="actions-entete">
+        <button class="bouton-icone" type="button" data-basculer-theme aria-label="Passer en clair ou en sombre"><svg><use href="/site/assets/icones.svg#lune"/></svg></button>
+        <a class="bouton bouton-discret" href="/login">Se connecter</a>
+        <a class="bouton bouton-or" href="/login" data-lien-commencer data-libelle-commencer="Commencer" data-libelle-ferme="Accéder à Mbiling">Commencer</a>
+        <button class="bouton-icone menu-mobile" type="button" aria-label="Ouvrir le menu" aria-expanded="false"><svg><use href="/site/assets/icones.svg#menu"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ================= Hero ================= -->
+    <section class="hero">
+      <div class="conteneur">
+        <div>
+          <span class="surtitre apparait"><span class="pastille">Nouveau</span> Le Centre de contrôle : voyez vos agents travailler en direct</span>
+          <h1 class="titre-hero apparait delai-1">L'équipe d'agents IA<br>qui <span class="or">travaille pour vous</span>.</h1>
+          <p class="chapeau apparait delai-2">Mbiling met à votre service des agents qui se souviennent de vous, apprennent votre façon de faire et agissent pour de vrai : sur votre PC, dans votre navigateur et sur vos messageries. Vous déléguez, ils exécutent, et vous gardez la main sur chaque action.</p>
+          <div class="hero-actions apparait delai-3">
+            <a class="bouton bouton-or bouton-grand" href="/login" data-lien-commencer data-libelle-commencer="Créer mon espace" data-libelle-ferme="Accéder à Mbiling">Créer mon espace</a>
+            <a class="bouton bouton-ligne bouton-grand" href="/telecharger"><svg><use href="/site/assets/icones.svg#telecharger"/></svg>Télécharger pour Windows</a>
+          </div>
+          <div class="hero-note apparait delai-3">
+            <span><svg><use href="/site/assets/icones.svg#coche"/></svg>Rien à installer pour commencer</span>
+            <span><svg><use href="/site/assets/icones.svg#coche"/></svg>Votre espace isolé, prêt en quelques instants</span>
+            <span><svg><use href="/site/assets/icones.svg#coche"/></svg>En français</span>
+          </div>
+        </div>
+
+        <div class="scene apparait delai-2" aria-label="Aperçu du Centre de contrôle de Mbiling">
+          <div class="bulle-flottante haut"><b><svg width="14" height="14"><use href="/site/assets/icones.svg#message"/></svg>Telegram</b>« Prépare un devis pour Kéla, 40 heures »</div>
+          <div class="fenetre">
+            <div class="fenetre-barre"><i></i><i></i><i></i><span>Mbiling — Centre de contrôle</span></div>
+            <div class="fenetre-corps">
+              <div class="fenetre-agents">
+                <small>Vos agents</small>
+                <div class="agent actif"><span class="point travail"></span>Assistant</div>
+                <div class="agent"><span class="point attente"></span>Comptable</div>
+                <div class="agent"><span class="point"></span>Commercial</div>
+                <div class="agent"><span class="point"></span>Veille</div>
+              </div>
+              <div class="fil" id="demo-fil" aria-live="off">
+                <div class="fil-titre"><b>Activité en direct</b><span>mise à jour en continu</span></div>
+                <div class="compteurs">
+                  <div class="compteur"><b id="c-travail">2</b><span>au travail</span></div>
+                  <div class="compteur"><b id="c-attente">0</b><span>attendent votre accord</span></div>
+                  <div class="compteur"><b id="c-faits">12</b><span>tâches finies aujourd'hui</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="bulle-flottante bas"><b><svg width="14" height="14"><use href="/site/assets/icones.svg#ordinateur"/></svg>Mains · PC-BUREAU</b><code>✓ Devis-Kela.xlsx créé</code></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= Partout ================= -->
+    <div class="bande">
+      <div class="conteneur">
+        <p>Un seul agent, une seule mémoire, partout où vous êtes :</p>
+        <div class="puces">
+          <span class="puce">Mbiling Web</span><span class="puce">Windows</span><span class="puce">Ligne de commande</span>
+          <span class="puce">Telegram</span><span class="puce">WhatsApp</span><span class="puce">Slack</span><span class="puce">Discord</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= Fonctionnalités ================= -->
+    <section class="section" id="fonctionnalites">
+      <div class="conteneur">
+        <div class="entete-section apparait">
+          <span class="etiquette">Ce que font vos agents</span>
+          <h2 class="titre-section">Plus qu'une discussion : <span class="or">un collègue qui agit</span>.</h2>
+          <p class="texte-section">Un assistant de discussion répond à des questions. Un agent Mbiling termine le travail : il cherche, rédige, range, relance et vous rend compte. Plus il travaille avec vous, plus il devient efficace.</p>
+        </div>
+        <div class="grille grille-3">
+          <article class="carte apparait">
+            <div class="icone"><svg><use href="/site/assets/icones.svg#message"/></svg></div>
+            <span class="numero">01 · JOIGNABLE PARTOUT</span>
+            <h3>Il vous suit d'un écran à l'autre</h3>
+            <p>Commencez une demande sur Telegram, reprenez-la dans Mbiling Web, terminez-la sur votre PC. C'est le même agent, avec la même mémoire.</p>
+          </article>
+          <article class="carte apparait delai-1">
+            <div class="icone"><svg><use href="/site/assets/icones.svg#cerveau"/></svg></div>
+            <span class="numero">02 · MÉMOIRE</span>
+            <h3>Il se souvient et il apprend</h3>
+            <p>Vos clients, vos tarifs, vos habitudes : il les retient d'une conversation à l'autre. Quand il résout un problème, il en fait une compétence qu'il réutilisera.</p>
+          </article>
+          <article class="carte apparait delai-2">
+            <div class="icone"><svg><use href="/site/assets/icones.svg#horloge"/></svg></div>
+            <span class="numero">03 · TÂCHES PLANIFIÉES</span>
+            <h3>Il travaille même sans vous</h3>
+            <p>« Chaque lundi à 8 h, fais-moi le point des factures impayées. » Demandez-le simplement : il s'en charge et vous envoie le résultat sur votre messagerie.</p>
+          </article>
+          <article class="carte apparait">
+            <div class="icone"><svg><use href="/site/assets/icones.svg#branches"/></svg></div>
+            <span class="numero">04 · ÉQUIPE D'AGENTS</span>
+            <h3>Il délègue et fait travailler l'équipe</h3>
+            <p>Les gros travaux sont confiés à plusieurs sous-agents en parallèle. Vos agents spécialisés (assistant, comptable, commercial…) peuvent même discuter entre eux dans un groupe.</p>
+          </article>
+          <article class="carte apparait delai-1">
+            <div class="icone"><svg><use href="/site/assets/icones.svg#ordinateur"/></svg></div>
+            <span class="numero">05 · LES MAINS SUR VOTRE PC</span>
+            <h3>Il agit vraiment sur votre ordinateur</h3>
+            <p>Avec Mbiling Desktop, l'agent ouvre, crée et range vos fichiers, lance des commandes et pilote votre navigateur, toujours dans les limites que vous fixez.</p>
+          </article>
+          <article class="carte apparait delai-2">
+            <div class="icone"><svg><use href="/site/assets/icones.svg#recherche"/></svg></div>
+            <span class="numero">06 · WEB ET MÉDIAS</span>
+            <h3>Il cherche, lit, voit et parle</h3>
+            <p>Recherche sur le web, lecture de pages et de documents, analyse d'images, création d'images, réponses vocales : il dispose d'une boîte à outils complète.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= Fonctionnement ================= -->
+    <section class="section" id="fonctionnement">
+      <div class="conteneur">
+        <div class="entete-section centre apparait">
+          <span class="etiquette">Comment ça marche</span>
+          <h2 class="titre-section">Le cerveau dans le cloud,<br><span class="or">les mains sur votre PC</span>.</h2>
+          <p class="texte-section">L'intelligence de vos agents vit dans votre espace Mbiling, toujours allumé. Votre ordinateur ne leur prête que ses mains, et seulement quand vous le permettez.</p>
+        </div>
+
+        <div class="schema apparait">
+          <div class="bloc-schema">
+            <h3><svg><use href="/site/assets/icones.svg#nuage"/></svg>Votre espace Mbiling</h3>
+            <div class="tuiles">
+              <div class="tuile">Mémoire<small>vos clients, vos habitudes</small></div>
+              <div class="tuile">Compétences<small>apprises au fil du travail</small></div>
+              <div class="tuile">Intelligence artificielle<small>comprise dans votre offre</small></div>
+              <div class="tuile">Tâches planifiées<small>même PC éteint</small></div>
+            </div>
+          </div>
+          <div class="lien-schema">
+            <div class="flux"></div>
+            <div class="cadenas"><svg><use href="/site/assets/icones.svg#cadenas"/></svg></div>
+            <span>Liaison chiffrée<br>ouverte depuis votre PC</span>
+            <div class="flux retour"></div>
+          </div>
+          <div class="bloc-schema">
+            <h3><svg><use href="/site/assets/icones.svg#ordinateur"/></svg>Votre PC</h3>
+            <div class="tuiles">
+              <div class="tuile">Fichiers<small>lire, créer, ranger</small></div>
+              <div class="tuile">Commandes<small>avec votre accord</small></div>
+              <div class="tuile">Navigateur<small>piloté sous vos yeux</small></div>
+              <div class="tuile">Révocable<small>coupé en un clic</small></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grille grille-3 etapes" style="margin-top:3rem">
+          <article class="carte etape apparait">
+            <div class="chiffre">1</div>
+            <h3>Créez votre espace</h3>
+            <p>Un compte suffit. Votre espace Mbiling, isolé de celui des autres clients, se prépare tout seul en quelques instants.</p>
+          </article>
+          <article class="carte etape apparait delai-1">
+            <div class="chiffre">2</div>
+            <h3>Ouvrez Mbiling où vous voulez</h3>
+            <p>Dans le navigateur avec Mbiling Web, ou installez Mbiling Desktop sur Windows pour donner des mains à vos agents. La connexion se fait toute seule.</p>
+          </article>
+          <article class="carte etape apparait delai-2">
+            <div class="chiffre">3</div>
+            <h3>Confiez le travail</h3>
+            <p>Demandez, branchez votre bot Telegram ou WhatsApp en suivant le guide pas à pas, planifiez des tâches. Suivez tout depuis le Centre de contrôle.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= Mains ================= -->
+    <section class="section">
+      <div class="conteneur duo">
+        <div class="apparait">
+          <span class="etiquette">Les Mains</span>
+          <h2 class="titre-section">Un agent qui <span class="or">fait</span>, pas seulement qui dit.</h2>
+          <p class="texte-section">Installez Mbiling Desktop et votre PC devient le terrain de travail de vos agents. Ils manipulent vos fichiers, exécutent des commandes et naviguent sur le web dans votre propre navigateur.</p>
+          <ul class="liste-coches">
+            <li><svg><use href="/site/assets/icones.svg#coche"/></svg><div><b>Vous fixez les règles</b><span>Les actions risquées vous sont soumises avant d'être faites. Votre organisation peut même exiger un accord pour chaque écriture.</span></div></li>
+            <li><svg><use href="/site/assets/icones.svg#coche"/></svg><div><b>Votre navigateur, sous vos yeux</b><span>L'agent remplit des formulaires et consulte vos outils en ligne. Vous le regardez faire et reprenez la main à tout moment.</span></div></li>
+            <li><svg><use href="/site/assets/icones.svg#coche"/></svg><div><b>Tout est prêt à l'installation</b><span>Mbiling Desktop embarque ce dont l'agent a besoin, y compris pour exécuter du code. Vous n'avez rien à configurer.</span></div></li>
+          </ul>
+        </div>
+        <div class="terminal apparait delai-1" aria-label="Exemple : l'agent range des factures sur le PC">
+          <div class="fenetre-barre"><i></i><i></i><i></i><span>Mbiling Desktop — Mains</span></div>
+          <pre id="demo-terminal"><span class="gris"># L'agent travaille sur votre PC, à travers les Mains</span></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= Centre de contrôle ================= -->
+    <section class="section" id="controle">
+      <div class="conteneur duo inverse">
+        <div class="apparait">
+          <span class="etiquette">Centre de contrôle</span>
+          <h2 class="titre-section">Vous voyez tout.<br><span class="or">Vous décidez de tout.</span></h2>
+          <p class="texte-section">Le Centre de contrôle montre en direct ce que fait chacun de vos agents : qui travaille, qui attend votre accord, ce qui vient d'être fait, et ce qu'il vous reste d'IA ce mois-ci.</p>
+          <ul class="liste-coches">
+            <li><svg><use href="/site/assets/icones.svg#coche"/></svg><div><b>Arrêter, réorienter, mettre en pause</b><span>Stoppez un agent, donnez-lui une nouvelle consigne en cours de route ou glissez-lui une précision sans l'interrompre.</span></div></li>
+            <li><svg><use href="/site/assets/icones.svg#coche"/></svg><div><b>Autoriser en un clic</b><span>Les demandes d'accord arrivent au même endroit : autoriser une fois, pour toute la conversation, ou refuser.</span></div></li>
+            <li><svg><use href="/site/assets/icones.svg#coche"/></svg><div><b>L'écran de l'agent en direct</b><span>Regardez l'onglet que l'agent utilise dans votre navigateur et prenez la main : clic, saisie, défilement.</span></div></li>
+          </ul>
+        </div>
+        <div class="discussion apparait delai-1" aria-label="Exemple de discussion avec un agent">
+          <div class="fenetre-barre"><i></i><i></i><i></i><span>Mbiling Web — Discussion avec Assistant</span></div>
+          <div class="fil-messages">
+            <div class="message moi">Peux-tu relancer les clients qui n'ont pas payé en novembre ?</div>
+            <div class="message agent"><small>Assistant</small>J'ai trouvé 3 factures en retard : Sanga (120 000 F), Ondo (85 000 F) et Kéla (240 000 F). Je prépare un email de relance courtois pour chacun.</div>
+            <div class="message agent"><small>Assistant · accord demandé</small>Les 3 brouillons sont prêts. Je les envoie depuis votre messagerie ?</div>
+            <div class="message moi">Oui, et rappelle-moi vendredi si personne n'a répondu.</div>
+            <div class="message agent"><small>Assistant</small>C'est envoyé. Rappel planifié vendredi à 9 h ✓</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= Messageries ================= -->
+    <section class="section" id="messageries">
+      <div class="conteneur">
+        <div class="entete-section centre apparait">
+          <span class="etiquette">Messageries</span>
+          <h2 class="titre-section">Parlez à vos agents <span class="or">là où vous parlez déjà</span>.</h2>
+          <p class="texte-section">Branchez votre propre bot en quelques minutes, guidé pas à pas. Vos clients et votre équipe écrivent à l'agent comme à un collègue.</p>
+        </div>
+        <div class="nuage-messageries apparait">
+          <span class="messagerie"><i></i>Telegram</span>
+          <span class="messagerie"><i></i>WhatsApp</span>
+          <span class="messagerie"><i></i>Slack</span>
+          <span class="messagerie"><i></i>Discord</span>
+          <span class="messagerie"><i></i>Mbiling Web</span>
+          <span class="messagerie"><i></i>Mbiling Desktop</span>
+          <span class="messagerie secondaire"><i></i>Webhooks entrants</span>
+          <span class="messagerie secondaire"><i></i>Ligne de commande</span>
+        </div>
+        <div class="grille grille-3" style="margin-top:3rem">
+          <article class="carte apparait">
+            <div class="icone"><svg><use href="/site/assets/icones.svg#eclair"/></svg></div>
+            <h3>Votre bot, vos règles</h3>
+            <p>Le bot vous appartient. Son jeton est rangé dans le coffre de votre espace, jamais ailleurs.</p>
+          </article>
+          <article class="carte apparait delai-1">
+            <div class="icone"><svg><use href="/site/assets/icones.svg#message"/></svg></div>
+            <h3>WhatsApp, deux façons</h3>
+            <p>L'API officielle de WhatsApp pour les entreprises, ou un simple code QR à scanner pour démarrer vite. Mbiling vous explique les limites de chaque mode.</p>
+          </article>
+          <article class="carte apparait delai-2">
+            <div class="icone"><svg><use href="/site/assets/icones.svg#prise"/></svg></div>
+            <h3>Branché à vos outils</h3>
+            <p>Recevez des événements de vos logiciels par webhooks, connectez des serveurs MCP et des extensions. L'agent agit dès que quelque chose arrive.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= Applications ================= -->
+    <section class="section" id="applications">
+      <div class="conteneur">
+        <div class="entete-section apparait">
+          <span class="etiquette">Applications</span>
+          <h2 class="titre-section">Mbiling sur <span class="or">tous vos écrans</span>.</h2>
+          <p class="texte-section">Toutes les applications se connectent à votre espace : vos conversations, vos réglages et vos préférences vous suivent partout.</p>
+        </div>
+        <div class="grille grille-4">
+          <article class="carte surface apparait">
+            <span class="badge">Recommandé</span>
+            <div class="icone"><svg><use href="/site/assets/icones.svg#globe"/></svg></div>
+            <h3>Mbiling Web</h3>
+            <p>Dans votre navigateur, sans rien installer. Discussion, groupes d'agents, Centre de contrôle, messageries et réglages.</p>
+            <div class="bas"><a class="lien-fleche" href="/login">Ouvrir Mbiling Web <svg><use href="/site/assets/icones.svg#fleche"/></svg></a></div>
+          </article>
+          <article class="carte surface apparait delai-1">
+            <div class="icone"><svg><use href="/site/assets/icones.svg#ordinateur"/></svg></div>
+            <h3>Mbiling Desktop</h3>
+            <p>L'application Windows qui donne des mains à vos agents : fichiers, commandes et navigateur de votre PC.</p>
+            <div class="bas"><a class="lien-fleche" href="/telecharger">Télécharger <svg><use href="/site/assets/icones.svg#fleche"/></svg></a></div>
+          </article>
+          <article class="carte surface apparait delai-2">
+            <div class="icone"><svg><use href="/site/assets/icones.svg#terminal"/></svg></div>
+            <h3>Mbiling CLI</h3>
+            <p>Pour les profils techniques : la commande <code>mbiling</code> se connecte par le navigateur et travaille dans votre terminal.</p>
+            <div class="bas"><a class="lien-fleche" href="/telecharger#cli">Installer <svg><use href="/site/assets/icones.svg#fleche"/></svg></a></div>
+          </article>
+          <article class="carte surface apparait delai-3">
+            <span class="badge gris">Bientôt</span>
+            <div class="icone"><svg><use href="/site/assets/icones.svg#telephone"/></svg></div>
+            <h3>Mbiling Mobile</h3>
+            <p>Vos agents dans la poche : discussions, accords à donner, suivi de l'activité. Application en préparation.</p>
+            <div class="bas"><span class="lien-fleche" style="color:var(--discret)">En préparation</span></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= Sécurité ================= -->
+    <section class="section" id="securite">
+      <div class="conteneur">
+        <div class="entete-section centre apparait">
+          <span class="etiquette">Sécurité et confidentialité</span>
+          <h2 class="titre-section">Puissant, <span class="or">et sous contrôle</span>.</h2>
+          <p class="texte-section">Donner des mains à une IA demande de la confiance. Mbiling est construit pour la mériter.</p>
+        </div>
+        <div class="grille grille-3">
+          <article class="carte apparait">
+            <div class="icone"><svg><use href="/site/assets/icones.svg#bouclier"/></svg></div>
+            <h3>Un espace isolé par client</h3>
+            <p>Chaque organisation a son propre espace, cloisonné : il ne voit et ne joint aucun autre client.</p>
+          </article>
+          <article class="carte apparait delai-1">
+            <div class="icone"><svg><use href="/site/assets/icones.svg#main"/></svg></div>
+            <h3>Votre accord d'abord</h3>
+            <p>Les actions risquées sur votre PC attendent votre feu vert. Le niveau d'exigence se règle pour toute l'organisation.</p>
+          </article>
+          <article class="carte apparait delai-2">
+            <div class="icone"><svg><use href="/site/assets/icones.svg#cle"/></svg></div>
+            <h3>Connexion protégée</h3>
+            <p>Double authentification, liste de vos appareils, déconnexion à distance immédiate : un PC révoqué perd l'accès en quelques secondes.</p>
+          </article>
+          <article class="carte apparait">
+            <div class="icone"><svg><use href="/site/assets/icones.svg#archive"/></svg></div>
+            <h3>Sauvegardes chiffrées</h3>
+            <p>Vos données sont sauvegardées toutes les heures et chaque nuit, chiffrées, et la restauration est vérifiée chaque mois.</p>
+          </article>
+          <article class="carte apparait delai-1">
+            <div class="icone"><svg><use href="/site/assets/icones.svg#journal"/></svg></div>
+            <h3>Traçabilité</h3>
+            <p>Connexions, changements de sécurité et décisions importantes sont inscrits dans un journal qui ne peut pas être modifié.</p>
+          </article>
+          <article class="carte apparait delai-2">
+            <div class="icone"><svg><use href="/site/assets/icones.svg#equipe"/></svg></div>
+            <h3>Vos données vous appartiennent</h3>
+            <p>Exportez vos données quand vous voulez. Une demande de suppression du compte reste annulable pendant un délai de sécurité.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= Tarifs (réglés dans Management) ================= -->
+    <section class="section" id="tarifs">
+      <div class="conteneur">
+        <div class="entete-section centre apparait">
+          <span class="etiquette">Tarifs</span>
+          <h2 class="titre-section">Une offre pour <span class="or">chaque besoin</span>.</h2>
+          <p class="texte-section">Commencez petit, grandissez sans changer d'outil. Chaque offre comprend votre espace Mbiling, vos agents et l'intelligence artificielle.</p>
+        </div>
+        <div data-tarifs class="apparait"><div class="tarifs-vide">Chargement des offres…</div></div>
+        <p style="text-align:center;margin-top:1.6rem"><a class="lien-fleche" href="/tarifs">Comparer toutes les offres <svg><use href="/site/assets/icones.svg#fleche"/></svg></a></p>
+      </div>
+    </section>
+
+    <!-- ================= FAQ ================= -->
+    <section class="section" id="faq">
+      <div class="conteneur">
+        <div class="entete-section centre apparait">
+          <span class="etiquette">Questions fréquentes</span>
+          <h2 class="titre-section">Tout ce que vous voulez savoir.</h2>
+        </div>
+        <div class="faq apparait">
+          <details><summary>Qu'est-ce que Mbiling, exactement ?</summary><p>Mbiling vous donne des agents d'intelligence artificielle qui travaillent pour vous : ils comprennent vos demandes en langage courant, s'en souviennent, apprennent votre façon de faire et agissent, sur le web, sur vos messageries et sur votre PC. Ils vivent dans votre espace Mbiling, dans le cloud, toujours disponibles.</p></details>
+          <details><summary>Dois-je installer quelque chose ?</summary><p>Non, pour commencer : Mbiling Web fonctionne dans votre navigateur. Installez Mbiling Desktop sur Windows seulement si vous voulez que vos agents travaillent sur votre ordinateur (fichiers, commandes, navigateur).</p></details>
+          <details><summary>Comment parler à mes agents ?</summary><p>Dans Mbiling Web, dans Mbiling Desktop, dans votre terminal avec Mbiling CLI, ou depuis Telegram, WhatsApp, Slack et Discord une fois votre bot branché. Où que vous écriviez, c'est le même agent avec la même mémoire.</p></details>
+          <details><summary>L'agent peut-il faire n'importe quoi sur mon PC ?</summary><p>Non. Il agit uniquement quand Mbiling Desktop est connecté, et les actions risquées attendent votre accord. Votre organisation peut exiger un accord pour toute écriture, couper la vue en direct, et vous pouvez retirer l'accès d'un PC à tout moment depuis « Mes appareils ».</p></details>
+          <details><summary>Mes données sont-elles en sécurité ?</summary><p>Chaque organisation dispose d'un espace isolé. Les connexions sont chiffrées, la double authentification est disponible, et vos données sont sauvegardées et chiffrées chaque heure et chaque nuit. Vous pouvez exporter vos données ou demander la suppression de votre compte.</p></details>
+          <details><summary>Faut-il un abonnement à une IA ?</summary><p>Non : l'intelligence artificielle est comprise dans votre offre, avec un volume de crédits par mois. Vous voyez votre consommation dans le Centre de contrôle et êtes prévenu avant d'atteindre la limite.</p></details>
+          <details><summary>Que se passe-t-il si j'atteins la limite de mon offre ?</summary><p>Vous recevez une alerte avant d'y arriver. À la limite, l'agent termine proprement ce qu'il est en train de faire, puis attend le mois suivant ou un changement d'offre. Rien n'est perdu.</p></details>
+          <details><summary>Mes agents travaillent-ils quand mon PC est éteint ?</summary><p>Oui pour tout ce qui se passe dans le cloud : messageries, recherches, tâches planifiées, rédaction. Seules les actions sur votre ordinateur demandent qu'il soit allumé avec Mbiling Desktop connecté.</p></details>
+          <details><summary>Puis-je arrêter quand je veux ?</summary><p>Oui. Votre espace et vos données sont conservés pendant un délai défini dans les conditions de l'offre, et vous pouvez les exporter.</p></details>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= Appel final ================= -->
+    <section class="section" style="padding-top:0">
+      <div class="conteneur">
+        <div class="appel apparait">
+          <img src="/site/assets/mbiling-320.png" alt="" width="96" height="96">
+          <h2 class="titre-section">Votre première équipe d'agents<br><span class="or">vous attend</span>.</h2>
+          <p class="texte-section" style="max-width:36rem;margin-inline:auto">Créez votre espace, confiez une première tâche, et regardez-la se faire.</p>
+          <div class="hero-actions">
+            <a class="bouton bouton-or bouton-grand" href="/login" data-lien-commencer data-libelle-commencer="Créer mon espace" data-libelle-ferme="Accéder à Mbiling">Créer mon espace</a>
+            <a class="bouton bouton-ligne bouton-grand" href="/tarifs">Voir les tarifs</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="pied">
+    <div class="conteneur">
+      <div class="colonnes">
+        <div>
+          <a class="marque" href="/"><img src="/site/assets/mbiling-80.png" alt="" width="38" height="38"><b>Mbiling</b></a>
+          <p class="devise">Des agents IA qui travaillent pour vous, sur votre PC comme dans le cloud.</p>
+        </div>
+        <div><h4>Produit</h4><ul>
+          <li><a href="/#fonctionnalites">Fonctionnalités</a></li>
+          <li><a href="/#controle">Centre de contrôle</a></li>
+          <li><a href="/#messageries">Messageries</a></li>
+          <li><a href="/tarifs">Tarifs</a></li>
+        </ul></div>
+        <div><h4>Applications</h4><ul>
+          <li><a href="/login">Mbiling Web</a></li>
+          <li><a href="/telecharger">Mbiling Desktop</a></li>
+          <li><a href="/telecharger#cli">Mbiling CLI</a></li>
+          <li><a href="/etat">État des services</a></li>
+        </ul></div>
+        <div><h4>Compte</h4><ul>
+          <li><a href="/login">Se connecter</a></li>
+          <li><a href="/compte">Mon compte</a></li>
+          <li><a href="/#faq">Questions fréquentes</a></li>
+          <li><a href="#" data-contact hidden>Nous écrire</a></li>
+        </ul></div>
+        <div><h4>Légal</h4><ul>
+          <li><a href="/mentions-legales">Mentions légales</a></li>
+          <li><a href="/confidentialite">Confidentialité</a></li>
+          <li><a href="/conditions">Conditions d'utilisation</a></li>
+        </ul></div>
+      </div>
+      <div class="bas-pied">
+        <span>© <span id="annee">2026</span> Mbiling. Tous droits réservés.</span>
+        <div class="reseaux" data-reseaux></div>
+      </div>
+    </div>
+  </footer>
+  <script src="/site/assets/site.js?v=118f21bf79" defer></script>
+</body>
+</html>

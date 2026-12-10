@@ -97,7 +97,7 @@ export function ModelPickerDialog(props: Props) {
     loader,
     onApply,
     onClose,
-    title = "Switch Model",
+    title = "Changer de modèle",
     alwaysGlobal = false,
     currentAssignment,
   } = props;
@@ -293,7 +293,7 @@ export function ModelPickerDialog(props: Props) {
             message:
               result.confirm_message ||
               result.warning ||
-              "This model has unusually high known pricing.",
+              "Ce modèle a un tarif connu inhabituellement élevé.",
           });
           return;
         }
@@ -321,7 +321,7 @@ export function ModelPickerDialog(props: Props) {
             message:
               result.confirm_message ||
               result.warning ||
-              "This model has unusually high known pricing.",
+              "Ce modèle a un tarif connu inhabituellement élevé.",
           });
           return;
         }
@@ -358,13 +358,13 @@ export function ModelPickerDialog(props: Props) {
       aria-modal="true"
       aria-labelledby="model-picker-title"
     >
-      <div className={cn(themedBody, "relative w-full max-w-3xl max-h-[80vh] border border-border bg-card shadow-2xl flex flex-col")}>
+      <div className={cn(themedBody, "relative w-full max-w-3xl max-h-[80vh] overflow-hidden rounded-xl border border-border bg-card shadow-2xl flex flex-col")}>
         <Button
           ghost
           size="icon"
           onClick={onClose}
           className="absolute right-2 top-2 text-muted-foreground hover:text-foreground"
-          aria-label="Close"
+          aria-label="Fermer"
         >
           <X />
         </Button>
@@ -372,12 +372,12 @@ export function ModelPickerDialog(props: Props) {
         <header className="p-5 pb-3 border-b border-border">
           <h2
             id="model-picker-title"
-            className="font-mondwest text-display text-base tracking-wider"
+            className="text-base font-semibold text-foreground"
           >
             {title}
           </h2>
-          <p className="text-xs text-muted-foreground mt-1 font-mono">
-            current:{" "}
+          <p className="text-xs text-muted-foreground mt-1">
+            Modèle actuel :{" "}
             {formatPickerCurrentLabel({
               model: currentModel,
               provider: currentProviderSlug,
@@ -390,7 +390,7 @@ export function ModelPickerDialog(props: Props) {
             <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               autoFocus
-              placeholder="Filter providers and models…"
+              placeholder="Rechercher un fournisseur ou un modèle…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className="pl-7 h-8 text-sm"
@@ -437,7 +437,7 @@ export function ModelPickerDialog(props: Props) {
         <footer className="border-t border-border p-3 flex items-center justify-between gap-3 flex-wrap">
           {alwaysGlobal ? (
             <span className="text-xs text-muted-foreground">
-              Saves to config.yaml — applies to new sessions.
+              Enregistré dans config.yaml : s'applique aux nouvelles conversations.
             </span>
           ) : (
             <div className="flex items-center gap-2">
@@ -450,10 +450,10 @@ export function ModelPickerDialog(props: Props) {
               />
 
               <Label
-                className="font-mondwest normal-case tracking-normal text-xs text-muted-foreground cursor-pointer"
+                className="normal-case tracking-normal text-xs text-muted-foreground cursor-pointer"
                 htmlFor="model-picker-persist-global"
               >
-                Persist globally (otherwise this session only)
+                Appliquer partout (sinon, cette conversation seulement)
               </Label>
             </div>
           )}
@@ -465,24 +465,24 @@ export function ModelPickerDialog(props: Props) {
               disabled={applying || loading || refreshing}
             >
               {refreshing ? <Spinner /> : <RefreshCw className="h-3.5 w-3.5" />}
-              Refresh Models
+              Actualiser les modèles
             </Button>
             <Button outlined onClick={onClose} disabled={applying}>
-              Cancel
+              Annuler
             </Button>
             <Button onClick={confirm} disabled={!canConfirm}>
-              {applying ? <Spinner /> : "Switch"}
+              {applying ? <Spinner /> : "Utiliser ce modèle"}
             </Button>
           </div>
         </footer>
       </div>
       <ConfirmDialog
         open={!!pendingConfirm}
-        title="Expensive Model Warning"
+        title="Modèle coûteux"
         description={pendingConfirm?.message}
         destructive
-        confirmLabel="Switch anyway"
-        cancelLabel="Cancel"
+        confirmLabel="Utiliser quand même"
+        cancelLabel="Annuler"
         loading={applying}
         onCancel={() => setPendingConfirm(null)}
         onConfirm={() => {
@@ -503,7 +503,7 @@ export function ModelPickerDialog(props: Props) {
 
 /** Empty picker: no key and no OAuth login anywhere. Points at the two in-app fixes. */
 export const NO_PROVIDERS_MESSAGE =
-  "No model providers are set up yet. Add an API key under Keys or sign in to a provider under Models to see models here.";
+  "Aucun fournisseur de modèles n'est encore configuré. Ajoutez une clé dans « Clés et secrets » ou connectez-vous à un fournisseur dans « Modèles » pour voir les modèles ici.";
 
 function ProviderColumn({
   loading,
@@ -531,7 +531,7 @@ function ProviderColumn({
     <div className="border-r border-border overflow-y-auto">
       {loading && (
         <div className="flex items-center gap-2 p-4 text-xs text-muted-foreground">
-          <Spinner className="text-xs" /> loading…
+          <Spinner className="text-xs" /> Chargement…
         </div>
       )}
 
@@ -540,16 +540,16 @@ function ProviderColumn({
       {!loading && !error && providers.length === 0 && (
         <div className="p-4 text-xs text-muted-foreground">
           {query || total > 0 ? (
-            <span className="italic">No providers match your search.</span>
+            <span>Aucun fournisseur ne correspond à votre recherche.</span>
           ) : (
             <div className="flex flex-col gap-2">
               <span>{NO_PROVIDERS_MESSAGE}</span>
               <div className="flex flex-wrap gap-2">
                 <Link to="/env" onClick={onClose} className="underline underline-offset-2 hover:text-foreground">
-                  Open Keys
+                  Ouvrir Clés et secrets
                 </Link>
                 <Link to="/models" onClick={onClose} className="underline underline-offset-2 hover:text-foreground">
-                  Sign in to a provider
+                  Se connecter à un fournisseur
                 </Link>
               </div>
             </div>
@@ -577,7 +577,7 @@ function ProviderColumn({
                 {isCurrentProvider && <CurrentTag />}
               </div>
               <div className="text-xs text-text-secondary font-mono truncate">
-                {p.slug} · {p.total_models ?? p.models?.length ?? 0} models
+                {p.slug} · {p.total_models ?? p.models?.length ?? 0} modèles
               </div>
             </div>
           </ListItem>
@@ -613,8 +613,8 @@ function ModelColumn({
   if (!provider) {
     return (
       <div className="overflow-y-auto">
-        <div className="p-4 text-xs text-muted-foreground italic">
-          pick a provider →
+        <div className="p-4 text-xs text-muted-foreground">
+          Choisissez un fournisseur à gauche.
         </div>
       </div>
     );
@@ -629,10 +629,10 @@ function ModelColumn({
       )}
 
       {models.length === 0 ? (
-        <div className="p-4 text-xs text-muted-foreground italic">
+        <div className="p-4 text-xs text-muted-foreground">
           {allModels.length
-            ? "no models match your filter"
-            : "no models listed for this provider"}
+            ? "Aucun modèle ne correspond à votre recherche."
+            : "Aucun modèle disponible pour ce fournisseur."}
         </div>
       ) : (
         models.map(({ model: m, positions }) => {
@@ -665,8 +665,8 @@ function ModelColumn({
 
 function CurrentTag() {
   return (
-    <span className="text-display text-xs tracking-wider text-primary shrink-0">
-      current
+    <span className="text-xs font-medium text-[var(--mb-accent-text)] shrink-0">
+      actuel
     </span>
   );
 }

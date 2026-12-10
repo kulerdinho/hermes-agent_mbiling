@@ -33,7 +33,7 @@ from starlette.concurrency import run_in_threadpool
 from mbiling_cli import webapp_sign_in
 from mbiling_cli.dashboard_auth import (
     get_provider, list_interactive_providers, list_providers, list_session_providers,
-    native_flow)
+    native_flow, retours_applis)
 from mbiling_cli.dashboard_auth import prefix as _prefix_mod
 from mbiling_cli.dashboard_auth.audit import AuditEvent, audit_log
 from mbiling_cli.dashboard_auth.base import (
@@ -249,6 +249,31 @@ async def auth_login(request: Request, provider: str, next: str = ""):
     return resp
 
 
+# --- Public: OIDC Back-Channel Logout 1.0 (IDP -> gateway) ------------------
+
+@router.post("/auth/backchannel-logout", name="auth_backchannel_logout")
+async def auth_backchannel_logout(request: Request):
+    """The IDP tells us a session is closed (device revoked, sign-out everywhere, password
+    changed). Public on purpose, like ``/api/cron/fire``: the IDP-signed logout token, checked by
+    the provider, is the security boundary. 200 once one provider accepted it, else 400."""
+    form = await request.form()
+    token = str(form.get("logout_token") or "")
+    entetes = {"Cache-Control": "no-store"}
+    if token:
+        for p in list_providers():
+            handler = getattr(p, "backchannel_logout", None)
+            if handler is None:
+                continue
+            try:
+                await run_in_threadpool(handler, token)
+            except InvalidCodeError:
+                continue
+            except ProviderError as e:
+                raise _http(503, f"Auth provider {str(e)!r} unreachable")
+            return JSONResponse({}, headers=entetes)
+    return JSONResponse({"error": "invalid_request"}, status_code=400, headers=entetes)
+
+
 # --- Public: RFC 8252 native-app authorization (system browser + loopback + PKCE)
 
 # RFC 8252 loopback IP literals -> their canonical URL authority spelling.
@@ -290,6 +315,14 @@ def _validate_loopback_redirect_uri(raw: str) -> str:
         raise _http(400, "native redirect_uri must use a canonical loopback authority")
     # scheme/netloc are already canonical and fragments rejected; only an empty path needs "/".
     return urlunparse(parsed._replace(path=parsed.path or "/"))
+
+
+def _validate_native_redirect_uri(raw: str) -> str:
+    """Mbiling: a phone app's return address listed in ``dashboard.oauth.retours_applis`` (exact
+    match), otherwise the canonical loopback URI of the desktop / CLI."""
+    if retours_applis.est_autorisee(raw):
+        return raw
+    return _validate_loopback_redirect_uri(raw)
 
 
 def _select_native_provider(provider: str):
@@ -349,7 +382,7 @@ async def auth_native_authorize(
         raise _http(400, "code_challenge_method must be S256")
     if not code_challenge:
         raise _http(400, "code_challenge required")
-    redirect_uri = _validate_loopback_redirect_uri(redirect_uri)
+    redirect_uri = _validate_native_redirect_uri(redirect_uri)
     p = _select_native_provider(provider)
     if p is None and not provider:
         candidates = list_interactive_providers()

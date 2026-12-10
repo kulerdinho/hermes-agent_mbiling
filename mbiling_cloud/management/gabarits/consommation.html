@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block titre %}Consommation{% endblock %}
+{% block contenu %}
+<h1>Consommation d'IA — {{ mois }}</h1>
+<p class="aide">Crédits d'IA utilisés ce mois par chaque organisation, comptés dans sa cellule. Quota atteint, les nouvelles
+demandes à l'agent sont refusées avec le message réglé plus bas ; une demande en cours se termine. Le quota se renouvelle le
+1er du mois ; il se règle par plan (écran Plans, « Crédits d'IA inclus par mois » ; vide : illimité).</p>
+{% if lignes is none %}
+<ul class="erreurs"><li>Orchestrateur injoignable : la consommation n'est pas disponible.</li></ul>
+{% else %}
+<table>
+  <thead><tr><th>Organisation</th><th>Plan</th><th>Crédits utilisés</th><th>Quota</th><th>Par agent</th><th>Par utilisateur</th><th>Coût estimé</th></tr></thead>
+  <tbody>
+  {% for l in lignes %}
+    <tr><td>{{ l.nom }}<br><small><code>{{ l.alias }}</code></small></td><td>{{ l.plan or "—" }}</td>
+    {% if l.mesure %}
+      <td>{{ l.mesure.credits }}{% if l.mesure.pourcent is not none %} <small>({{ l.mesure.pourcent }} %)</small>{% endif %}
+        {% if l.mesure.atteint %}<br><strong>Quota atteint</strong>{% endif %}</td>
+      <td>{{ l.mesure.quota if l.mesure.quota is not none else "illimité" }}</td>
+      <td>{% for a, n in l.mesure.credits_par_agent.items() %}{{ a }} : {{ n }}{% if not loop.last %}<br>{% endif %}{% else %}—{% endfor %}</td>
+      <td>{% for u, n in l.mesure.credits_par_utilisateur.items() %}{{ u }} : {{ n }}{% if not loop.last %}<br>{% endif %}{% else %}—{% endfor %}</td>
+      <td>{{ "%.2f"|format(l.mesure.cout_usd) }} $</td>
+    {% else %}
+      <td colspan="5" class="aide">Pas de mesure (cellule jamais allumée, ou cellule d'accueil).</td>
+    {% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+{% if session.peut("consommation.modifier") %}
+<h2 class="section">Réglages</h2>
+<form method="post" action="{{ P }}/consommation/reglages" class="formulaire">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <label>Jetons d'IA par crédit <input name="jetons_par_credit" inputmode="numeric" required value="{{ orch.jetons_par_credit }}">
+    <span class="aide">Jetons comptés : entrée, sortie, raisonnement et écriture du cache.</span></label>
+  <label>Alerte aux membres à (% du quota) <input name="alerte_pourcent" inputmode="numeric" required value="{{ reglages.alerte_pourcent }}">
+    <span class="aide">Un second email part quand le quota est atteint. Un email par seuil et par mois.</span></label>
+  <label>Message montré quand le quota est atteint <textarea name="quota_message" rows="2" maxlength="500" required>{{ orch.quota_message }}</textarea></label>
+  <button type="submit">Enregistrer</button>
+</form>
+
+<h2 class="section">Textes des alertes</h2>
+<p class="aide">Variables : {organisation}, {credits}, {quota}, {pourcent}.</p>
+<form method="post" action="{{ P }}/consommation/textes" class="formulaire">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  {% for cle, titre in (("alerte", "Seuil d'alerte"), ("atteint", "Quota atteint")) %}
+  <fieldset><legend>{{ titre }}</legend>
+    <label>Sujet <input name="{{ cle }}_sujet" maxlength="200" value="{{ textes.get(cle, {}).get('sujet', '') }}"></label>
+    <label>Corps <textarea name="{{ cle }}_corps" rows="6" maxlength="4000">{{ textes.get(cle, {}).get('corps', '') }}</textarea></label>
+  </fieldset>
+  {% endfor %}
+  <button type="submit">Enregistrer les textes</button>
+</form>
+{% endif %}
+{% endblock %}

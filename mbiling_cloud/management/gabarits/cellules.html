@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block titre %}Cellules{% endblock %}
+{% block contenu %}
+<h1>Cellules</h1>
+<p class="aide">Une cellule par organisation. Une cellule sans activité est mise en veille (données gardées) et se réveille seule à la
+prochaine requête de ses membres. La cellule d'accueil sert aussi la page de connexion : elle reste toujours allumée.</p>
+{% set modifiable = session.peut("cellules.modifier") %}
+{% set libelles = {"active": "Allumée", "veille": "En veille", "creation": "Création…", "reveil": "Réveil…", "erreur": "Erreur", "absente": "Absente"} %}
+<p><a class="bouton secondaire" href="{{ P }}/cellules/toutes/imposes">Réglages imposés à toutes les organisations</a></p>
+<table>
+  <thead><tr><th>Organisation</th><th>État</th><th>Dernière activité</th><th>Membres</th>{% if modifiable %}<th>Actions</th>{% endif %}</tr></thead>
+  <tbody>
+  {% for c in cellules %}
+    <tr>
+      <td><strong>{{ c.nom }}</strong><br><code>{{ c.alias }}</code>{% if c.accueil %} · accueil{% endif %}{% if c.toujours_active %} · toujours active{% endif %}
+        <br><a href="{{ P }}/cellules/{{ c.alias }}/imposes">Réglages imposés</a>
+        {% if c.plan is defined %}<br>Plan : <strong>{{ c.plan or "—" }}</strong>{% if not c.plan_propre %} (par défaut){% endif %}
+        {% if session.peut("plans.modifier") %}<a href="{{ P }}/plans#organisations">changer</a>{% endif %}{% endif %}</td>
+      <td>{% if c.etat == "active" %}<span class="ok">{{ libelles[c.etat] }}</span>{% elif c.etat == "erreur" %}<span class="erreurs">{{ libelles[c.etat] }}</span>{% else %}{{ libelles.get(c.etat, c.etat) }}{% endif %}
+        {% if c.erreur %}<br><small>{{ c.erreur }}</small>{% endif %}</td>
+      <td>{{ c.activite | date }}</td>
+      <td>{{ c.membres }}{% if c.membres_liste %}<ul>{% for m in c.membres_liste[:50] %}<li>{{ emails.get(m.sub, m.sub) }}</li>{% endfor %}</ul>{% endif %}</td>
+      {% if modifiable %}
+      <td>
+        {% if not c.accueil %}
+        {% if c.etat == "active" %}
+        <form method="post" action="{{ P }}/cellules/{{ c.alias }}/endormir"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button type="submit" class="bouton secondaire">Mettre en veille</button></form>
+        {% else %}
+        <form method="post" action="{{ P }}/cellules/{{ c.alias }}/reveiller"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button type="submit" class="bouton secondaire">Réveiller</button></form>
+        {% endif %}
+        <form method="post" action="{{ P }}/cellules/{{ c.alias }}/toujours"><input type="hidden" name="csrf" value="{{ session.csrf }}">
+          <input type="hidden" name="active" value="{{ 'non' if c.toujours_active else 'oui' }}">
+          <button type="submit" class="bouton secondaire">{{ "Autoriser la veille" if c.toujours_active else "Toujours active" }}</button></form>
+        <form method="post" action="{{ P }}/cellules/{{ c.alias }}/supprimer"><input type="hidden" name="csrf" value="{{ session.csrf }}">
+          <input name="confirmation" placeholder="écrire {{ c.alias }}" autocomplete="off" required>
+          <button type="submit" class="bouton secondaire">Supprimer</button></form>
+        {% endif %}
+      </td>
+      {% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="aide">Supprimer une cellule arrête son conteneur, archive ses données dans les sauvegardes du serveur, puis les efface. Les comptes de ses membres sont gardés :
+ils reçoivent une nouvelle organisation à leur prochaine requête, selon l'affectation ci-dessous.</p>
+
+{% if modifiable %}
+<h2 class="section">Créer une organisation</h2>
+<form method="post" action="{{ P }}/cellules/nouvelle" class="formulaire">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <label>Nom de l'organisation <input name="nom" required maxlength="120" placeholder="ex. Cabinet Dupont"></label>
+  <button type="submit">Créer</button>
+</form>
+
+<h2 class="section">Rattacher un compte à une organisation</h2>
+<form method="post" action="{{ P }}/cellules/rattacher" class="formulaire">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <label>Adresse email du compte <input name="email" type="email" required></label>
+  <label>Organisation
+    <select name="organisation">{% for c in cellules %}<option value="{{ c.alias }}">{{ c.nom }} ({{ c.alias }})</option>{% endfor %}</select>
+  </label>
+  <button type="submit">Rattacher</button>
+</form>
+{% endif %}
+
+<h2 class="section">Réglages</h2>
+<form method="post" action="{{ P }}/cellules/reglages" class="formulaire">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <label>Affectation des nouveaux comptes
+    <select name="affectation" {% if not modifiable %}disabled{% endif %}>
+      <option value="defaut" {% if reglages.affectation == "defaut" %}selected{% endif %}>Rejoindre l'organisation par défaut</option>
+      <option value="personnelle" {% if reglages.affectation == "personnelle" %}selected{% endif %}>Un espace personnel (sa propre cellule) par compte</option>
+    </select>
+    <span class="aide">Tant que toutes les cellules utilisent la même clé d'IA de test, gardez « organisation par défaut ».</span>
+  </label>
+  <label>Organisation par défaut
+    <select name="organisation_defaut" {% if not modifiable %}disabled{% endif %}>{% for c in cellules %}<option value="{{ c.alias }}" {% if c.alias == reglages.organisation_defaut %}selected{% endif %}>{{ c.nom }} ({{ c.alias }})</option>{% endfor %}</select>
+  </label>
+  <label>Mise en veille après (minutes sans requête)
+    <input name="veille_minutes" inputmode="numeric" required value="{{ reglages.veille_minutes }}" {% if not modifiable %}disabled{% endif %}>
+    <span class="aide">Une discussion ouverte sans aucune requête ne compte pas comme activité ; les tâches planifiées d'une cellule en veille ne tournent pas.</span>
+  </label>
+  <label>Cellules allumées en même temps, au plus (hors accueil)
+    <input name="cellules_actives_max" inputmode="numeric" required value="{{ reglages.cellules_actives_max }}" {% if not modifiable %}disabled{% endif %}>
+    <span class="aide">Au-delà, la moins récemment utilisée est mise en veille pour en réveiller une autre.</span>
+  </label>
+  <label>Attente d'un réveil avant la page « Votre espace démarre » (secondes)
+    <input name="demarrage_secondes" inputmode="numeric" required value="{{ reglages.demarrage_secondes }}" {% if not modifiable %}disabled{% endif %}>
+  </label>
+  <label>Mémoire d'une nouvelle cellule (ex. 1g, 768m)
+    <input name="memoire" required value="{{ reglages.memoire }}" {% if not modifiable %}disabled{% endif %}>
+  </label>
+  <label>CPU d'une nouvelle cellule
+    <input name="cpu" inputmode="decimal" required value="{{ reglages.cpu }}" {% if not modifiable %}disabled{% endif %}>
+    <span class="aide">Mémoire et CPU s'appliquent aux cellules créées ensuite.</span>
+  </label>
+  {% if modifiable %}<button type="submit">Enregistrer</button>{% endif %}
+</form>
+{% endblock %}

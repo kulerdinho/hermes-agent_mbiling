@@ -1205,6 +1205,7 @@ export const en: Translations = {
     },
     about: { updates: 'Updates', channel: enUpdateChannel },
     config: {
+      managedByAdmin: 'Set by your Mbiling administrator',
       minimizeToTrayTitle: 'Minimize to tray',
       minimizeToTrayDesc:
         'Minimize windows or close the main window to hide them in the system tray (menu bar on macOS) and keep Mbiling running. Use Quit Mbiling from the tray menu or Cmd+Q to exit. Off by default; applies only to this device.',

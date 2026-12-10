@@ -40,7 +40,8 @@ import { queryClient } from './lib/query-client'
 import { installRendererAnimationPauseState } from './lib/renderer-loop-pause'
 import { installSelectionCopyColorGuard } from './lib/selection-copy-colors'
 import { isTransparentWindow } from './lib/transparent-windows'
-import { startUiPreferencesSync } from './lib/ui-preferences/sync'
+import { connectionAwareUiPreferences } from './lib/ui-preferences/cloud-bridge'
+import { startUiPreferencesSync, type UiPreferencesBridge } from './lib/ui-preferences/sync'
 import { installBrowserTabTitle } from './store/browser-tab-title'
 import { ThemeProvider } from './themes/context'
 
@@ -51,8 +52,9 @@ installClipboardShim()
 installSelectionCopyColorGuard()
 // Browser host only: the tab carries session status while the user is away.
 installBrowserTabTitle()
-// One preferences store per machine, shared by native Desktop and its Webapp (#145213).
-startUiPreferencesSync(window.mbilingDesktop?.uiPreferences)
+// One preferences store per machine, shared by native Desktop and its Webapp (#145213); once
+// connected to a Mbiling cloud cell, the signed-in account's store on that cell instead.
+startUiPreferencesSync(uiPreferencesBridge())
 // Mbiling user builds: settings navigation, search and the palette hide every connection option.
 void accountOnlyBuild()
 
@@ -129,4 +131,20 @@ if (winParam === 'overlay') {
       </RootErrorBoundary>
     </StrictMode>
   )
+}
+
+function uiPreferencesBridge(): undefined | UiPreferencesBridge {
+  const desktop = window.mbilingDesktop
+  const native = desktop?.uiPreferences
+
+  // The browser host already talks to the server that serves it.
+  if (!desktop || !native || document.documentElement.dataset.mbilingDesktopHost === 'browser') {
+    return native
+  }
+
+  return connectionAwareUiPreferences({
+    api: request => desktop.api(request),
+    isRemote: () => desktop.getConnection().then(connection => connection?.mode === 'remote'),
+    native
+  })
 }

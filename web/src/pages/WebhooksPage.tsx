@@ -47,8 +47,8 @@ function CopyButton({ value }: { value: string }) {
     <Button
       ghost
       size="icon"
-      title="Copy"
-      aria-label="Copy"
+      title={copied ? "Copié" : "Copier"}
+      aria-label={copied ? "Copié" : "Copier"}
       onClick={handleCopy}
       className="text-muted-foreground hover:text-foreground"
     >
@@ -95,7 +95,12 @@ export default function WebhooksPage() {
     return api
       .getWebhooks()
       .then(setData)
-      .catch(() => showToast("Failed to load webhooks", "error"))
+      .catch(() =>
+        showToast(
+          "Impossible de charger les webhooks. Actualisez la page pour réessayer.",
+          "error",
+        ),
+      )
       .finally(() => setLoading(false));
   }, [showToast]);
 
@@ -112,9 +117,9 @@ export default function WebhooksPage() {
         if (st.exit_code !== 0 && st.exit_code !== null) {
           setRestartMessage(null);
           setRestartNeeded(true);
-          setRestartError(`Gateway restart failed with exit ${st.exit_code}.`);
+          setRestartError(`Échec du redémarrage de la passerelle (code ${st.exit_code}). Redémarrez-la avec le bouton ci-contre.`);
           showToast(
-            `Gateway restart failed (exit ${st.exit_code}) — restart manually`,
+            `Échec du redémarrage de la passerelle (code ${st.exit_code}). Redémarrez-la manuellement.`,
             "error",
           );
         } else {
@@ -136,14 +141,14 @@ export default function WebhooksPage() {
       await api.restartGateway();
       setRestartNeeded(false);
       setRestartError(null);
-      setRestartMessage("Gateway restarting…");
-      showToast("Gateway restarting…", "success");
+      setRestartMessage("Redémarrage de la passerelle…");
+      showToast("Redémarrage de la passerelle…", "success");
       setTimeout(() => void loadWebhooks(), 4000);
       void watchRestartOutcome();
     } catch (e) {
       setRestartNeeded(true);
       setRestartError(errorMessage(e));
-      showToast(`Failed to restart: ${errorMessage(e)}`, "error");
+      showToast(`Échec du redémarrage : ${errorMessage(e)}`, "error");
     } finally {
       setRestarting(false);
     }
@@ -157,19 +162,19 @@ export default function WebhooksPage() {
       const result = await api.enableWebhooks();
       await loadWebhooks();
       if (result.restart_started) {
-        setRestartMessage("Webhooks enabled; gateway restarting…");
-        showToast("Webhooks enabled; gateway restarting…", "success");
+        setRestartMessage("Webhooks activés ; redémarrage de la passerelle…");
+        showToast("Webhooks activés ; redémarrage de la passerelle…", "success");
         setTimeout(() => void loadWebhooks(), 4000);
         void watchRestartOutcome();
       } else {
-        const detail = result.restart_error ? `: ${result.restart_error}` : ".";
+        const detail = result.restart_error ? ` : ${result.restart_error}` : ".";
         setRestartMessage(null);
         setRestartNeeded(true);
-        setRestartError(`Gateway restart failed${detail}`);
-        showToast(`Webhooks enabled; gateway restart failed${detail}`, "error");
+        setRestartError(`Échec du redémarrage de la passerelle${detail}`);
+        showToast(`Webhooks activés, mais le redémarrage de la passerelle a échoué${detail}`, "error");
       }
     } catch (e) {
-      showToast(`Failed to enable webhooks: ${errorMessage(e)}`, "error");
+      showToast(`Impossible d'activer les webhooks : ${errorMessage(e)}`, "error");
     } finally {
       setEnabling(false);
     }
@@ -186,7 +191,7 @@ export default function WebhooksPage() {
 
   const handleCreate = async () => {
     if (!name.trim()) {
-      showToast("Name required", "error");
+      showToast("Saisissez un nom pour le webhook.", "error");
       return;
     }
     setCreating(true);
@@ -203,12 +208,12 @@ export default function WebhooksPage() {
         deliver_only: deliverOnly,
         prompt: prompt.trim() || undefined,
       });
-      showToast("Created ✓", "success");
+      showToast("Webhook créé", "success");
       setCreated({ url: res.url, secret: res.secret });
       resetForm();
       loadWebhooks();
     } catch (e) {
-      showToast(`Failed to create: ${errorMessage(e)}`, "error");
+      showToast(`Impossible de créer le webhook : ${errorMessage(e)}`, "error");
     } finally {
       setCreating(false);
     }
@@ -222,12 +227,12 @@ export default function WebhooksPage() {
       try {
         await api.setWebhookEnabled(subName, nextEnabled);
         showToast(
-          nextEnabled ? `Enabled: "${subName}"` : `Disabled: "${subName}"`,
+          nextEnabled ? `Webhook activé : « ${subName} »` : `Webhook désactivé : « ${subName} »`,
           "success",
         );
         loadWebhooks();
       } catch (e) {
-        showToast(`Error: ${errorMessage(e)}`, "error");
+        showToast(`Erreur : ${errorMessage(e)}`, "error");
       } finally {
         setTogglingName(null);
       }
@@ -240,10 +245,10 @@ export default function WebhooksPage() {
       async (name: string) => {
         try {
           await api.deleteWebhook(name);
-          showToast(`Deleted: "${name}"`, "success");
+          showToast(`Webhook supprimé : « ${name} »`, "success");
           loadWebhooks();
         } catch (e) {
-          showToast(`Error: ${errorMessage(e)}`, "error");
+          showToast(`Erreur : ${errorMessage(e)}`, "error");
           throw e;
         }
       },
@@ -251,11 +256,10 @@ export default function WebhooksPage() {
     ),
   });
 
-  // Put "New subscription" button in page header
+  // Put the "new webhook" button in the page header
   useLayoutEffect(() => {
     setEnd(
       <Button
-        className="uppercase"
         size="sm"
         disabled={!enabled || enabling}
         prefix={<Plus />}
@@ -264,7 +268,7 @@ export default function WebhooksPage() {
           setCreateModalOpen(true);
         }}
       >
-        New subscription
+        Ajouter un webhook
       </Button>,
     );
     return () => {
@@ -290,11 +294,11 @@ export default function WebhooksPage() {
         open={webhookDelete.isOpen}
         onCancel={webhookDelete.cancel}
         onConfirm={webhookDelete.confirm}
-        title="Delete webhook"
+        title="Supprimer le webhook"
         description={
           pendingName
-            ? `"${pendingName}" — this will permanently remove this webhook subscription.`
-            : "This will permanently remove this webhook subscription."
+            ? `Le webhook « ${pendingName} » sera supprimé définitivement. Les appels vers son URL seront refusés.`
+            : "Ce webhook sera supprimé définitivement. Les appels vers son URL seront refusés."
         }
         loading={webhookDelete.isDeleting}
       />
@@ -315,7 +319,7 @@ export default function WebhooksPage() {
               size="icon"
               onClick={closeCreateModal}
               className="absolute right-2 top-2 text-muted-foreground hover:text-foreground"
-              aria-label="Close"
+              aria-label="Fermer"
             >
               <X />
             </Button>
@@ -325,19 +329,19 @@ export default function WebhooksPage() {
                 id="create-webhook-title"
                 className="font-mondwest text-display text-base tracking-wider"
               >
-                New subscription
+                Nouveau webhook
               </h2>
             </header>
 
             {created ? (
               <div className="p-5 grid gap-4">
                 <p className="text-sm text-muted-foreground">
-                  Subscription created. Copy the secret now — it is only shown
-                  once.
+                  Webhook créé. Copiez le secret maintenant : il ne sera plus
+                  affiché.
                 </p>
 
                 <div className="grid gap-2">
-                  <Label>Webhook URL</Label>
+                  <Label>URL du webhook</Label>
                   <div className="flex items-center gap-2 border border-border bg-background/40 px-3 py-2">
                     <span className="flex-1 min-w-0 truncate font-mono text-xs">
                       {created.url}
@@ -347,7 +351,7 @@ export default function WebhooksPage() {
                 </div>
 
                 <div className="grid gap-2">
-                  <Label>Secret (shown once)</Label>
+                  <Label>Secret (affiché une seule fois)</Label>
                   <div className="flex items-center gap-2 border border-warning/40 bg-warning/10 px-3 py-2">
                     <span className="flex-1 min-w-0 truncate font-mono text-xs">
                       {created.secret}
@@ -358,22 +362,21 @@ export default function WebhooksPage() {
 
                 <div className="flex justify-end">
                   <Button
-                    className="uppercase"
                     size="sm"
                     onClick={closeCreateModal}
                   >
-                    Done
+                    Terminé
                   </Button>
                 </div>
               </div>
             ) : (
               <div className="p-5 grid gap-4">
                 <div className="grid gap-2">
-                  <Label htmlFor="webhook-name">Name</Label>
+                  <Label htmlFor="webhook-name">Nom</Label>
                   <Input
                     id="webhook-name"
                     autoFocus
-                    placeholder="e.g. github-push"
+                    placeholder="ex. github-push"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                   />
@@ -383,17 +386,17 @@ export default function WebhooksPage() {
                   <Label htmlFor="webhook-description">Description</Label>
                   <Input
                     id="webhook-description"
-                    placeholder="What this webhook does (optional)"
+                    placeholder="Ce que fait ce webhook (facultatif)"
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                   />
                 </div>
 
                 <div className="grid gap-2">
-                  <Label htmlFor="webhook-events">Events</Label>
+                  <Label htmlFor="webhook-events">Événements</Label>
                   <Input
                     id="webhook-events"
-                    placeholder="comma-separated, leave empty for all"
+                    placeholder="séparés par des virgules ; vide = tous"
                     value={events}
                     onChange={(e) => setEvents(e.target.value)}
                   />
@@ -401,25 +404,25 @@ export default function WebhooksPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="grid gap-2">
-                    <Label htmlFor="webhook-deliver">Deliver to</Label>
+                    <Label htmlFor="webhook-deliver">Livrer vers</Label>
                     <Select
                       id="webhook-deliver"
                       value={deliver}
                       onValueChange={(v) => setDeliver(v)}
                     >
-                      <SelectOption value="log">Log</SelectOption>
+                      <SelectOption value="log">Journaux</SelectOption>
                       <SelectOption value="telegram">Telegram</SelectOption>
                       <SelectOption value="discord">Discord</SelectOption>
                       <SelectOption value="slack">Slack</SelectOption>
-                      <SelectOption value="email">Email</SelectOption>
+                      <SelectOption value="email">E-mail</SelectOption>
                       <SelectOption value="github_comment">
-                        GitHub comment
+                        Commentaire GitHub
                       </SelectOption>
                     </Select>
                   </div>
 
                   <div className="grid gap-2">
-                    <Label htmlFor="webhook-deliver-only">Deliver only</Label>
+                    <Label htmlFor="webhook-deliver-only">Livraison directe</Label>
                     <label className="flex items-center gap-2 text-sm text-muted-foreground h-9">
                       <input
                         id="webhook-deliver-only"
@@ -427,7 +430,7 @@ export default function WebhooksPage() {
                         checked={deliverOnly}
                         onChange={(e) => setDeliverOnly(e.target.checked)}
                       />
-                      Skip the agent, deliver payload directly
+                      Ne pas passer par l'agent : livrer le contenu tel quel
                     </label>
                   </div>
                 </div>
@@ -437,7 +440,7 @@ export default function WebhooksPage() {
                   <textarea
                     id="webhook-prompt"
                     className="flex min-h-[80px] w-full border border-border bg-background/40 px-3 py-2 text-sm font-courier shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30 focus-visible:border-foreground/25"
-                    placeholder="Instructions for the agent when this webhook fires (optional)"
+                    placeholder="Consignes pour l'agent quand ce webhook se déclenche (facultatif)"
                     value={prompt}
                     onChange={(e) => setPrompt(e.target.value)}
                   />
@@ -445,13 +448,12 @@ export default function WebhooksPage() {
 
                 <div className="flex justify-end">
                   <Button
-                    className="uppercase"
                     size="sm"
                     onClick={handleCreate}
                     disabled={creating}
                     prefix={creating ? <Spinner /> : undefined}
                   >
-                    {creating ? "Creating…" : "Create"}
+                    {creating ? "Création…" : "Créer le webhook"}
                   </Button>
                 </div>
               </div>
@@ -466,23 +468,23 @@ export default function WebhooksPage() {
             <div className="flex items-start gap-3">
               <Webhook className="h-5 w-5 shrink-0 text-warning" />
               <div className="flex flex-col gap-1">
-                <span className="font-medium">Webhook receiver disabled</span>
+                <span className="font-medium">Réception des webhooks désactivée</span>
                 <span className="text-muted-foreground">
-                  Webhooks are their own gateway platform. Enable them here to
-                  accept incoming HTTP events; chat channels are only needed
-                  when a subscription delivers to Telegram, Discord, Slack, or
-                  another channel.
+                  Les webhooks ont leur propre récepteur dans la passerelle.
+                  Activez-les ici pour accepter les événements HTTP entrants. Une
+                  messagerie n'est utile que si un webhook livre vers Telegram,
+                  Discord, Slack ou une autre messagerie.
                 </span>
               </div>
             </div>
             <Button
               size="sm"
-              className="uppercase shrink-0"
+              className="shrink-0"
               onClick={handleEnableWebhooks}
               disabled={enabling}
               prefix={enabling ? <Spinner /> : <Webhook className="h-4 w-4" />}
             >
-              {enabling ? "Enabling…" : "Enable webhooks"}
+              {enabling ? "Activation…" : "Activer les webhooks"}
             </Button>
           </CardContent>
         </Card>
@@ -504,17 +506,17 @@ export default function WebhooksPage() {
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
               <span>
                 {restartError ??
-                  "Webhooks are enabled, but the gateway still needs a restart before the receiver can come online."}
+                  "Les webhooks sont activés, mais la passerelle doit redémarrer pour que le récepteur soit en ligne."}
               </span>
             </div>
             <Button
               size="sm"
-              className="uppercase shrink-0"
+              className="shrink-0"
               onClick={handleRestart}
               disabled={restarting}
               prefix={restarting ? <Spinner /> : <RotateCw className="h-4 w-4" />}
             >
-              {restarting ? "Restarting…" : "Restart gateway"}
+              {restarting ? "Redémarrage…" : "Redémarrer la passerelle"}
             </Button>
           </CardContent>
         </Card>
@@ -526,35 +528,60 @@ export default function WebhooksPage() {
           className="flex items-center gap-2 text-muted-foreground"
         >
           <Webhook className="h-4 w-4" />
-          Subscriptions ({subscriptions.length})
+          Webhooks ({subscriptions.length})
         </H2>
 
         <p className="text-xs text-muted-foreground -mt-1">
-          Subscription changes hot-reload once the webhook receiver is running.
-          Disabled subscriptions reject incoming events.
+          Les modifications s'appliquent à chaud dès que le récepteur est en
+          marche. Un webhook désactivé refuse les événements entrants.
         </p>
 
         {subscriptions.length === 0 && (
-          <Card>
-            <CardContent className="py-8 text-center text-sm text-muted-foreground">
-              No webhook subscriptions yet.
-            </CardContent>
-          </Card>
+          <div className="mb-card flex flex-col items-center gap-3 px-4 py-10 text-center">
+            <Webhook className="h-6 w-6 text-muted-foreground" />
+            <p className="max-w-md text-sm text-muted-foreground">
+              {enabled
+                ? "Aucun webhook pour l'instant. Ajoutez-en un pour que votre agent réagisse aux événements d'un service externe (GitHub, formulaire, alerte…)."
+                : "Aucun webhook pour l'instant. Activez d'abord la réception des webhooks, puis ajoutez-en un."}
+            </p>
+            {enabled && (
+              <Button
+                size="sm"
+                prefix={<Plus className="h-4 w-4" />}
+                onClick={() => {
+                  setCreated(null);
+                  setCreateModalOpen(true);
+                }}
+              >
+                Ajouter un webhook
+              </Button>
+            )}
+          </div>
         )}
 
         {subscriptions.map((sub: WebhookRoute) => (
-          <Card key={sub.name}>
-            <CardContent className="flex items-start gap-4 py-4">
+          <section
+            key={sub.name}
+            className="mb-card flex items-start gap-4 p-4"
+            aria-label={sub.name}
+          >
               <div className={cn("flex-1 min-w-0", !sub.enabled && "opacity-60")}>
                 <div className="flex items-center gap-2 mb-1 flex-wrap">
-                  <span className="font-medium text-sm truncate">
+                  <span className="font-semibold text-sm truncate text-foreground">
                     {sub.name}
                   </span>
-                  <Badge tone="outline">{sub.deliver}</Badge>
+                  <span className="mb-chip h-6 text-xs">
+                    <span
+                      className="mb-dot"
+                      style={{ background: sub.enabled ? "var(--mb-ok)" : "var(--mb-warn)" }}
+                      aria-hidden="true"
+                    />
+                    {sub.enabled ? "Actif" : "Désactivé"}
+                  </span>
+                  <Badge tone="outline">Livraison : {sub.deliver}</Badge>
                   {sub.deliver_only && (
-                    <Badge tone="secondary">deliver only</Badge>
+                    <Badge tone="secondary">livraison directe</Badge>
                   )}
-                  {!sub.enabled && <Badge tone="warning">disabled</Badge>}
                 </div>
 
                 {sub.description && (
@@ -565,7 +592,7 @@ export default function WebhooksPage() {
 
                 <div className="flex items-center gap-1 flex-wrap mb-2">
                   {sub.events.length === 0 ? (
-                    <Badge tone="secondary">(all)</Badge>
+                    <Badge tone="secondary">tous les événements</Badge>
                   ) : (
                     sub.events.map((evt) => (
                       <Badge key={evt} tone="secondary">
@@ -587,25 +614,23 @@ export default function WebhooksPage() {
                 <Button
                   ghost
                   size="sm"
-                  className="uppercase"
                   disabled={togglingName === sub.name}
                   onClick={() => handleToggleEnabled(sub.name, !sub.enabled)}
                 >
-                  {sub.enabled ? "Disable" : "Enable"}
+                  {sub.enabled ? "Désactiver" : "Activer"}
                 </Button>
                 <Button
                   ghost
                   destructive
                   size="icon"
-                  title="Delete"
-                  aria-label="Delete"
+                  title="Supprimer"
+                  aria-label={`Supprimer le webhook ${sub.name}`}
                   onClick={() => webhookDelete.requestDelete(sub.name)}
                 >
                   <Trash2 />
                 </Button>
               </div>
-            </CardContent>
-          </Card>
+          </section>
         ))}
       </div>
     </div>

@@ -76,4 +76,9 @@ class FournisseurMains(TerminalEnvironmentProvider):
 
 
 def register(ctx) -> None:
+    from plugins.mbiling_mains.approbation import avant_outil
+
     ctx.register_terminal_environment_provider(FournisseurMains())
+    ctx.register_hook("pre_tool_call", avant_outil)  # niveau d'approbation imposé par l'organisation (1c.5)
+    from plugins.mbiling_mains.quota import avant_demande
+    ctx.register_hook("pre_llm_call", avant_demande)  # quota de crédits d'IA de l'organisation (1b.7)

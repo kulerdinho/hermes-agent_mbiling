@@ -131,10 +131,10 @@ function ToolCallBlock({
   }
 
   return (
-    <div className="mt-2 border border-warning/20 bg-warning/5">
+    <div className="mt-2 overflow-hidden rounded-lg border border-warning/20 bg-warning/5">
       <ListItem
         onClick={() => setOpen(!open)}
-        aria-label={`${open ? t.common.collapse : t.common.expand} tool call ${toolCall.function.name}`}
+        aria-label={`${open ? t.common.collapse : t.common.expand} l'appel d'outil ${toolCall.function.name}`}
         aria-expanded={open}
         className="px-3 py-2 text-xs text-warning hover:bg-warning/10 hover:text-warning"
       >
@@ -250,7 +250,7 @@ function MessageBubble({
     compaction: {
       bg: "bg-muted/50",
       text: "text-muted-foreground italic",
-      label: "Context handoff",
+      label: "Résumé de contexte",
     },
   };
 
@@ -313,7 +313,7 @@ function MessageBubble({
 
   return (
     <div
-      className={`${style.bg} p-3 ${isHit ? "ring-1 ring-warning/40" : ""}`}
+      className={`${style.bg} rounded-lg p-3 ${isHit ? "ring-1 ring-warning/40" : ""}`}
       data-search-hit={isHit || undefined}
     >
       <div className="flex items-center gap-2 mb-1">
@@ -473,8 +473,8 @@ function SessionRow({
         ghost
         size="icon"
         className="text-muted-foreground hover:text-foreground"
-        aria-label="Rename session"
-        title="Rename session"
+        aria-label="Renommer la conversation"
+        title="Renommer la conversation"
         onClick={(e) => {
           e.stopPropagation();
           setRenameValue(
@@ -492,8 +492,8 @@ function SessionRow({
         ghost
         size="icon"
         className="text-muted-foreground hover:text-foreground"
-        aria-label="Export session"
-        title="Export session JSON"
+        aria-label="Exporter la conversation"
+        title="Exporter la conversation (JSON)"
         onClick={(e) => {
           e.stopPropagation();
           onExport(session.id);
@@ -525,7 +525,7 @@ function SessionRow({
     ? "border-primary/40 bg-primary/[0.06]"
     : session.is_active
       ? "border-success/30 bg-success/[0.03]"
-      : "border-border";
+      : "border-border bg-card";
 
   // Clicking the checkbox must NOT toggle row expansion; selection and
   // expansion are independent gestures. We bind ``onClick`` directly on
@@ -542,7 +542,7 @@ function SessionRow({
 
   return (
     <div
-      className={`max-w-full min-w-0 overflow-hidden border transition-colors ${containerClasses}`}
+      className={`max-w-full min-w-0 overflow-hidden rounded-xl border transition-colors ${containerClasses}`}
     >
       <div
         className="flex cursor-pointer items-start gap-3 p-3 transition-colors hover:bg-secondary/30"
@@ -575,7 +575,7 @@ function SessionRow({
                         if (e.key === "Enter") void submitRename();
                         else if (e.key === "Escape") setRenaming(false);
                       }}
-                      placeholder="Session title"
+                      placeholder="Titre de la conversation"
                       className="h-7 min-w-0 flex-1 py-0 text-sm"
                       disabled={renameSaving}
                     />
@@ -583,8 +583,8 @@ function SessionRow({
                       ghost
                       size="icon"
                       className="text-muted-foreground hover:text-success"
-                      aria-label="Save title"
-                      title="Save title"
+                      aria-label="Enregistrer le titre"
+                      title="Enregistrer le titre"
                       disabled={renameSaving}
                       onClick={() => void submitRename()}
                     >
@@ -598,8 +598,8 @@ function SessionRow({
                       ghost
                       size="icon"
                       className="text-muted-foreground hover:text-foreground"
-                      aria-label="Cancel rename"
-                      title="Cancel rename"
+                      aria-label="Annuler le renommage"
+                      title="Annuler le renommage"
                       disabled={renameSaving}
                       onClick={() => setRenaming(false)}
                     >
@@ -799,6 +799,7 @@ export default function SessionsPage() {
   const { setAfterTitle, setEnd } = usePageHeader();
   const { activeAction, actionStatus, dismissLog } = useSystemActions();
   const resumeInChatEnabled = isDashboardEmbeddedChatEnabled();
+  const navigate = useNavigate();
   const selectedSources = sourceSelectionsByCategory[sessionCategory];
 
   const pinnedSourceSelections = useMemo(
@@ -881,14 +882,14 @@ export default function SessionsPage() {
   );
 
   const defaultSourceFilterLabel = useMemo(() => {
-    if (sessionCategory === "chats") return "Any chat source";
-    if (sessionCategory === "automation") return "Any automation source";
+    if (sessionCategory === "chats") return "Toutes les sources";
+    if (sessionCategory === "automation") return "Toutes les automatisations";
     return t.sessions.anySource;
   }, [sessionCategory, t.sessions.anySource]);
 
   const sourceMenuTitle = useMemo(() => {
-    if (sessionCategory === "chats") return "Chat sources";
-    if (sessionCategory === "automation") return "Automation sources";
+    if (sessionCategory === "chats") return "Sources des conversations";
+    if (sessionCategory === "automation") return "Sources des automatisations";
     return t.sessions.sourceFilter;
   }, [sessionCategory, t.sessions.sourceFilter]);
 
@@ -897,7 +898,7 @@ export default function SessionsPage() {
       return defaultSourceFilterLabel;
     }
     if (selectedSources.length === 0) {
-      return "No sources";
+      return "Aucune source";
     }
     if (selectedSources.length === 1) {
       return sourceLabel(selectedSources[0]);
@@ -940,7 +941,7 @@ export default function SessionsPage() {
         onClick={() => setPruneOpen(true)}
         prefix={<Archive />}
       >
-        Prune old sessions
+        Purger les anciennes conversations
       </Button>,
     );
     return () => {
@@ -1003,13 +1004,16 @@ export default function SessionsPage() {
         const text = await file.text();
         const importedSessions = parseImportSessions(text);
         const result = await api.importSessions(importedSessions);
-        showToast(`Import complete: ${importSummary(result)}`, "success");
+        showToast(`Import terminé : ${importSummary(result)}`, "success");
         clearSelection();
         loadSessions(page, true);
         loadStats();
         refreshEmptyCount();
       } catch (error) {
-        showToast(`Import failed: ${errorMessage(error)}`, "error");
+        showToast(
+          `Échec de l'import : ${errorMessage(error)}. Vérifiez que le fichier est un export JSON ou JSONL de conversations.`,
+          "error",
+        );
       } finally {
         setImportingSessions(false);
         if (importInputRef.current) importInputRef.current.value = "";
@@ -1414,10 +1418,10 @@ export default function SessionsPage() {
         setOverviewSessions((prev) =>
           prev.map((s) => (s.id === id ? { ...s, title } : s)),
         );
-        showToast("Session renamed", "success");
+        showToast("Conversation renommée", "success");
         loadStats();
       } catch {
-        showToast("Failed to rename session", "error");
+        showToast("Impossible de renommer la conversation. Réessayez.", "error");
       }
     },
     [rowProfile, showToast, loadStats],
@@ -1445,7 +1449,7 @@ export default function SessionsPage() {
         a.click();
         URL.revokeObjectURL(url);
       } catch {
-        showToast("Failed to export session", "error");
+        showToast("Impossible d'exporter la conversation. Réessayez.", "error");
       }
     },
     [rowProfile, showToast],
@@ -1454,7 +1458,7 @@ export default function SessionsPage() {
   const handlePrune = useCallback(async () => {
     const days = parseInt(pruneDays, 10);
     if (!Number.isFinite(days) || days < 0) {
-      showToast("Enter a valid number of days", "error");
+      showToast("Saisissez un nombre de jours valide (0 ou plus).", "error");
       return;
     }
     setPruning(true);
@@ -1466,7 +1470,7 @@ export default function SessionsPage() {
       setPage(0);
       loadStats();
     } catch {
-      showToast("Failed to prune sessions", "error");
+      showToast("Impossible de purger les conversations. Réessayez.", "error");
     } finally {
       setPruning(false);
     }
@@ -1591,10 +1595,11 @@ export default function SessionsPage() {
       >
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>Prune old sessions</DialogTitle>
+            <DialogTitle>Purger les anciennes conversations</DialogTitle>
             <DialogDescription>
-              Permanently remove archived sessions whose last activity is older
-              than the given number of days. Active sessions are never pruned.
+              Supprime définitivement les conversations archivées dont la
+              dernière activité dépasse le nombre de jours indiqué. Les
+              conversations actives ne sont jamais purgées.
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-1.5">
@@ -1602,7 +1607,7 @@ export default function SessionsPage() {
               htmlFor="prune-days"
               className="text-xs font-medium text-muted-foreground"
             >
-              Older than (days)
+              Plus anciennes que (jours)
             </label>
             <Input
               id="prune-days"
@@ -1631,31 +1636,31 @@ export default function SessionsPage() {
               className="gap-1.5"
             >
               {pruning && <Spinner className="text-sm" />}
-              Prune
+              Purger
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {stats && (
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border border-border bg-background-base/40 px-4 py-3">
+        <div className="mb-card flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
           <div className="flex flex-col">
             <span className="text-lg font-semibold tabular-nums leading-none">
               {stats.total}
             </span>
-            <span className="text-xs text-muted-foreground">Total</span>
+            <span className="text-xs text-muted-foreground">Conversations</span>
           </div>
           <div className="flex flex-col">
             <span className="text-lg font-semibold tabular-nums leading-none text-success">
               {stats.active_store}
             </span>
-            <span className="text-xs text-muted-foreground">Active in store</span>
+            <span className="text-xs text-muted-foreground">Actives</span>
           </div>
           <div className="flex flex-col">
             <span className="text-lg font-semibold tabular-nums leading-none">
               {stats.archived}
             </span>
-            <span className="text-xs text-muted-foreground">Archived</span>
+            <span className="text-xs text-muted-foreground">Archivées</span>
           </div>
           <div className="flex flex-col">
             <span className="text-lg font-semibold tabular-nums leading-none">
@@ -1675,7 +1680,7 @@ export default function SessionsPage() {
       )}
 
       {alerts.length > 0 && (
-        <div className="border border-destructive/30 bg-destructive/[0.06] p-4">
+        <div className="rounded-xl border border-destructive/30 bg-destructive/[0.06] p-4">
           <div className="flex items-start gap-3">
             <AlertTriangle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
             <div className="flex flex-col gap-2 min-w-0">
@@ -1697,7 +1702,7 @@ export default function SessionsPage() {
       )}
 
       {activeAction && (
-        <div className="border border-border bg-background-base/50">
+        <div className="mb-card overflow-hidden">
           <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
             <div className="flex items-center gap-2 min-w-0">
               {actionStatus?.running ? (
@@ -1795,7 +1800,7 @@ export default function SessionsPage() {
 
               {sourceMenuOpen && (
                 <div
-                  className="absolute left-0 top-full z-30 mt-1 w-[18rem] max-w-[calc(100vw-2rem)] border border-border bg-background-base shadow-lg"
+                  className="absolute left-0 top-full z-30 mt-1 w-[18rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-border bg-raised shadow-lg"
                 >
                   <div className="flex items-center justify-between gap-2 border-b border-border px-2 py-1.5">
                     <span className="min-w-0 truncate text-xs text-muted-foreground">
@@ -1815,7 +1820,7 @@ export default function SessionsPage() {
                   <div className="max-h-64 overflow-y-auto p-1">
                     {sourceOptions.length === 0 ? (
                       <div className="px-2 py-2 text-xs text-muted-foreground">
-                        {sourceMenuTitle}
+                        Aucune source pour ce filtre.
                       </div>
                     ) : (
                       sourceOptions.map(([source, count]) => {
@@ -1923,12 +1928,12 @@ export default function SessionsPage() {
                 className="shrink-0"
                 disabled={importingSessions}
                 onClick={() => importInputRef.current?.click()}
-                aria-label="Import exported sessions"
-                title="Import exported session JSON or JSONL"
+                aria-label="Importer des conversations"
+                title="Importer des conversations exportées (JSON ou JSONL)"
                 prefix={importingSessions ? <Spinner /> : <Upload />}
               >
                 <span className="font-mondwest normal-case text-xs">
-                  Import sessions
+                  Importer des conversations
                 </span>
               </Button>
             )}
@@ -1948,7 +1953,7 @@ export default function SessionsPage() {
 
       {showList && selectedIds.size > 0 && (
         <div
-          className="flex flex-wrap items-center gap-2 border border-primary/30 bg-primary/[0.06] px-3 py-2"
+          className="flex flex-wrap items-center gap-2 rounded-xl border border-primary/30 bg-primary/[0.06] px-3 py-2"
           role="region"
           aria-label={t.sessions.selectedCount.replace(
             "{count}",
@@ -2013,7 +2018,7 @@ export default function SessionsPage() {
 
       {showList ? (
         filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
+          <div className="mb-card flex flex-col items-center justify-center px-4 py-16 text-center text-muted-foreground">
             <Clock className="h-8 w-8 mb-3 opacity-40" />
             <p className="text-sm font-medium">
               {search
@@ -2027,6 +2032,36 @@ export default function SessionsPage() {
                 {t.sessions.startConversation}
               </p>
             )}
+            {search ? (
+              <Button
+                outlined
+                size="sm"
+                className="mt-4"
+                onClick={() => updateSearch("")}
+                prefix={<X />}
+              >
+                Effacer la recherche
+              </Button>
+            ) : selectedSources !== null ? (
+              <Button
+                outlined
+                size="sm"
+                className="mt-4"
+                onClick={clearSourceFilters}
+                prefix={<ListFilter />}
+              >
+                Réinitialiser le filtre
+              </Button>
+            ) : sessionCategory === "chats" && resumeInChatEnabled ? (
+              <Button
+                size="sm"
+                className="mt-4"
+                onClick={() => navigate("/chat")}
+                prefix={<Play />}
+              >
+                Démarrer une conversation
+              </Button>
+            ) : null}
           </div>
         ) : (
           <>
@@ -2083,7 +2118,7 @@ export default function SessionsPage() {
                 {recentSessions.map((s) => (
                   <div
                     key={s.id}
-                    className="flex min-w-0 max-w-full flex-col gap-2 border border-border p-3 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex min-w-0 max-w-full flex-col gap-2 rounded-lg border border-border bg-raised p-3 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
                       <span

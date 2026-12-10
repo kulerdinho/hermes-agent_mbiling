@@ -4,6 +4,11 @@ from __future__ import annotations
 import os
 
 
+def _distant() -> bool:
+    from mbiling_cli.nuage import distant
+    return distant()
+
+
 def ensure_launch_provider(args) -> bool:
     from mbiling_cli.gateway_chat import bypass_launch
     if bypass_launch(args):
@@ -16,7 +21,7 @@ def ensure_launch_provider(args) -> bool:
     # launches can also be usable without a configured local profile.
     if (
         getattr(args, "resume", None)
-        or os.environ.get("MBILING_TUI_GATEWAY_URL", "").strip()
+        or _distant()
         or getattr(args, "base_url", None)
         or getattr(args, "api_key", None)
     ):
