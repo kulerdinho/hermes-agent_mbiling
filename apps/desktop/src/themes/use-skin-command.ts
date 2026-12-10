@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 
 import { useTheme } from './context'
+import { BUILTIN_THEMES } from './presets'
 
 // Old names land on a shipped theme so muscle memory works. `gold`
 // only ever meant the classic gold look, so it reaches Classic Mbiling; `default` is the
@@ -46,9 +47,12 @@ export function useSkinCommand() {
       const normalized = arg.toLowerCase()
       const targetName = ALIASES[normalized] || normalized
 
-      const target = availableThemes.find(
-        t => t.name.toLowerCase() === targetName || t.label.toLowerCase() === normalized
-      )
+      // Offered themes first, then any built-in by name: one no longer offered (outside Mbiling
+      // Web's catalogue, e.g. Classic) is still reachable when asked for explicitly.
+      const builtin = BUILTIN_THEMES[targetName]
+      const target =
+        availableThemes.find(t => t.name.toLowerCase() === targetName || t.label.toLowerCase() === normalized) ??
+        (builtin ? { name: builtin.name, label: builtin.label } : undefined)
 
       if (!target) {
         return `Unknown desktop theme: ${arg}\nAvailable: ${availableThemes.map(t => t.name).join(', ')}`
