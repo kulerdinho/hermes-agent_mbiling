@@ -244,3 +244,29 @@ def test_landing_page_reglable_et_publiee(env):
     landing = client.get("/management/public/site.json").json()["landing"]
     assert landing["defilement"] is False and landing["intervalle_secondes"] == 5
     assert [d["titre"] for d in landing["diapositives"]] == ["Premier", "Second *titre*"]
+
+
+def test_stockage_supporte_les_lectures_simultanees(tmp_path):
+    """Les routes publiques lisent les réglages depuis plusieurs fils à la fois : aucune erreur SQLite."""
+    import threading
+    from cryptography.fernet import Fernet
+
+    stockage = Stockage(tmp_path / "s.db", Fernet(Fernet.generate_key()))
+    stockage.ecrire("inscription", {"modes": ["email"]}, "test", secret="s")
+    erreurs: list[BaseException] = []
+
+    def lire() -> None:
+        try:
+            for _ in range(300):
+                assert stockage.lire("inscription")["modes"] == ["email"] and stockage.secret("inscription") == "s"
+        except BaseException as erreur:  # noqa: BLE001 — remontée au fil principal
+            erreurs.append(erreur)
+
+    fils = [threading.Thread(target=lire) for _ in range(8)]
+    for f in fils:
+        f.start()
+    for _ in range(50):
+        stockage.journaliser("test", "lecture simultanée")
+    for f in fils:
+        f.join()
+    assert erreurs == [] and stockage.journal_intact()

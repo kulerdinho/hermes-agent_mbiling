@@ -52,7 +52,9 @@ class Stockage:
     def __init__(self, chemin: Path, fernet: Fernet) -> None:
         chemin.parent.mkdir(parents=True, exist_ok=True)
         self._fernet = fernet
-        self._verrou = threading.Lock()
+        # Une seule connexion partagée par les fils de FastAPI : chaque accès, lecture comprise, passe
+        # par le verrou (sinon deux lectures simultanées lèvent « bad parameter or other API misuse »).
+        self._verrou = threading.RLock()
         self._db = sqlite3.connect(str(chemin), check_same_thread=False, isolation_level=None)
         self._db.execute("PRAGMA journal_mode=WAL")
         self._db.executescript(_SCHEMA)
@@ -60,13 +62,15 @@ class Stockage:
     # --- Réglages -------------------------------------------------------------------------------
 
     def lire(self, cle: str) -> dict[str, Any] | None:
-        ligne = self._db.execute("SELECT valeur, modifie_par, modifie_le FROM reglages WHERE cle = ?", (cle,)).fetchone()
+        with self._verrou:
+            ligne = self._db.execute("SELECT valeur, modifie_par, modifie_le FROM reglages WHERE cle = ?", (cle,)).fetchone()
         if ligne is None:
             return None
         return {**json.loads(ligne[0]), "_modifie_par": ligne[1], "_modifie_le": ligne[2]}
 
     def secret(self, cle: str) -> str | None:
-        ligne = self._db.execute("SELECT secret FROM reglages WHERE cle = ?", (cle,)).fetchone()
+        with self._verrou:
+            ligne = self._db.execute("SELECT secret FROM reglages WHERE cle = ?", (cle,)).fetchone()
         if ligne is None or ligne[0] is None:
             return None
         return self._fernet.decrypt(ligne[0]).decode("utf-8")
@@ -95,23 +99,27 @@ class Stockage:
                 (quand, qui, action, texte, ip, precedent, _empreinte(precedent, quand, qui, action, texte, ip)))
 
     def journal(self, limite: int) -> list[dict[str, Any]]:
-        lignes = self._db.execute(
-            "SELECT id, quand, qui, action, detail, ip FROM journal ORDER BY id DESC LIMIT ?", (limite,)).fetchall()
+        with self._verrou:
+            lignes = self._db.execute(
+                "SELECT id, quand, qui, action, detail, ip FROM journal ORDER BY id DESC LIMIT ?", (limite,)).fetchall()
         return [{"id": l[0], "quand": l[1], "qui": l[2], "action": l[3], "detail": json.loads(l[4]), "ip": l[5]}
                 for l in lignes]
 
     def journal_de(self, utilisateur: str, limite: int) -> list[dict[str, Any]]:
         """Lignes du journal qui concernent un compte (champ ``utilisateur`` du détail)."""
-        lignes = self._db.execute(
-            "SELECT id, quand, qui, action, detail, ip FROM journal WHERE json_extract(detail, '$.utilisateur') = ? "
-            "ORDER BY id DESC LIMIT ?", (utilisateur, limite)).fetchall()
+        with self._verrou:
+            lignes = self._db.execute(
+                "SELECT id, quand, qui, action, detail, ip FROM journal WHERE json_extract(detail, '$.utilisateur') = ? "
+                "ORDER BY id DESC LIMIT ?", (utilisateur, limite)).fetchall()
         return [{"id": l[0], "quand": l[1], "qui": l[2], "action": l[3], "detail": json.loads(l[4]), "ip": l[5]}
                 for l in lignes]
 
     def journal_intact(self) -> bool:
         precedent = _ORIGINE
-        for quand, qui, action, detail, ip, prec, emp in self._db.execute(
-                "SELECT quand, qui, action, detail, ip, precedent, empreinte FROM journal ORDER BY id"):
+        with self._verrou:
+            lignes = self._db.execute(
+                "SELECT quand, qui, action, detail, ip, precedent, empreinte FROM journal ORDER BY id").fetchall()
+        for quand, qui, action, detail, ip, prec, emp in lignes:
             if prec != precedent or emp != _empreinte(prec, quand, qui, action, detail, ip):
                 return False
             precedent = emp
