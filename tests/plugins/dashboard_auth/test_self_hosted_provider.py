@@ -291,6 +291,15 @@ class TestDiscovery:
         ):
             assert p._fetch_discovery()["issuer"] == _ISSUER
 
+    def test_end_session_endpoint_kept_only_when_https(self):
+        p = self._provider()
+        for annonce, attendu in ((f"{_ISSUER}/logout", f"{_ISSUER}/logout"),
+                                 ("http://auth.example.com/logout", ""), (None, "")):
+            doc = {**_DISCOVERY_DOC, **({"end_session_endpoint": annonce} if annonce else {})}
+            resp = self._mock_get(200, doc, url=f"{_ISSUER}/.well-known/openid-configuration")
+            with patch("plugins.dashboard_auth.self_hosted.httpx.get", return_value=resp):
+                assert p._fetch_discovery()["end_session_endpoint"] == attendu
+
 
 # ---------------------------------------------------------------------------
 # OIDC discovery against a REAL HTTP server that redirects (regression)
@@ -716,6 +725,44 @@ class TestVerifySession:
 # ---------------------------------------------------------------------------
 # refresh_session + revoke_session
 # ---------------------------------------------------------------------------
+
+
+class TestRevokeSession:
+    """La déconnexion doit fermer la session du serveur de comptes (SSO), pas seulement le
+    jeton : sinon la fenêtre « Se connecter » reconnecte aussitôt, sans demander les accès."""
+
+    def _appels(self, provider, **disco):
+        provider._discovery = {**provider._discovery, **disco}
+        with patch.object(oidc_plugin.httpx, "post", return_value=_mock_post(204, "")) as post:
+            provider.revoke_session(refresh_token="rt-1")
+        return [(c.args[0], c.kwargs) for c in post.call_args_list]
+
+    def test_ferme_la_session_du_serveur_de_comptes(self, rsa_keypair):
+        p = _make_provider(rsa_keypair, client_secret="s3cret")
+        appels = self._appels(p, end_session_endpoint=f"{_ISSUER}/logout")
+        url, kw = appels[0]
+        assert url == f"{_ISSUER}/logout"
+        assert kw["data"]["refresh_token"] == "rt-1"
+        assert kw["data"]["client_id"] == _CLIENT_ID
+        assert _decode_basic(kw["headers"]["Authorization"]) == (_CLIENT_ID, "s3cret")
+        # La révocation RFC 7009 suit, par sécurité.
+        assert [u for u, _ in appels] == [f"{_ISSUER}/logout", f"{_ISSUER}/revoke"]
+
+    def test_sans_point_de_deconnexion_revoque_seulement(self, rsa_keypair):
+        p = _make_provider(rsa_keypair)
+        assert [u for u, _ in self._appels(p)] == [f"{_ISSUER}/revoke"]
+
+    def test_jamais_d_exception(self, rsa_keypair):
+        p = _make_provider(rsa_keypair)
+        p._discovery = {**p._discovery, "end_session_endpoint": f"{_ISSUER}/logout"}
+        with patch.object(oidc_plugin.httpx, "post", side_effect=httpx.ConnectError("hors ligne")):
+            assert p.revoke_session(refresh_token="rt-1") is None
+
+    def test_sans_jeton_rien(self, rsa_keypair):
+        p = _make_provider(rsa_keypair)
+        with patch.object(oidc_plugin.httpx, "post") as post:
+            p.revoke_session(refresh_token="")
+        post.assert_not_called()
 
 
 

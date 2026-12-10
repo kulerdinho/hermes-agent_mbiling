@@ -393,6 +393,24 @@
     const modes = c.modes || [];
     let mode = modes[0];
     const minimum = c.mot_de_passe_min || 8;
+    // Coordonnées (pays, ville, code pays + téléphone) : obligatoires, facultatives ou non demandées,
+    // selon Management → Inscription.
+    const regles = c.champs || {};
+    const estDemande = (k) => regles[k] && regles[k] !== "masque";
+    const libelle = (k, texte) => `${texte}${regles[k] === "facultatif" ? " <small>(facultatif)</small>" : ""}`;
+    const paysDefaut = (c.pays || []).find((p) => p.code === c.pays_defaut);
+    const indicatifDefaut = paysDefaut ? paysDefaut.indicatif : (c.indicatif_defaut || "");
+    const optionsPays = (c.pays || []).map((p) => `<option value="${echapper(p.code)}" data-indicatif="${echapper(p.indicatif)}"${
+      p.code === c.pays_defaut ? " selected" : ""}>${echapper(p.nom)}</option>`).join("");
+    const coordonnees = `
+        ${estDemande("pays") || estDemande("ville") ? `<div class="deux-champs">
+          ${estDemande("pays") ? `<label class="champ"><span>${libelle("pays", "Pays")}</span><select name="pays" autocomplete="country">${
+            paysDefaut ? "" : '<option value="">Choisissez…</option>'}${optionsPays}</select><small class="etat"></small></label>` : ""}
+          ${estDemande("ville") ? `<label class="champ"><span>${libelle("ville", "Ville")}</span><input name="ville" autocomplete="address-level2" maxlength="80" placeholder="ex. Abidjan"><small class="etat"></small></label>` : ""}
+        </div>` : ""}
+        ${estDemande("telephone") ? `<label class="champ" data-coord-tel><span>${libelle("telephone", "Téléphone")}</span>
+          <div class="ligne-tel"><input name="indicatif" inputmode="tel" maxlength="5" aria-label="Code pays" value="${indicatifDefaut ? `+${echapper(indicatifDefaut)}` : ""}" placeholder="+225"><input name="telephone_contact" type="tel" autocomplete="tel-national" inputmode="tel" placeholder="07 00 00 00 00" aria-label="Numéro de téléphone"></div>
+          <small class="etat"></small></label>` : ""}`;
     zone.innerHTML = `
       <h2>Créer votre compte</h2>
       <p class="sous-titre">Quelques secondes, puis vous entrez dans Mbiling.</p>
@@ -404,7 +422,7 @@
         <label class="champ" data-champ="email"><span>Adresse email</span><input name="email" type="email" autocomplete="email" inputmode="email" placeholder="vous@exemple.com"><small class="etat"></small></label>
         <div data-champ="telephone">
           <label class="champ" data-champ-tel><span>Numéro de téléphone</span>
-            <div class="ligne-code"><input name="telephone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+${echapper(c.indicatif_defaut || "")} 07 00 00 00 00"><button class="bouton bouton-ligne" type="button" data-envoyer-code>Recevoir le code</button></div>
+            <div class="ligne-code"><input name="telephone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+${echapper(indicatifDefaut)} 07 00 00 00 00"><button class="bouton bouton-ligne" type="button" data-envoyer-code>Recevoir le code</button></div>
             <small class="etat"></small></label>
           <label class="champ" data-champ-code hidden><span>Code reçu par SMS</span><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 chiffres"><small class="etat"></small></label>
         </div>
@@ -412,6 +430,7 @@
           <label class="champ"><span>Nom d'utilisateur</span><input name="identifiant" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ex. awa.kone"><small class="etat"></small></label>
           <p class="avertissement">Sans email ni téléphone, un mot de passe oublié ne pourra pas être récupéré : notez-le bien.</p>
         </div>
+        ${coordonnees}
         <label class="champ"><span>Votre nom <small>(facultatif)</small></span><input name="nom" autocomplete="name" maxlength="80"><small class="etat"></small></label>
         <label class="champ" data-champ-mdp><span>Mot de passe</span><input name="mot_de_passe" type="password" autocomplete="new-password" minlength="${minimum}"><small class="etat">${minimum} caractères au moins.</small></label>
         <label class="champ" data-champ-confirmation><span>Confirmez le mot de passe</span><input name="confirmation" type="password" autocomplete="new-password"><small class="etat"></small></label>
@@ -441,6 +460,9 @@
       mode = m;
       form.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.mode === m)));
       form.querySelectorAll("[data-champ]").forEach((el) => { el.hidden = el.dataset.champ !== m; });
+      // En inscription par téléphone, le numéro vérifié par SMS sert de téléphone.
+      const tel = form.querySelector("[data-coord-tel]");
+      if (tel) tel.hidden = m === "telephone";
       form.querySelector("[data-erreur]").hidden = true;
     };
     form.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => choisirMode(b.dataset.mode)));
@@ -468,6 +490,21 @@
     };
     ["email", "identifiant", "telephone"].forEach((nom) => form.elements[nom]?.addEventListener("input", () => verifier(nom)));
 
+    // Le code pays suit le pays choisi (il reste modifiable).
+    const indicatifChoisi = () => {
+      const saisi = form.elements.indicatif?.value.trim();
+      if (saisi) return saisi;
+      const option = form.elements.pays?.selectedOptions[0];
+      return option?.dataset.indicatif ? `+${option.dataset.indicatif}` : "";
+    };
+    form.elements.pays?.addEventListener("change", () => {
+      const option = form.elements.pays.selectedOptions[0];
+      if (option?.dataset.indicatif && form.elements.indicatif) form.elements.indicatif.value = `+${option.dataset.indicatif}`;
+      if (form.elements.telephone) form.elements.telephone.placeholder = `+${option?.dataset.indicatif || ""} 07 00 00 00 00`;
+      etat(champDe("pays"), "", "");
+    });
+    ["ville", "telephone_contact"].forEach((nom) => form.elements[nom]?.addEventListener("input", () => etat(champDe(nom), "", "")));
+
     const mdp = form.elements.mot_de_passe;
     const conf = form.elements.confirmation;
     const verifierMdp = () => {
@@ -490,7 +527,7 @@
       const bouton = e.currentTarget;
       const champ = champDe("telephone");
       bouton.disabled = true;
-      const { statut, corps } = await poster("/management/public/inscription/code", { telephone: form.elements.telephone.value });
+      const { statut, corps } = await poster("/management/public/inscription/code", { telephone: form.elements.telephone.value, indicatif: indicatifChoisi() });
       if (statut === 200) {
         etat(champ, "ok", `Code envoyé au ${corps.telephone}. Il est valable ${corps.expire_minutes} minutes.`);
         form.querySelector("[data-champ-code]").hidden = false;
@@ -517,7 +554,9 @@
       bouton.disabled = true;
       bouton.textContent = "Création du compte…";
       const corps = { mode, [mode]: form.elements[mode].value, nom: form.elements.nom.value, mot_de_passe: mdp.value,
-        code: form.elements.code?.value || "", site_web: form.elements.site_web.value };
+        code: form.elements.code?.value || "", site_web: form.elements.site_web.value,
+        pays: form.elements.pays?.value || "", ville: form.elements.ville?.value || "",
+        indicatif: indicatifChoisi(), telephone_contact: form.elements.telephone_contact?.value || "" };
       const r = await poster("/management/public/inscription", corps);
       bouton.disabled = false;
       bouton.textContent = "Créer mon compte";
@@ -529,7 +568,7 @@
         return;
       }
       const champ = r.corps.champ && (r.corps.champ === "code" ? form.querySelector("[data-champ-code]") : champDe(r.corps.champ === mode ? mode : r.corps.champ));
-      if (champ) { etat(champ, "erreur", r.corps.erreur); champ.querySelector("input")?.focus(); }
+      if (champ) { etat(champ, "erreur", r.corps.erreur); champ.querySelector("input, select")?.focus(); }
       else montrerErreur(r.corps.erreur || "La création du compte a échoué. Réessayez dans un instant.");
     });
   }

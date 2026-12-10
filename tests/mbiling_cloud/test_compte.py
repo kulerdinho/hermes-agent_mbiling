@@ -198,7 +198,7 @@ def test_la_page_liste_mes_appareils_et_seulement_les_miens(espace):
     assert 'src="/compte/logo.png"' in page and client.get("/compte/logo.png").headers["content-type"] == "image/png"
     # Dans un cadre de Mbiling Web : la page se fond dans son corps.
     cadre = client.get("/compte/appareils", headers={"Sec-Fetch-Dest": "iframe"})
-    assert '<body class="integre">' in cadre.text
+    assert '<body class="integre sans-menu">' in cadre.text
     assert "frame-ancestors 'self'" in cadre.headers["content-security-policy"]
 
 

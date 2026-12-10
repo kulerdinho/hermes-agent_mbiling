@@ -32,7 +32,7 @@ jusqu'au {{ abonnement.echeance | date }}{% endif %}.
   {% for p in plans %}
     <tr><td>{{ p.libelle }}{% if organisation.plan == p.id %} <small>(votre plan)</small>{% endif %}</td><td>{{ p.prix }}</td>
       <td>{{ p.jours }} jours</td>
-      <td><form method="post" action="{{ P }}/abonnement/payer">
+      <td><form method="post" action="{{ P }}/abonnement/payer" target="_top">
         <input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="plan" value="{{ p.id }}">
         <button type="submit">Payer</button></form></td></tr>
   {% endfor %}
