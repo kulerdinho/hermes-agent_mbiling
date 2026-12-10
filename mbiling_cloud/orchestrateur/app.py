@@ -55,6 +55,7 @@ from .stockage import Stockage
 
 journal = logging.getLogger("mbiling.orchestrateur")
 ICI = Path(__file__).resolve().parent
+DROITS_MANAGEMENT = ICI.parent / "management" / "droits.json"
 EN_TETE = "X-Mbiling-Cellule"
 COOKIES_SESSION = ("__Host-mbiling_session_at", "__Secure-mbiling_session_at", "mbiling_session_at")
 # Toujours servis par la cellule d'accueil : le début et la fin d'une connexion doivent tomber dans
@@ -246,8 +247,19 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
         if len(identites) > 5000:
             identites.clear()
         nom = str(contenu.get("name") or contenu.get("email") or contenu.get("preferred_username") or "")
-        identites[empreinte] = (str(contenu["sub"]), nom, time.time())
+        roles = (contenu.get("realm_access") or {}).get("roles") or []
+        identites[empreinte] = (str(contenu["sub"]), nom, time.time(), frozenset(map(str, roles)))
         return str(contenu["sub"]), nom
+
+    def acces_management(jeton: str) -> bool:
+        """Le compte a un rôle de Management : Mbiling Web lui montre le lien vers la console."""
+        connu = identites.get(hashlib.sha256(jeton.encode()).hexdigest())
+        return bool(connu) and bool(roles_mbiling_web() & connu[3])
+
+    def roles_mbiling_web() -> frozenset[str]:
+        """Rôles de Management qui voient la console dans Mbiling Web (« dans_mbiling_web », droits.json)."""
+        roles = json.loads(DROITS_MANAGEMENT.read_text(encoding="utf-8"))["roles"]
+        return frozenset(nom for nom, role in roles.items() if role.get("dans_mbiling_web"))
 
     verrou_affectation = threading.Lock()
 
@@ -381,6 +393,7 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
                            "unite": e.get("unite", ""), "valeur": valeur})
         return JSONResponse({
             "nom": qui[1],
+            "management": acces_management(jeton),
             "organisation": {"nom": org["nom"], "membres": len(stockage.membres(alias))},
             "plan": ({"id": d["plan"], "libelle": (presentation or {}).get("libelle") or d["plan"],
                       **(presentation or {}).get("commercial", {})} if d["plan"] else None),

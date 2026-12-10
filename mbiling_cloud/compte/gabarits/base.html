@@ -1,3 +1,4 @@
+{% macro onglet(chemin, libelle, rubriques) %}<a href="{{ P }}/{{ chemin }}"{% if rubrique in rubriques %} aria-current="page"{% endif %}>{{ libelle }}</a>{% endmacro %}
 <!doctype html>
 <html lang="fr">
 <head>
@@ -7,18 +8,21 @@
   <title>{% block titre %}Mon compte{% endblock %} — Mbiling</title>
   <link rel="stylesheet" href="{{ P }}/style.css">
 </head>
-<body>
+<body{% if integre %} class="integre"{% endif %}>
   <!--email_off--><!-- Cloudflare : ne pas masquer les adresses email. -->
-  <header class="barre">
-    <a class="marque" href="{{ P }}/">Mbiling <span>Mon compte</span></a>
+  <div class="coquille">
+  <aside class="rail">
+    <a class="marque" href="/"><img src="{{ P }}/logo.png" alt="" width="28" height="28"><span>Mbiling</span></a>
     {% if session %}
+    <a class="retour" href="/">← Retour à Mbiling</a>
+    <p class="titre-rail">Mon compte</p>
     <nav>
-      <a href="{{ P }}/appareils">Mes appareils</a>
-      <a href="{{ P }}/securite">Sécurité</a>
-      <a href="{{ P }}/activite">Activité</a>
-      <a href="{{ P }}/abonnement">Mon abonnement</a>
-      <a href="{{ P }}/recus">Mes reçus</a>
-      <a href="{{ P }}/donnees">Mes données</a>
+      {{ onglet("appareils", "Mes appareils", ["appareils"]) }}
+      {{ onglet("securite", "Sécurité", ["securite"]) }}
+      {{ onglet("activite", "Activité", ["activite"]) }}
+      {{ onglet("abonnement", "Mon abonnement", ["abonnement"]) }}
+      {{ onglet("recus", "Mes reçus", ["recus", "recu"]) }}
+      {{ onglet("donnees", "Mes données", ["donnees"]) }}
     </nav>
     <div class="moi">
       <span>{{ session.email }}</span>
@@ -28,12 +32,13 @@
       </form>
     </div>
     {% endif %}
-  </header>
+  </aside>
   <main>
     {% if message %}<p class="ok">{{ message }}</p>{% endif %}
     {% if erreurs %}<ul class="erreurs">{% for e in erreurs %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
     {% block contenu %}{% endblock %}
   </main>
+  </div>
   <!--/email_off-->
 </body>
 </html>
