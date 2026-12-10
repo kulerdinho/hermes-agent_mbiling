@@ -98,10 +98,31 @@ jobs:
           node --check mbiling_mains_client/mains.cjs
           python mbiling_cloud/essais/essai_mains.py
 
+  desktop:
+    name: Desktop (types, thèmes, préférences)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+      - name: Installer (sans scripts natifs : ni Electron ni compilation)
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Types du rendu
+        working-directory: apps/desktop
+        run: npx tsc -p . --noEmit
+      - name: Tests des thèmes et des préférences partagées
+        working-directory: apps/desktop
+        run: npx vitest run --project ui src/themes src/lib/ui-preferences
+
   valide:
     name: valide
     if: always()
-    needs: [flux, secrets, renommage, mains]
+    needs: [flux, secrets, renommage, mains, desktop]
     runs-on: ubuntu-latest
     steps:
       - name: Tous les contrôles doivent réussir
