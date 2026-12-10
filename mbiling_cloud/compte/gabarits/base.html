@@ -8,7 +8,7 @@
   <title>{% block titre %}Mon compte{% endblock %} — Mbiling</title>
   <link rel="stylesheet" href="{{ P }}/style.css">
 </head>
-<body>
+<body{% if integre %} class="integre"{% endif %}>
   <!--email_off--><!-- Cloudflare : ne pas masquer les adresses email. -->
   <header class="barre">
     <a class="marque" href="{{ P }}/">Mbiling <span>Mon compte</span></a>

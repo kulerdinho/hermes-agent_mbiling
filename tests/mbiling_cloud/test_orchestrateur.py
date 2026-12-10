@@ -535,3 +535,8 @@ def test_mon_compte_signale_un_role_de_management(orch):
     simple = comptes.jeton("u-paul", realm_access={"roles": ["default-roles-mbiling"]})
     assert client.get("/mbiling/compte", headers={"Authorization": f"Bearer {admin}"}).json()["management"] is True
     assert client.get("/mbiling/compte", headers={"Authorization": f"Bearer {simple}"}).json()["management"] is False
+    # Lecteur : rôle de Management, mais ni administrateur ni modérateur.
+    lecteur = comptes.jeton("u-zoe", realm_access={"roles": ["management-lecteur"]})
+    assert client.get("/mbiling/compte", headers={"Authorization": f"Bearer {lecteur}"}).json()["management"] is False
+    moderateur = comptes.jeton("u-max", realm_access={"roles": ["management-support"]})
+    assert client.get("/mbiling/compte", headers={"Authorization": f"Bearer {moderateur}"}).json()["management"] is True

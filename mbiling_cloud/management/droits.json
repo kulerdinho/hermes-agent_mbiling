@@ -1,17 +1,19 @@
 {
-  "_note": "Rôles de Management et leurs permissions (valeurs de départ). Les rôles sont des rôles du royaume « mbiling » du serveur de comptes. « * » = toutes les permissions. « comptes.suspendre_management » (suspendre un compte qui a lui-même un rôle Management) n'est donné qu'au Super-admin. « securite_defauts » : valeurs de départ de l'écran « Sécurité » (ensuite réglées dans Management). « taches_secondes » : rythme de la copie du journal des comptes et des suppressions de comptes échues. « surveillance_defauts » : seuils et rappel de départ de l'écran « Surveillance » (ensuite réglés dans Management). « surveillance_services » : services vérifiés à chaque tour (adresse interne ; une réponse sous 500 = en marche), affichés sur la page d'état publique /etat. « surveillance_disques » : dossiers dont le disque est mesuré. « sauvegarde_defauts » : durées de conservation de départ des sauvegardes (jours pour les complètes, heures pour celles des bases), ensuite réglées dans Management → Surveillance. « abonnement_defauts » : durées de départ des états d'abonnement (essai, rappel, grâce, suspension ; en jours), ensuite réglées dans Management → Abonnements. « registre_lignes » : écritures montrées par l'écran Registre ; « registre_devise_defaut » : devise proposée pour une écriture manuelle. « paiements_defauts » : réglages de départ des paiements en ligne (fournisseur actif, « aucun » = fermé ; durée payée par paiement en jours ; attente avant rapprochement en minutes), ensuite réglés dans Management → Paiements. « pawapay_defauts » : réglages de départ de l'adaptateur pawaPay (environnement sandbox ou production, langue de la page de paiement, motif affiché, pays imposé facultatif, délai des appels, adresses de l'API) ; le jeton d'API se saisit dans Management → Paiements, chiffré. « site_defauts » : valeurs de départ de l'écran « Site public » (ensuite réglées dans Management). « facturation_defauts » : mentions de départ des reçus (émetteur, adresse, identifiants légaux, mentions), ensuite réglées dans Management → Registre. « landing_defauts » : diaporama de départ du haut de l'accueil du site (écran « Landing page »). « inscription_defauts » : réglages de départ de l'écran « Inscription » (façons de créer un compte, indicatif pays, fournisseur de SMS « aucun », texte et durée des codes, limites contre les abus, adresses des API de SMS) ; le secret du fournisseur se saisit dans Management, chiffré.",
+  "_note": "Rôles de Management et leurs permissions (valeurs de départ). Les rôles sont des rôles du royaume « mbiling » du serveur de comptes. « * » = toutes les permissions. « dans_mbiling_web » : le rôle voit Management dans le menu de Mbiling Web (administrateurs : Super-admin et Admin ; modérateur : Support). « comptes.suspendre_management » (suspendre un compte qui a lui-même un rôle Management) n'est donné qu'au Super-admin. « securite_defauts » : valeurs de départ de l'écran « Sécurité » (ensuite réglées dans Management). « taches_secondes » : rythme de la copie du journal des comptes et des suppressions de comptes échues. « surveillance_defauts » : seuils et rappel de départ de l'écran « Surveillance » (ensuite réglés dans Management). « surveillance_services » : services vérifiés à chaque tour (adresse interne ; une réponse sous 500 = en marche), affichés sur la page d'état publique /etat. « surveillance_disques » : dossiers dont le disque est mesuré. « sauvegarde_defauts » : durées de conservation de départ des sauvegardes (jours pour les complètes, heures pour celles des bases), ensuite réglées dans Management → Surveillance. « abonnement_defauts » : durées de départ des états d'abonnement (essai, rappel, grâce, suspension ; en jours), ensuite réglées dans Management → Abonnements. « registre_lignes » : écritures montrées par l'écran Registre ; « registre_devise_defaut » : devise proposée pour une écriture manuelle. « paiements_defauts » : réglages de départ des paiements en ligne (fournisseur actif, « aucun » = fermé ; durée payée par paiement en jours ; attente avant rapprochement en minutes), ensuite réglés dans Management → Paiements. « pawapay_defauts » : réglages de départ de l'adaptateur pawaPay (environnement sandbox ou production, langue de la page de paiement, motif affiché, pays imposé facultatif, délai des appels, adresses de l'API) ; le jeton d'API se saisit dans Management → Paiements, chiffré. « site_defauts » : valeurs de départ de l'écran « Site public » (ensuite réglées dans Management). « facturation_defauts » : mentions de départ des reçus (émetteur, adresse, identifiants légaux, mentions), ensuite réglées dans Management → Registre. « landing_defauts » : diaporama de départ du haut de l'accueil du site (écran « Landing page »). « inscription_defauts » : réglages de départ de l'écran « Inscription » (façons de créer un compte, indicatif pays, fournisseur de SMS « aucun », texte et durée des codes, limites contre les abus, adresses des API de SMS) ; le secret du fournisseur se saisit dans Management, chiffré.",
   "session_minutes": 480,
   "journal_lignes": 200,
   "comptes_recherche_max": 50,
   "compte_journal_lignes": 50,
   "roles": {
     "management-superadmin": {
+      "dans_mbiling_web": true,
       "libelle": "Super-admin",
       "permissions": [
         "*"
       ]
     },
     "management-admin": {
+      "dans_mbiling_web": true,
       "libelle": "Admin",
       "permissions": [
         "accueil.voir",
@@ -39,6 +41,7 @@
       ]
     },
     "management-support": {
+      "dans_mbiling_web": true,
       "libelle": "Support",
       "permissions": [
         "accueil.voir",
@@ -56,6 +59,7 @@
       ]
     },
     "management-lecteur": {
+      "dans_mbiling_web": false,
       "libelle": "Lecteur",
       "permissions": [
         "accueil.voir",

@@ -21,6 +21,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { useNavigate } from "react-router";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
@@ -251,6 +252,7 @@ function LigneMenu({
 
 function ContenuMenu({ fermer, redemarrer }: { fermer: () => void; redemarrer?: () => void }) {
   const { moi, compte } = useCompteMbiling();
+  const naviguer = useNavigate();
   const puis = (f: () => void) => () => {
     fermer();
     f();
@@ -282,11 +284,11 @@ function ContenuMenu({ fermer, redemarrer }: { fermer: () => void; redemarrer?: 
         </LigneMenu>
       </div>
       <div className="flex flex-col border-t border-border py-1">
-        <LigneMenu icone={UserRound} href="/compte/appareils">
+        <LigneMenu icone={UserRound} onClick={puis(() => naviguer("/mon-compte"))}>
           Mes appareils et ma sécurité
         </LigneMenu>
         {compte?.management && (
-          <LigneMenu icone={ShieldCheck} href="/management/" externe>
+          <LigneMenu icone={ShieldCheck} onClick={puis(() => naviguer("/administration"))}>
             Management
           </LigneMenu>
         )}
