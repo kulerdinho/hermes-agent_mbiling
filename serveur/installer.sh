@@ -156,6 +156,9 @@ ecrire_secrets_cellule() {
 	# Clé d'IA de test.
 	if [ -n "${MBILING_CLE_IA:-}" ] && [ -n "${MBILING_CLE_IA_VARIABLE:-}" ]; then
 		ecrire_secret_cellule "$MBILING_CLE_IA_VARIABLE" "$MBILING_CLE_IA"
+		# 1b.5 : la même clé sous son propre nom, pour l'IA d'essai imposée en secours ; une clé
+		# apportée par l'utilisateur sous OPENAI_API_KEY (ou autre) ne la remplace jamais.
+		ecrire_secret_cellule MBILING_IA_ESSAI_CLE "$MBILING_CLE_IA"
 	fi
 	# Navigateur du PC (lot 6) : l'adresse CDP passe par le Relais et porte son jeton interne.
 	ecrire_secret_cellule BROWSER_CDP_URL "http://relais:8000/cdp/$MBILING_RELAIS_JETON_INTERNE/$MBILING_ORGANISATION"
