@@ -462,7 +462,7 @@ table.comparatif { width: 100%; border-collapse: collapse; font-size: .93rem; mi
 .fenetre-compte .fermer { position: absolute; top: .7rem; right: .7rem; z-index: 2; }
 .fenetre-compte .vue { display: none; }
 .fenetre-compte .vue.active { display: block; }
-.fenetre-compte iframe { display: block; width: 100%; height: min(640px, calc(100dvh - 4rem)); border: 0; background: var(--carte); }
+.fenetre-compte iframe { display: block; width: 100%; height: min(520px, calc(100dvh - 4rem)); border: 0; background: var(--carte); transition: height .2s ease; }
 .fenetre-compte .chargement { position: absolute; inset: 0; display: grid; place-items: center; color: var(--discret); font-size: .92rem; pointer-events: none; }
 .fenetre-compte .vue-connexion { position: relative; }
 .fenetre-compte .vue-connexion.charge .chargement { display: none; }

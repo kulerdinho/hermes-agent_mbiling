@@ -335,7 +335,24 @@
       if (e.target === fenetre || e.target.closest("[data-fermer]")) fenetre.close();
     });
     const cadre = fenetre.querySelector("iframe");
-    cadre.addEventListener("load", () => fenetre.querySelector(".vue-connexion").classList.add("charge"));
+    // La fenêtre prend la hauteur de la page de connexion (même origine : sa taille se lit).
+    let observateur = null;
+    const ajuster = () => {
+      try {
+        // La carte elle-même (la page, elle, fait au moins la hauteur de la fenêtre et ne rétrécirait jamais).
+        const carte = cadre.contentDocument?.querySelector(".pf-v5-c-login__container");
+        if (carte) cadre.style.height = `${Math.min(Math.ceil(carte.getBoundingClientRect().height) + 2, window.innerHeight - 48)}px`;
+      } catch { /* autre origine (ex. Google) : hauteur par défaut */ }
+    };
+    cadre.addEventListener("load", () => {
+      fenetre.querySelector(".vue-connexion").classList.add("charge");
+      observateur?.disconnect();
+      try {
+        observateur = new ResizeObserver(ajuster);
+        observateur.observe(cadre.contentDocument.querySelector(".pf-v5-c-login__container") || cadre.contentDocument.body);
+      } catch { /* rien */ }
+      ajuster();
+    });
     window.addEventListener("message", (e) => {
       if (e.origin === window.location.origin && e.data?.mbiling === "inscription") ouvrir("inscription");
     });
