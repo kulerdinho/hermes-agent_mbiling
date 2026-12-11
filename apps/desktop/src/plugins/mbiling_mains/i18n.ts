@@ -7,6 +7,12 @@ import { type PluginLocaleBundles, usePluginI18n } from '@mbiling/plugin-sdk'
 import { useMemo } from 'react'
 
 export type MainsMessages = {
+  agentNavigue: string
+  rouvrir: string
+  reduire: string
+  afficher: string
+  agrandir: string
+  fermer: string
   titre: string
   ouvrir: string
   ongletAffiche: string
@@ -23,6 +29,12 @@ export type MainsMessages = {
 }
 
 const fr: MainsMessages = {
+  agentNavigue: 'L’agent utilise le navigateur du PC',
+  rouvrir: 'Rouvrir la vue en direct',
+  reduire: 'Réduire',
+  afficher: 'Afficher la vue',
+  agrandir: 'Agrandir dans la page Navigateur du PC',
+  fermer: 'Fermer jusqu’à la prochaine fois',
   titre: 'Navigateur du PC',
   ouvrir: 'Navigateur du PC : regarder l’agent en direct',
   ongletAffiche: 'Onglet affiché',
@@ -39,6 +51,12 @@ const fr: MainsMessages = {
 }
 
 const en: MainsMessages = {
+  agentNavigue: 'The agent is using the PC browser',
+  rouvrir: 'Reopen the live view',
+  reduire: 'Minimize',
+  afficher: 'Show the view',
+  agrandir: 'Expand in the PC browser page',
+  fermer: 'Close until next time',
   titre: 'PC browser',
   ouvrir: 'PC browser: watch the agent live',
   ongletAffiche: 'Tab shown',
@@ -55,6 +73,12 @@ const en: MainsMessages = {
 }
 
 const es: MainsMessages = {
+  agentNavigue: 'El agente está usando el navegador del PC',
+  rouvrir: 'Volver a abrir la vista en directo',
+  reduire: 'Minimizar',
+  afficher: 'Mostrar la vista',
+  agrandir: 'Ampliar en la página Navegador del PC',
+  fermer: 'Cerrar hasta la próxima vez',
   titre: 'Navegador del PC',
   ouvrir: 'Navegador del PC: ver al agente en directo',
   ongletAffiche: 'Pestaña mostrada',
@@ -71,6 +95,12 @@ const es: MainsMessages = {
 }
 
 const de: MainsMessages = {
+  agentNavigue: 'Der Agent nutzt den PC-Browser',
+  rouvrir: 'Live-Ansicht wieder öffnen',
+  reduire: 'Minimieren',
+  afficher: 'Ansicht anzeigen',
+  agrandir: 'Auf der Seite PC-Browser vergrößern',
+  fermer: 'Bis zum nächsten Mal schließen',
   titre: 'PC-Browser',
   ouvrir: 'PC-Browser: dem Agenten live zusehen',
   ongletAffiche: 'Angezeigter Tab',
