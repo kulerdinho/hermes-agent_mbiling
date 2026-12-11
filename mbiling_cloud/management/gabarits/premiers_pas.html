@@ -94,6 +94,49 @@ ne le voit pas. Les changements s'appliquent tout de suite à tous les espaces. 
     Sur le tableau de bord, faire clignoter un rappel invitant à compléter l'agent principal, jusqu'à ce que
     l'utilisateur ouvre sa fiche (textes « Rappel après l'accueil » ci-dessus)
   </label>
+
+  {% set fa = accueil.fichiers_agent or {} %}
+  <h2 class="section">Fichiers des agents</h2>
+  <p class="aide">Chaque agent reçoit ces fichiers, pré-remplis, à sa création (et au démarrage de l'espace pour
+    les agents qui ne les ont pas encore). Un fichier déjà écrit n'est jamais remplacé. Variables :
+    <code>{agent}</code>, <code>{role}</code>, <code>{organisation}</code>, <code>{responsable}</code>,
+    <code>{mission}</code>. Un modèle vide ne crée pas le fichier.</p>
+  {% for groupe, titre in [("principal", "Agent principal"), ("membre", "Membre de l'équipe")] %}
+  <fieldset>
+    <legend>{{ titre }}</legend>
+    {% for cle, libelle in fichiers[groupe] %}
+    <label>{{ libelle }}
+      <textarea name="fa:{{ groupe }}:{{ cle }}" rows="5" maxlength="8000" {% if not modifiable %}disabled{% endif %}>{{ (fa.get(groupe) or {}).get(cle, "") }}</textarea>
+    </label>
+    {% endfor %}
+  </fieldset>
+  {% endfor %}
+  <fieldset>
+    <legend>Routines</legend>
+    <label class="case">
+      <input type="checkbox" name="fa:routine_active" value="oui" {% if fa.routine_active %}checked{% endif %} {% if not modifiable %}disabled{% endif %}>
+      Routine régulière (HEARTBEAT.md) activée par défaut pour un nouvel agent
+    </label>
+    <label>Fréquence par défaut
+      <input name="fa:routine_frequence" required value="{{ fa.routine_frequence }}" {% if not modifiable %}disabled{% endif %}>
+      <span class="aide">« every 30m », « every 1h » ou une expression cron (« 0 9 * * * » = chaque jour à 9 h).</span>
+    </label>
+    <label>Fréquences proposées à l'utilisateur, une par ligne : « programme | libellé »
+      <textarea name="fa:frequences" rows="6" {% if not modifiable %}disabled{% endif %}>{% for f in fa.frequences or [] %}{{ f.programme }} | {{ f.libelle }}
+{% endfor %}</textarea>
+    </label>
+    <label class="case">
+      <input type="checkbox" name="fa:demarrage_actif" value="oui" {% if fa.demarrage_actif %}checked{% endif %} {% if not modifiable %}disabled{% endif %}>
+      « Au démarrage de l'espace » (BOOT.md) activé par défaut
+    </label>
+    <label>Consigne de la routine régulière (avec <code>{contenu}</code> = le fichier de l'agent)
+      <textarea name="fa:consigne_routine" rows="4" maxlength="2000" {% if not modifiable %}disabled{% endif %}>{{ fa.consigne_routine }}</textarea>
+      <span class="aide">Si l'agent répond <code>[SILENT]</code>, rien n'est envoyé.</span>
+    </label>
+    <label>Consigne « au démarrage » (avec <code>{contenu}</code>)
+      <textarea name="fa:consigne_demarrage" rows="4" maxlength="2000" {% if not modifiable %}disabled{% endif %}>{{ fa.consigne_demarrage }}</textarea>
+    </label>
+  </fieldset>
   {% if modifiable %}<button type="submit">Enregistrer</button>{% endif %}
 </form>
 {% endblock %}

@@ -20,7 +20,7 @@ export function RappelAgent() {
       <div className="min-w-0">
         <p className="rappel-agent-titre">{remplir(t.rappel_titre || "Complétez votre agent principal", valeurs)}</p>
         <p className="rappel-agent-texte">{remplir(t.rappel_texte || "", valeurs)}</p>
-        <button type="button" className="rappel-agent-bouton" onClick={() => navigate("/profiles?modifier=default")}>
+        <button type="button" className="rappel-agent-bouton" onClick={() => navigate("/profiles/default?onglet=qui")}>
           {remplir(t.rappel_bouton || "Compléter {agent} →", valeurs)}
         </button>
       </div>

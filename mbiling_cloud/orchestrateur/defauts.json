@@ -96,6 +96,56 @@
     },
     "mise_en_place": {
       "creer_taches": true
+    },
+    "fichiers_agent": {
+      "routine_active": false,
+      "routine_frequence": "every 1h",
+      "demarrage_actif": false,
+      "frequences": [
+        {
+          "programme": "every 15m",
+          "libelle": "15 min"
+        },
+        {
+          "programme": "every 30m",
+          "libelle": "30 min"
+        },
+        {
+          "programme": "every 1h",
+          "libelle": "1 h"
+        },
+        {
+          "programme": "every 4h",
+          "libelle": "4 h"
+        },
+        {
+          "programme": "0 9 * * *",
+          "libelle": "Chaque matin 9 h"
+        },
+        {
+          "programme": "0 9 * * 1",
+          "libelle": "Chaque lundi 9 h"
+        }
+      ],
+      "consigne_routine": "C'est l'heure de ta routine régulière. Fais ce qui suit, avec tes outils si besoin. S'il n'y a rien à signaler, réponds exactement [SILENT].\n\n{contenu}",
+      "consigne_demarrage": "L'espace de {organisation} vient de redémarrer. Fais ce qui suit. S'il n'y a rien à signaler, réponds exactement [SILENT].\n\n{contenu}",
+      "principal": {
+        "identite": "Tu t'appelles {agent}. Ton rôle : {role}, pour {organisation}.\nTu rends compte à {responsable}.\n\nQuand tu te présentes, dis ton nom et ton rôle en une phrase. Tu parles la langue de la personne qui t'écrit, avec un ton professionnel et chaleureux.",
+        "regles": "# Règles de travail\n\n- Tu diriges l'équipe d'agents de {organisation} : confie chaque tâche à l'agent dont c'est le rôle, suis-la et fais le point.\n- Demande l'accord de {responsable} avant toute dépense, tout envoi au nom de l'organisation ou toute action qu'on ne peut pas annuler.\n- Quand une demande n'est pas claire, pose une question courte avant d'agir.\n- Termine chaque travail par un résumé : ce qui est fait, ce qui reste, ce qui attend une décision.",
+        "outils": "# Mes outils\n\nNotes sur les outils, comptes et dossiers à utiliser (à compléter).\n\n- Rien de particulier pour l'instant.",
+        "routine": "- Regarde les tâches en retard ou bloquées de l'équipe et relance l'agent concerné.\n- Signale à {responsable} ce qui attend sa décision.\n- S'il n'y a rien de nouveau, ne dis rien.",
+        "demarrage": "- Vérifie que les tâches en cours de l'équipe ont bien repris.\n- S'il y a un problème, préviens {responsable} en une phrase.",
+        "premiere_rencontre": "C'est ta toute première conversation avec {responsable}. Présente-toi en une phrase, rappelle la mission si tu la connais, puis demande ce qui est le plus urgent aujourd'hui."
+      },
+      "membre": {
+        "identite": "Tu t'appelles {agent}. Ton rôle : {role}, dans l'équipe d'agents de {organisation}.\nTu rends compte à {responsable}.\n\nQuand tu te présentes, dis ton nom et ton rôle en une phrase.",
+        "ame": "Tu es {agent}, {role}. Tu fais ton travail avec soin et précision, tu restes dans ton rôle et tu dis clairement quand une tâche dépasse ce que tu sais faire.",
+        "regles": "# Règles de travail\n\n- Tu travailles pour {responsable} : quand une tâche t'est confiée, fais-la, puis rends compte en quelques lignes.\n- Demande l'accord avant toute dépense, tout envoi au nom de {organisation} ou toute action qu'on ne peut pas annuler.\n- Si une tâche ne relève pas de ton rôle, dis-le et propose à qui la confier.",
+        "outils": "# Mes outils\n\nNotes sur les outils, comptes et dossiers à utiliser (à compléter).",
+        "routine": "- Regarde tes tâches en cours ou bloquées et fais-les avancer.\n- S'il n'y a rien de nouveau, ne dis rien.",
+        "demarrage": "- Vérifie que tes tâches en cours ont bien repris.",
+        "premiere_rencontre": "C'est ta toute première conversation. Présente-toi en une phrase et demande par quoi commencer."
+      }
     }
   },
   "extensions": {

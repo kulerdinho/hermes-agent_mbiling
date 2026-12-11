@@ -198,7 +198,11 @@ const MESSAGE_COUPURE = "Liaison avec l'agent interrompue (mise à jour ou rése
 
 export default function ConversationPage() {
   // The agent this chat talks to: the main agent ("default") unless the user picks another.
-  const [agent, setAgent] = useState("default");
+  // `?agent=<nom>` (bouton « Discuter » de la page d'un agent) ouvre la discussion avec cet agent.
+  const [agent, setAgent] = useState(() => {
+    const demande = new URLSearchParams(window.location.search).get("agent") ?? "";
+    return /^[a-z0-9][a-z0-9_-]{0,63}$/.test(demande) ? demande : "default";
+  });
   const [agents, setAgents] = useState<ProfileInfo[]>([]);
   const [choixAgent, setChoixAgent] = useState(false);
   const profile = agent;

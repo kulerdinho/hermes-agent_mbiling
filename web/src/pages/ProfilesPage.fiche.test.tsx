@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const appels = vi.hoisted(() => ({ fetchJSON: vi.fn() }));
@@ -9,9 +9,10 @@ const alter = {
   name: "default", path: "/opt/data", is_default: true, model: null, provider: null, has_env: true,
   skill_count: 0, gateway_running: true, description: "CEO", display_name: "Alter", has_alias: false,
 };
+const suivi = { ...alter, name: "suivi", is_default: false, description: "Suivi client", display_name: "FollowUp" };
 vi.mock("@/lib/api", () => ({
   api: {
-    getProfiles: () => Promise.resolve({ profiles: [alter] }),
+    getProfiles: () => Promise.resolve({ profiles: [alter, suivi] }),
     getActiveProfile: () => Promise.resolve({ active: "default", current: "default" }),
   },
   fetchJSON: appels.fetchJSON,
@@ -31,20 +32,35 @@ Object.defineProperty(window, "matchMedia", {
   configurable: true,
   value: () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined, addListener: () => undefined, removeListener: () => undefined }),
 });
+const stockage = new Map<string, string>();
+Object.defineProperty(window, "localStorage", {
+  configurable: true,
+  value: {
+    getItem: (k: string) => stockage.get(k) ?? null,
+    setItem: (k: string, v: string) => void stockage.set(k, v),
+    removeItem: (k: string) => void stockage.delete(k),
+    clear: () => stockage.clear(),
+  },
+});
 let root: Root;
 let conteneur: HTMLDivElement;
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 beforeEach(() => {
-  appels.fetchJSON.mockImplementation((url: string, init?: RequestInit) => {
-    if (url === "/api/profiles/default/fiche" && init?.method === "PUT") {
-      return Promise.resolve({ agent: "default", photo: false, ...JSON.parse(String(init.body)) });
-    }
-    if (url === "/api/profiles/default/fiche") {
-      return Promise.resolve({ agent: "default", nom: "Alter", role: "CEO", instructions: "Dirige l'équipe.", photo: false });
+  appels.fetchJSON.mockImplementation((url: string) => {
+    if (url === "/api/equipe") {
+      return Promise.resolve({
+        principal: "default",
+        agents: [
+          { agent: "default", nom: "Alter", role: "CEO", responsable: null, photo: false },
+          { agent: "suivi", nom: "FollowUp", role: "Suivi client", responsable: "default", photo: false },
+        ],
+        proposes: [{ nom: "Prospero", role: "Prospection" }],
+      });
     }
     return Promise.resolve({});
   });
+  stockage.clear();
   conteneur = document.createElement("div");
   document.body.append(conteneur);
   root = createRoot(conteneur);
@@ -54,35 +70,46 @@ afterEach(async () => {
   conteneur.remove();
 });
 
-const saisir = async (el: HTMLInputElement | HTMLTextAreaElement, valeur: string) =>
+function Ici() {
+  const lieu = useLocation();
+  return <p data-ici>{lieu.pathname + lieu.search}</p>;
+}
+
+const rendre = async (adresse: string) =>
   act(async () => {
-    const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-    Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(el, valeur);
-    el.dispatchEvent(new Event("input", { bubbles: true }));
+    root.render(
+      <MemoryRouter initialEntries={[adresse]}>
+        <Routes>
+          <Route path="/profiles" element={<ProfilesPage />} />
+          <Route path="/profiles/:nom" element={<Ici />} />
+        </Routes>
+      </MemoryRouter>,
+    );
   });
 
-it("le lien du rappel ouvre la fiche de l'agent principal, arrête le rappel, et tout s'y modifie", async () => {
+it("l'ancien lien du rappel mène à la page de l'agent principal", async () => {
+  await rendre("/profiles?modifier=default");
+  expect(conteneur.querySelector("[data-ici]")?.textContent).toBe("/profiles/default?onglet=qui");
+});
+
+it("deux agents : l'organigramme s'affiche, un clic sur une carte ouvre la page de l'agent", async () => {
+  await rendre("/profiles");
+  expect(conteneur.querySelector(".eq-orga")).not.toBeNull();
+  expect(conteneur.textContent).toContain("Agent principal");
+  expect(conteneur.textContent).toContain("Ajouter dans l'équipe");
+  expect(conteneur.textContent).toContain("+ Prospero");
   await act(async () => {
-    root.render(<MemoryRouter initialEntries={["/profiles?modifier=default"]}><ProfilesPage /></MemoryRouter>);
+    [...conteneur.querySelectorAll<HTMLButtonElement>(".eq-carte")].find((b) => b.textContent?.includes("FollowUp"))!.click();
   });
-  const dialogue = document.querySelector('[role="dialog"]') as HTMLElement;
-  expect(dialogue?.textContent).toContain("Modifier l'agent");
-  expect(rappel).toHaveBeenCalledTimes(1);
-  const [nom, role] = [...dialogue.querySelectorAll("input:not([type=file])")] as HTMLInputElement[];
-  const instructions = dialogue.querySelector("textarea")!;
-  expect(nom.value).toBe("Alter");
-  expect(role.value).toBe("CEO");
-  expect(instructions.value).toBe("Dirige l'équipe.");
-  await saisir(role, "Directeur commercial");
-  await saisir(instructions, "Priorité : la prospection.");
+  expect(conteneur.querySelector("[data-ici]")?.textContent).toBe("/profiles/suivi");
+});
+
+it("la bascule « Liste » garde la liste de cartes et le choix est retenu", async () => {
+  await rendre("/profiles");
   await act(async () => {
-    [...dialogue.querySelectorAll("button")].find((b) => b.textContent === "Enregistrer")!.click();
+    [...conteneur.querySelectorAll("button")].find((b) => b.textContent === "Liste")!.click();
   });
-  expect(appels.fetchJSON).toHaveBeenCalledWith("/api/profiles/default/fiche", expect.objectContaining({
-    method: "PUT",
-    body: JSON.stringify({ nom: "Alter", role: "Directeur commercial", instructions: "Priorité : la prospection." }),
-  }));
-  expect(document.querySelector('[role="dialog"]')).toBeNull();
-  // Le bouton « Modifier l'agent » reste sur la carte pour y revenir quand on veut.
+  expect(conteneur.querySelector(".eq-orga")).toBeNull();
+  expect(stockage.get("mbiling.agents.vue")).toBe("liste");
   expect([...conteneur.querySelectorAll("button")].some((b) => b.textContent?.includes("Modifier l'agent"))).toBe(true);
 });

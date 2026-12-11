@@ -88,7 +88,7 @@ export const accueilApi = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(corps),
     }),
-  terminer: (corps: { passe?: boolean; mission?: string; taches?: Mission["taches"]; agents?: Mission["agents"] }) =>
+  terminer: (corps: { passe?: boolean; organisation?: string; mission?: string; taches?: Mission["taches"]; agents?: Mission["agents"] }) =>
     fetchJSON<{ ok: boolean; taches: string[] }>("/api/accueil/terminer", json(corps)),
 };
 

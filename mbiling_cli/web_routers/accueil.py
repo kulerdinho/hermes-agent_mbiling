@@ -208,6 +208,7 @@ class AgentPropose(BaseModel):
 
 class FinAccueil(BaseModel):
     passe: bool = False
+    organisation: str = Field(default="", max_length=120)
     mission: str = Field(default="", max_length=1000)
     taches: list[TacheProposee] = Field(default_factory=list, max_length=5)
     agents: list[AgentPropose] = Field(default_factory=list, max_length=5)
@@ -486,7 +487,10 @@ async def terminer_accueil(body: FinAccueil) -> dict[str, Any]:
         ecrire_etat({"fait": True, "le": time.time(), "passe": body.passe, "rappel_agent": True,
                      "mission": "" if body.passe else body.mission.strip(),
                      "agents_proposes": [] if body.passe else [a.model_dump() for a in body.agents],
-                     "taches": taches_creees}, base)
+                     "taches": taches_creees, "organisation": body.organisation.strip()}, base)
+        from mbiling_cli import equipe
+        equipe.assurer_fichiers(equipe.PRINCIPAL, r, organisation=body.organisation.strip(),
+                                mission="" if body.passe else body.mission.strip())
 
     await run_in_threadpool(_finir)
     return {"ok": True, "taches": taches_creees}

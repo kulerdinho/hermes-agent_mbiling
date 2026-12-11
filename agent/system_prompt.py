@@ -553,7 +553,35 @@ def _identity_parts(agent: Any, ctx_len: Optional[int]) -> tuple[list[str], bool
     Returns ``(parts, soul_loaded)``."""
     wants_soul = agent.load_soul_identity or not agent.skip_context_files
     _soul_content = _pb.load_soul_md(ctx_len, home_override=_agent_home(agent)) if wants_soul else None
-    return ([_soul_content], True) if _soul_content else ([DEFAULT_AGENT_IDENTITY], False)
+    parts, soul_loaded = ([_soul_content], True) if _soul_content else ([DEFAULT_AGENT_IDENTITY], False)
+    if wants_soul:
+        parts = _agent_file_parts(agent, ctx_len, parts)
+    return parts, soul_loaded
+
+
+def _agent_file_parts(agent: Any, ctx_len: Optional[int], identity: list[str]) -> list[str]:
+    """Mbiling agent files around SOUL.md: IDENTITY.md before it; team, AGENTS.md (unless the project
+    context already loads that very file), TOOLS.md and the one-time BOOTSTRAP.md after it."""
+    from agent import fichiers_agent as fa
+    from agent.safe_worker_policy import safe_worker_enabled
+
+    if safe_worker_enabled():
+        return identity
+    home = _agent_home(agent)
+    if home is None:
+        from mbiling_constants import get_mbiling_home
+        home = get_mbiling_home()
+    home = Path(home)
+    before = [fa.lire_fichier(home, "IDENTITY.md", "Identité", ctx_len)]
+    after = [fa.bloc_equipe(home)]
+    if agent.skip_context_files or not fa.regles_chargees_par_le_projet(
+            home, resolve_context_cwd(include_session_override=not getattr(agent, "_context_cwd_is_launch_artifact", False)),
+            agent.platform in ("cli", "tui")):
+        after.append(fa.lire_fichier(home, "AGENTS.md", "Règles de travail", ctx_len))
+    after.append(fa.lire_fichier(home, "TOOLS.md", "Ses outils", ctx_len))
+    if not agent.skip_context_files:
+        after.append(fa.premiere_rencontre(home, ctx_len))
+    return [p for p in (*before, *identity, *after) if p]
 
 
 def _guidance_parts(agent: Any) -> list[str]:

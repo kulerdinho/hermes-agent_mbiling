@@ -21,6 +21,7 @@ export function MiseEnPlace({
   bouton,
   mission,
   passe,
+  organisation = "",
   termine,
 }: {
   agent: string;
@@ -29,6 +30,7 @@ export function MiseEnPlace({
   bouton: string;
   mission: Mission | null;
   passe: boolean;
+  organisation?: string;
   termine: () => void;
 }) {
   const [lignes, setLignes] = useState<Ligne[]>([]);
@@ -43,7 +45,11 @@ export function MiseEnPlace({
     const prevues: Ligne[] = [];
     if (mission) prevues.push({ texte: "Mission notée", detail: mission.mission });
     const fin = accueilApi
-      .terminer(passe ? { passe: true } : { mission: mission?.mission ?? "", taches: mission?.taches ?? [], agents: mission?.agents ?? [] })
+      .terminer(
+        passe
+          ? { passe: true, organisation }
+          : { mission: mission?.mission ?? "", taches: mission?.taches ?? [], agents: mission?.agents ?? [], organisation },
+      )
       .then((r) => {
         const suite = [...prevues];
         r.taches.forEach((t) => suite.push({ texte: "Première tâche préparée", detail: `${t} — en attente de votre accord` }));
