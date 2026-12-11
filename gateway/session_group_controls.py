@@ -17,6 +17,7 @@ GROUP_METHODS = {
     'groups.log': 'session:read',
     'groups.create': 'session:control',
     'groups.rename': 'session:control',
+    'groups.archive': 'session:control',
     'groups.context': 'session:control',
     'groups.disband': 'session:control',
     'groups.send': 'session:submit',
@@ -29,11 +30,12 @@ GROUP_METHODS = {
 }
 _FIELDS = {
     'groups.capabilities': set(),
-    'groups.list': {'limit', 'offset', 'include_disbanded'},
+    'groups.list': {'limit', 'offset', 'include_disbanded', 'archived'},
     'groups.state': {'room_id', 'include_disbanded'},
     'groups.log': {'room_id', 'since_seq', 'limit', 'include_disbanded'},
     'groups.create': {'room_id', 'name', 'members'},
     'groups.rename': {'room_id', 'event_id', 'name'},
+    'groups.archive': {'room_id', 'archived'},
     'groups.context': {'room_id', 'event_id', 'purpose', 'notes', 'routing', 'lead_member_id'},
     'groups.disband': {'room_id', 'cancel_id'},
     'groups.send': {'room_id', 'event_id', 'payload'},
@@ -228,6 +230,7 @@ def _group(authority, actor, method, params, *, host_scope=False):
         'groups.state': state,
         'groups.log': lambda: rooms.read_events(db_path, **params),
         'groups.rename': lambda: {'room': rooms.rename_room(db_path, **params)},
+        'groups.archive': lambda: {'room': rooms.set_room_archived(db_path, **params)},
         'groups.context': lambda: set_room_context(db_path, **params),
         'groups.disband': disband,
     }

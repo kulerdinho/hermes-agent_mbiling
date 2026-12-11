@@ -69,6 +69,8 @@ class Room(Result):
     updated_at: float
     idempotent: bool = False
     disbanded_at: float | None = None
+    #: Set while the room is archived (``groups.archive``): out of the default viewer list.
+    archived_at: float | None = None
     latest_seq: int | None = None
     adopted: bool | None = None
     claim_event: RoomEvent | None = None
@@ -177,6 +179,8 @@ method("groups.capabilities", params=GroupsCapabilitiesParams, result=GroupsCapa
 
 class GroupsListParams(ProfileParams):
     include_disbanded: bool | None = None
+    #: Viewer filter on archived rooms; omitted keeps every room (older clients).
+    archived: Literal["include", "exclude", "only"] | None = None
     limit: int | None = None
     offset: int | None = None
 
@@ -301,6 +305,18 @@ class GroupsRenameResult(Result):
 
 method("groups.rename", params=GroupsRenameParams, result=GroupsRenameResult,
        doc="Rename one hosted room atomically with its replay event.")
+
+
+class GroupsArchiveParams(RoomParams):
+    archived: bool | None = None
+
+
+class GroupsArchiveResult(Result):
+    room: Room
+
+
+method("groups.archive", params=GroupsArchiveParams, result=GroupsArchiveResult,
+       doc="Archive (out of the default viewer list, history kept) or unarchive one hosted room.")
 
 
 class GroupsContextParams(RoomParams):

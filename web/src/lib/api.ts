@@ -410,6 +410,8 @@ export interface SessionQueryOptions {
   source?: string | null;
   sources?: string[];
   excludeSources?: string[];
+  /** Archived conversations: left out by default (server ``archived=exclude``). */
+  archived?: "exclude" | "only" | "include";
 }
 
 function normalizeSessionQueryOptions(
@@ -435,6 +437,7 @@ function appendSessionFilters(url: string, options: SessionQueryOptions): string
   if (options.excludeSources && options.excludeSources.length > 0) {
     next = appendQueryParam(next, "exclude_sources", options.excludeSources.join(","));
   }
+  next = appendQueryParam(next, "archived", options.archived);
   return appendProfileParam(next, options.profile);
 }
 
@@ -535,6 +538,9 @@ export const api = {
     }),
   renameSession: (id: string, title: string, profile = getManagementProfile()) =>
     mutateSessionHttp<{ ok: boolean; title: string }>(id, "PATCH", { title }, profile),
+  /** Archive (out of the default list, messages kept) or bring back a conversation. */
+  archiveSession: (id: string, archived: boolean, profile = getManagementProfile()) =>
+    mutateSessionHttp<{ ok: boolean }>(id, "PATCH", { archived }, profile),
   getSessionStats: (profile = getManagementProfile()) =>
     fetchJSON<SessionStoreStats>(appendProfileParam("/api/sessions/stats", profile)),
   exportSessionUrl: (id: string, profile = getManagementProfile()) =>
