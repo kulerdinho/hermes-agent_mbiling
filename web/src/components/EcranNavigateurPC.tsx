@@ -19,8 +19,15 @@ const RYTHME_IMAGE_MS = 1_200;
 const RYTHME_ONGLETS_MS = 5_000;
 const TOUCHES = new Set(["Enter", "Backspace", "Tab", "Escape", "Delete", "ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown", "PageUp", "PageDown", "Home", "End"]);
 
-/** `titre` et `action` permettent de le reprendre ailleurs (tableau de bord : « Écran de l'agent »). */
-export function EcranNavigateurPC({ titre = "Navigateur du PC", action }: { titre?: string; action?: React.ReactNode } = {}) {
+/**
+ * `compact` : sans cadre ni titre, pour la fenêtre flottante (FenetreEcranPC).
+ * `titre` et `action` permettent de le reprendre ailleurs (tableau de bord : « Écran de l'agent »).
+ */
+export function EcranNavigateurPC({
+  compact = false,
+  titre = "Navigateur du PC",
+  action,
+}: { compact?: boolean; titre?: string; action?: React.ReactNode } = {}) {
   const [onglets, setOnglets] = useState<Onglet[] | null>(null);
   const [choisi, setChoisi] = useState<string>("");
   const [image, setImage] = useState<string>("");
@@ -104,11 +111,13 @@ export function EcranNavigateurPC({ titre = "Navigateur du PC", action }: { titr
   const onglet = onglets?.find((o) => o.id === choisi);
 
   return (
-    <section className="mb-card flex min-h-0 flex-col p-4">
-      <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
-        <h2 className="mr-auto flex items-center gap-2 text-[14px] font-semibold text-foreground">
-          <MonitorPlay className="h-4 w-4" /> {titre}
-        </h2>
+    <section className={compact ? "flex min-h-0 flex-col" : "mb-card flex min-h-0 flex-col p-4"}>
+      <div className={compact ? "mb-2 flex flex-wrap items-center justify-end gap-2" : "mb-3 flex flex-wrap items-center justify-end gap-2"}>
+        {!compact && (
+          <h2 className="mr-auto flex items-center gap-2 text-[14px] font-semibold text-foreground">
+            <MonitorPlay className="h-4 w-4" /> {titre}
+          </h2>
+        )}
         {action}
         <div className="flex flex-wrap items-center gap-2">
           {onglets && onglets.length > 1 && (
