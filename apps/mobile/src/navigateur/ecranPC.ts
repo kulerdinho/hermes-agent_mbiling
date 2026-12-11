@@ -96,3 +96,44 @@ export async function envoyerGeste(appel: Appel, onglet: string, geste: Geste): 
     body: JSON.stringify(geste),
   });
 }
+
+/** Activité de l'agent dans le navigateur du PC, relevée par la cellule (`/ecran/activite`). */
+export const RYTHME_ACTIVITE_MS = 4_000;
+/** Vignette de la fenêtre flottante : plus lente que l'écran complet, pour ménager les données. */
+export const RYTHME_VIGNETTE_MS = 3_000;
+
+export type Activite = {
+  /** L'agent s'est servi du navigateur du PC il y a peu (délai réglé dans la Console). */
+  actif: boolean;
+  /** L'organisation laisse la fenêtre flottante s'ouvrir sur toutes les pages. */
+  flottant: boolean;
+  /** Début de la série d'actions en cours : une fenêtre fermée reste fermée jusqu'à la suivante. */
+  debut: number | null;
+};
+
+export const ACTIVITE_NULLE: Activite = { actif: false, flottant: false, debut: null };
+
+export function lireActivite(corps: unknown): Activite {
+  const brut = corps as Record<string, unknown> | null;
+  if (!brut || typeof brut !== 'object') return ACTIVITE_NULLE;
+  return {
+    actif: brut.actif === true && brut.vue !== false,
+    flottant: brut.flottant !== false,
+    debut: typeof brut.debut === 'number' ? brut.debut : null,
+  };
+}
+
+/** La fenêtre flottante se montre : l'agent navigue, l'organisation le permet, l'utilisateur ne l'a pas
+ * fermée pour cette série d'actions, et l'écran complet n'est pas déjà ouvert. */
+export function fenetreVisible(activite: Activite, fermeePour: number | null, chemin: string): boolean {
+  if (!activite.actif || !activite.flottant) return false;
+  if (chemin === '/navigateur') return false;
+  return activite.debut === null || activite.debut !== fermeePour;
+}
+
+/** Activité de la cellule ; une cellule plus ancienne (404) ou un refus donne « rien en cours ». */
+export async function chargerActivite(appel: Appel): Promise<Activite> {
+  const reponse = await appel(`${BASE_ECRAN}/activite`, { headers: { Accept: 'application/json' } });
+  if (!reponse.ok) return ACTIVITE_NULLE;
+  return lireActivite(await reponse.json());
+}

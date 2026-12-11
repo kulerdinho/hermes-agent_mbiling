@@ -202,6 +202,9 @@ export const fr = {
   'navigateur.injoignable': 'Navigateur du PC injoignable : Mbiling Desktop est-il ouvert sur le PC ?',
   'navigateur.erreur': 'Le navigateur du PC ne répond pas. Nouvel essai dans quelques secondes.',
   'navigateur.gesteEchec': "Le geste n'a pas pu être envoyé au PC.",
+  'navigateur.fenetreTitre': "L'agent navigue sur le PC",
+  'navigateur.fenetreOuvrir': 'Ouvrir le navigateur du PC en grand',
+  'navigateur.fenetreFermer': "Masquer jusqu'à la prochaine fois",
 } as const;
 
 export type CleTexte = keyof typeof fr;

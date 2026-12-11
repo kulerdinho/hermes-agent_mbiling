@@ -200,4 +200,7 @@ export const pt: Record<CleTexte, string> = {
   'navigateur.injoignable': 'Navegador do PC inacessível: o Mbiling Desktop está aberto no PC?',
   'navigateur.erreur': 'O navegador do PC não responde. Nova tentativa em alguns segundos.',
   'navigateur.gesteEchec': 'Não foi possível enviar o gesto ao PC.',
+  'navigateur.fenetreTitre': 'O agente está navegando no PC',
+  'navigateur.fenetreOuvrir': 'Abrir o navegador do PC em tela cheia',
+  'navigateur.fenetreFermer': 'Ocultar até a próxima vez',
 };

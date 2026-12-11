@@ -2,7 +2,6 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  AppState,
   Image,
   KeyboardAvoidingView,
   type LayoutChangeEvent,
@@ -32,22 +31,13 @@ import {
   RYTHME_IMAGE_MS,
   RYTHME_ONGLETS_MS,
 } from '@/navigateur/ecranPC';
+import { usePremierPlan } from '@/navigateur/premierPlan';
 import { vibrationLegere } from '@/outils/haptique';
 import { usePalette } from '@/theme/theme';
 import { famille } from '@/theme/typographie';
 
 function raison(e: unknown): CleTexte {
   return e instanceof ErreurEcran ? e.raison : 'navigateur.erreur';
-}
-
-/** Vrai tant que l'application est au premier plan : en arrière-plan, plus aucune capture n'est demandée. */
-function usePremierPlan(): boolean {
-  const [actif, setActif] = useState(AppState.currentState === 'active');
-  useEffect(() => {
-    const abonnement = AppState.addEventListener('change', (etat) => setActif(etat === 'active'));
-    return () => abonnement.remove();
-  }, []);
-  return actif;
 }
 
 /**

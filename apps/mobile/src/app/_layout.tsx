@@ -11,6 +11,7 @@ import { FournisseurLangue } from '@/i18n/LangueContexte';
 import { FournisseurCanal } from '@/cloud/CanalContexte';
 import { FournisseurNotifications } from '@/notifications/NotificationsContexte';
 import { EcranVerrou } from '@/composants/EcranVerrou';
+import { FenetreNavigateur } from '@/composants/FenetreNavigateur';
 import { FournisseurVerrou, useVerrou } from '@/securite/VerrouContexte';
 import { FournisseurMode } from '@/theme/ModeContexte';
 import { usePalette } from '@/theme/theme';
@@ -73,6 +74,8 @@ function Navigation() {
           <Stack.Screen name="connexion" />
         </Stack.Protected>
       </Stack>
+      {/* L'agent se sert du navigateur du PC : vignette en direct sur toutes les pages. */}
+      {connecte && !verrou.verrouille ? <FenetreNavigateur /> : null}
       {connecte && verrou.verrouille ? <EcranVerrou /> : null}
     </>
   );
