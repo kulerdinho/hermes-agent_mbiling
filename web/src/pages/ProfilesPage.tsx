@@ -455,6 +455,15 @@ export default function ProfilesPage() {
       .catch(() => setEquipe(null));
   }, []);
   useEffect(() => chargerEquipe(), [chargerEquipe]);
+  // `?ajouter=<agent>` (bouton « Ajouter dans son équipe » de la page d'un agent).
+  useEffect(() => {
+    const responsable = parametres.get("ajouter");
+    if (!responsable) return;
+    const suite = new URLSearchParams(parametres);
+    suite.delete("ajouter");
+    setParametres(suite, { replace: true });
+    setAjout({ responsable });
+  }, [parametres, setParametres]);
 
   const essaisRef = useRef(0);
   const minuteurRef = useRef<ReturnType<typeof setTimeout> | null>(null);

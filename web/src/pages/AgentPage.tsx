@@ -4,7 +4,7 @@
  * onglets : Aperçu, Qui il est, Ce qu'il sait, Routines, Cerveau, Compétences, Activité.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, MessageCircle } from "lucide-react";
+import { ArrowLeft, MessageCircle, UserPlus } from "lucide-react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { EditeurFichier, INFOS_FICHIERS } from "@/components/mbiling/EditeurFichier";
@@ -139,6 +139,9 @@ export default function AgentPage() {
           <div className="flex w-full gap-2">
             <button type="button" className="eq-bouton-or flex-1 justify-center" onClick={() => navigate(`/chat?agent=${encodeURIComponent(agent)}`)}>
               <MessageCircle size={14} /> Discuter
+            </button>
+            <button type="button" className="eq-bouton" onClick={() => navigate(`/profiles?ajouter=${encodeURIComponent(agent)}`)}>
+              <UserPlus size={14} /> Équipe
             </button>
           </div>
           <div className="eq-lignes">

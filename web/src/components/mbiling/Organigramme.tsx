@@ -75,18 +75,22 @@ export function Organigramme({
     return (
       <div className="eq-noeud" key={membre.agent}>
         <Carte membre={membre} profil={parNom.get(membre.agent)} chef={chef} ouvrir={ouvrir} />
-        <div className={`eq-enfants${equipeDe.length === 0 ? " seul" : ""}`}>
-          {equipeDe.map((m) => noeud(m))}
-          <div className="eq-noeud">
-            <button type="button" className="eq-ajout" onClick={() => ajouter(membre.agent)}>
-              <span>
-                <b>+</b>Ajouter dans l'équipe
-                <br />
-                de {membre.nom}
-              </span>
-            </button>
+        {/* « + » sous l'agent principal et sous ceux qui ont déjà une équipe ; pour les autres, le
+            bouton est dans leur page (l'arbre reste lisible). */}
+        {(chef || equipeDe.length > 0) && (
+          <div className="eq-enfants">
+            {equipeDe.map((m) => noeud(m))}
+            <div className="eq-noeud">
+              <button type="button" className="eq-ajout" onClick={() => ajouter(membre.agent)}>
+                <span>
+                  <b>+</b>Ajouter dans l'équipe
+                  <br />
+                  de {membre.nom}
+                </span>
+              </button>
+            </div>
           </div>
-        </div>
+        )}
       </div>
     );
   };
