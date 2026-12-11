@@ -424,11 +424,35 @@ class Parc:
                 self._exiger(conteneur, ["mbiling", *option, "config", "set", reglage, valeur], **moteur)
         if self.config.env_communs.get("MBILING_DASHBOARD_OIDC_ISSUER"):
             self._exiger(conteneur, ["mbiling", "config", "set", "dashboard.oauth.idp_hint.param", "kc_idp_hint"], **moteur)
+        self._extensions_depart(conteneur, [""] + agents, r.get("extensions") or {}, moteur)
         if r.get("demarrer_passerelle", True):
             # L'état voulu (« running ») est gardé dans les données : la passerelle repart aux réveils.
             for profil in [""] + agents:
                 option = ["-p", profil] if profil else []
                 self._exiger(conteneur, ["mbiling", *option, "gateway", "start"], **moteur)
+
+    def _extensions_depart(self, conteneur: str, profils: list[str], extensions: dict[str, Any],
+                           moteur: dict[str, Any]) -> None:
+        """Réglages de départ (voix, langue de la dictée…) puis extensions de départ (Management →
+        Cellules → Extensions), installées avant le redémarrage qui suit : la cellule démarre avec.
+        Un échec d'installation ne bloque pas l'espace : l'extension s'installera le jour où une
+        fonction en aura besoin (elle compte comme automatique dans la cellule)."""
+        for cle, valeur in (extensions.get("reglages_depart") or {}).items():
+            texte = ("true" if valeur else "false") if isinstance(valeur, bool) else str(valeur)
+            for profil in profils:
+                option = ["-p", profil] if profil else []
+                self._exiger(conteneur, ["mbiling", *option, "config", "set", str(cle), texte], **moteur)
+        depart = [str(e) for e in extensions.get("depart") or []]
+        if not depart:
+            return
+        commande = ["mbiling", "pm", "install"] + [morceau for e in depart for morceau in ("--extra", e)]
+        try:
+            code, sortie = self.docker.executer(conteneur, commande, **moteur)
+        except Exception:  # noqa: BLE001 — délai dépassé, Docker indisponible : l'espace démarre quand même
+            journal.exception("%s : extensions de départ non installées", conteneur)
+            return
+        if code != 0:
+            journal.warning("%s : extensions de départ non installées (%s) : %s", conteneur, code, sortie.strip()[-300:])
 
     def _exiger(self, conteneur: str, commande: list[str], *, utilisateur: str, env: list[str]) -> None:
         code, sortie = self.docker.executer(conteneur, commande, utilisateur=utilisateur, env=env)

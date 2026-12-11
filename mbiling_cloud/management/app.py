@@ -52,7 +52,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from . import (ecran_abonnements, ecran_consommation, ecran_landing, ecran_paiements, ecran_plans, ecran_registre,
+from . import (ecran_abonnements, ecran_consommation, ecran_extensions, ecran_landing, ecran_paiements, ecran_plans, ecran_registre,
                ecran_premiers_pas, ecran_site, ecran_surveillance, ecran_textes, inscription, securite, taches)
 from .emails import envoyer, envoyer_essai
 from .keycloak import ErreurComptes, Keycloak
@@ -240,6 +240,9 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
     # Premiers pas d'un nouvel espace (lot 2), réglage gardé par l'orchestrateur.
     ecran_premiers_pas.installer(app, stockage=stockage, page=page, exiger=exiger, csrf_valide=csrf_valide, ip=_ip,
                                  orchestrateur=orchestrateur)
+    # Extensions des cellules (voix, dictée, recherche…) : installées d'office, automatiques, bloquées ou proposées.
+    ecran_extensions.installer(app, stockage=stockage, page=page, exiger=exiger, csrf_valide=csrf_valide, ip=_ip,
+                               orchestrateur=orchestrateur)
     # Landing page : le diaporama du haut de l'accueil du site.
     landing = ecran_landing.installer(app, stockage=stockage, page=page, exiger=exiger, csrf_valide=csrf_valide,
                                       ip=_ip, defauts=droits.get("landing_defauts", {}))

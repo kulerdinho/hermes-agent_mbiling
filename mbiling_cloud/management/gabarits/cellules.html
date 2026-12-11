@@ -7,7 +7,8 @@ prochaine requête de ses membres. La cellule d'accueil sert aussi la page de co
 {% set modifiable = session.peut("cellules.modifier") %}
 {% set libelles = {"active": "Allumée", "veille": "En veille", "creation": "Création…", "reveil": "Réveil…", "erreur": "Erreur", "absente": "Absente"} %}
 <p><a class="bouton secondaire" href="{{ P }}/cellules/toutes/imposes">Réglages imposés à toutes les organisations</a>
-   <a class="bouton secondaire" href="{{ P }}/premiers-pas">Premiers pas des nouveaux espaces</a></p>
+   <a class="bouton secondaire" href="{{ P }}/premiers-pas">Premiers pas des nouveaux espaces</a>
+   <a class="bouton secondaire" href="{{ P }}/extensions">Extensions des espaces</a></p>
 <table>
   <thead><tr><th>Organisation</th><th>État</th><th>Dernière activité</th><th>Membres</th>{% if modifiable %}<th>Actions</th>{% endif %}</tr></thead>
   <tbody>

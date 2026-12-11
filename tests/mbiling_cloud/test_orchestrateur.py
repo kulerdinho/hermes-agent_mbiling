@@ -40,6 +40,7 @@ class FauxDocker:
     def __init__(self, cellules: Path) -> None:
         self.conteneurs: dict[str, dict] = {}
         self.commandes: list[list[str]] = []
+        self.echouer: set[str] = set()  # premiers mots des commandes qui sortent en erreur (ex. « pm »)
         self.arrets: list[str] = []
         self.cellules = cellules
         # Services de compose sur le réseau commun, et un réseau d'un autre projet déjà sur la plage.
@@ -120,7 +121,7 @@ class FauxDocker:
         if chemin == "/exec/e1/start":
             return httpx.Response(200, content=b"\x01\x00\x00\x00\x00\x00\x00\x02ok")
         if chemin == "/exec/e1/json":
-            return httpx.Response(200, json={"ExitCode": 0})
+            return httpx.Response(200, json={"ExitCode": 1 if self.commandes[-1][1] in self.echouer else 0})
         return httpx.Response(404)
 
 
@@ -643,3 +644,68 @@ def test_l_accueil_annonce_le_nombre_de_questions_par_ses_textes_reglables():
                          .read_text(encoding="utf-8"))["accueil"]
     assert "{questions}" in defauts["textes"]["entretien_aide"]
     assert "annonçant que tu vas poser {questions} questions" in defauts["entretien"]["consigne"]
+
+
+# --- Extensions des cellules (voix, dictée, recherche…) ---------------------------------------------
+
+def test_une_nouvelle_cellule_recoit_ses_reglages_et_extensions_de_depart(orch):
+    client, comptes, docker, _, app = orch
+    mettre_en_personnel(client, agents_depart=["assistant"])
+    aiguiller(client, Authorization=f"Bearer {comptes.jeton('u-zoe')}")
+    alias = app.state.stockage.organisation_de("u-zoe")
+    assert ["mbiling", "config", "set", "tts.edge.voice", "fr-FR-DeniseNeural"] in docker.commandes
+    assert ["mbiling", "-p", "assistant", "config", "set", "stt.language", "fr"] in docker.commandes
+    assert ["mbiling", "config", "set", "stt.local.unload_after_idle_seconds", "600"] in docker.commandes
+    installe = [c for c in docker.commandes if c[1:3] == ["pm", "install"]]
+    assert installe == [["mbiling", "pm", "install", "--extra", "edge-tts", "--extra", "stt-whisper",
+                         "--extra", "ddgs", "--extra", "documents-pdf"]]
+    # Installées avant le redémarrage qui suit le premier démarrage, puis la passerelle démarre.
+    assert docker.commandes.index(installe[0]) < docker.commandes.index(["mbiling", "gateway", "start"])
+    assert app.state.stockage.organisation(alias)["prete"] == 1
+
+
+def test_un_echec_d_installation_ne_bloque_pas_l_espace(orch):
+    client, comptes, docker, _, app = orch
+    docker.echouer.add("pm")
+    mettre_en_personnel(client)
+    aiguiller(client, Authorization=f"Bearer {comptes.jeton('u-ines')}")
+    alias = app.state.stockage.organisation_de("u-ines")
+    assert app.state.stockage.organisation(alias)["prete"] == 1
+    assert ["mbiling", "gateway", "start"] in docker.commandes
+
+
+def test_sans_extension_de_depart_rien_n_est_installe(orch):
+    client, comptes, docker, _, app = orch
+    mettre_en_personnel(client, extensions={"depart": [], "reglages_depart": {}})
+    aiguiller(client, Authorization=f"Bearer {comptes.jeton('u-ines')}")
+    assert not [c for c in docker.commandes if c[1:3] in (["pm", "install"], ["config", "set"]) and "tts" in " ".join(c)]
+    assert not [c for c in docker.commandes if c[1:3] == ["pm", "install"]]
+
+
+def test_le_reglage_des_extensions_va_dans_chaque_cellule(orch, tmp_path):
+    client, *_ = orch
+    import mbiling_yaml as yaml
+    depart = client.get("/interne/reglages", headers=_entete()).json()["extensions"]
+    assert "edge-tts" in depart["depart"] and depart["reglages_depart"]["tts.provider"] == "edge"
+    rep = client.put("/interne/reglages", headers=_entete(), json={"extensions": {
+        "automatiques": ["youtube"], "bloquees": ["exa"],
+        "catalogue": [{"id": "piper", "libelle": "Voix hors ligne", "description": "", "gratuit": True}]}})
+    assert rep.status_code == 200, rep.text
+    assert rep.json()["extensions"]["depart"] == depart["depart"]  # complété par les valeurs de départ
+    gere = yaml.safe_load((tmp_path / "cellules" / "org-test" / "gere" / "config.yaml").read_text(encoding="utf-8"))
+    ext = gere["mbiling"]["extensions"]
+    assert ext["automatiques"] == sorted(set(depart["depart"]) | {"youtube"})
+    assert ext["bloquees"] == ["exa"] and ext["catalogue"][0]["id"] == "piper"
+    assert "reglages_depart" not in ext and "depart" not in ext
+
+
+@pytest.mark.parametrize("extensions", [
+    {"depart": "edge-tts"}, {"bloquees": ["Exa"]}, {"depart": ["edge-tts"], "bloquees": ["edge-tts"]},
+    {"catalogue": [{"id": "piper", "libelle": "", "gratuit": True}]},
+    {"catalogue": [{"id": "piper", "libelle": "x", "gratuit": "oui"}]},
+    {"reglages_depart": {"voix": "x"}}, {"reglages_depart": {"tts.edge.voice": ["x"]}},
+])
+def test_un_reglage_d_extensions_invalide_est_refuse(orch, extensions):
+    client, *_ = orch
+    rep = client.put("/interne/reglages", headers=_entete(), json={"extensions": extensions})
+    assert rep.status_code == 400 and rep.json()["erreurs"]

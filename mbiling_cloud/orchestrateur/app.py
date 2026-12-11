@@ -48,7 +48,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from ..management.keycloak import ErreurComptes, Keycloak
 from .cellules import ALIAS, ConfigCellules, Parc, memoire_octets, nouvel_alias
 from .. import abonnements, plans_droits
-from . import accueil as premiers_pas, quotas
+from . import accueil as premiers_pas, extensions as extensions_cellules, quotas
 from .imposes import TOUTES, charger_catalogue, effectifs, initialiser, verifier
 from .docker_client import Docker
 from .stockage import Stockage
@@ -172,6 +172,7 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
     def reglages() -> dict[str, Any]:
         r = {**defauts, **stockage.reglages()}
         r["accueil"] = premiers_pas.complet(defauts["accueil"], r.get("accueil"))
+        r["extensions"] = extensions_cellules.complet(defauts["extensions"], r.get("extensions"))
         return r
 
     vers_cellules = httpx.Client(timeout=5, transport=transport_cellules)
@@ -193,6 +194,8 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
         du_plan = plans_droits.configuration(catalogue_droits, droits_de(alias)["valeurs"])
         # Premiers pas d'un nouvel espace (lot 2) : lus en direct par le routeur /api/accueil de la cellule.
         du_plan["mbiling.accueil"] = reglages()["accueil"]
+        # Extensions (voix, dictée, recherche…) : installées seules, bloquées ou proposées à l'utilisateur.
+        du_plan["mbiling.extensions"] = extensions_cellules.pour_cellule(reglages()["extensions"])
         if config.cellules.domaine and stockage.organisation(alias):
             # Adresse publique entrante de l'organisation (1d.4), montrée par la page Webhooks de la cellule.
             du_plan["platforms.webhook.extra.public_url"] = f"https://{config.cellules.domaine}/entrant/{alias}"
@@ -546,11 +549,13 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
         corps = await request.json()
         if "accueil" in corps:
             corps["accueil"] = premiers_pas.complet(defauts["accueil"], corps["accueil"])
+        if "extensions" in corps:
+            corps["extensions"] = extensions_cellules.complet(defauts["extensions"], corps["extensions"])
         erreurs = verifier_reglages(corps, stockage)
         if erreurs:
             return JSONResponse({"erreurs": erreurs}, status_code=400)
         stockage.poser_reglages({k: corps[k] for k in defauts if k in corps})
-        if "accueil" in corps:
+        if "accueil" in corps or "extensions" in corps:
             parc.ecrire_tous_verrous()  # les cellules, même allumées, relisent leur couche imposée
         return JSONResponse(reglages())
 
@@ -727,4 +732,6 @@ def verifier_reglages(corps: dict[str, Any], stockage: Stockage) -> list[str]:
         erreurs.append("« message de quota atteint » : entre 1 et 500 caractères.")
     if "accueil" in corps:
         erreurs.extend(premiers_pas.verifier(corps["accueil"]))
+    if "extensions" in corps:
+        erreurs.extend(extensions_cellules.verifier(corps["extensions"]))
     return erreurs
