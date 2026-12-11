@@ -60,6 +60,9 @@ def fusionner(base: Mapping[str, Any], surcharge: Mapping[str, Any] | None) -> d
             if not isinstance(valeur, list) or not all(isinstance(ligne, str) for ligne in valeur):
                 raise CatalogueError(f"projets.catalogue.{cle} doit être une liste de textes")
             resultat[cle] = list(valeur)
+        elif isinstance(valeur, Mapping) and isinstance(resultat.get(cle), Mapping):
+            # Réglage partiel (ex. seulement pilotage.capacite_agent) : les autres valeurs restent.
+            resultat[cle] = {**resultat[cle], **copy.deepcopy(dict(valeur))}
         elif not cle.startswith("_"):
             resultat[cle] = copy.deepcopy(valeur)
     return resultat

@@ -63,6 +63,62 @@
       "libelle": "Confirmer chaque écriture dans la mémoire",
       "type": "booleen",
       "defaut": null
+    },
+    {
+      "cle": "projets.catalogue.pilote_auto.actif",
+      "libelle": "Projets : pilote automatique",
+      "aide": "Chaque jour, le pilote met à jour la santé des projets en cours, la charte de leurs groupes, et relance dans le groupe les actions en retard. Sans IA, donc sans coût. Non : le pilote ne tourne que sur demande.",
+      "type": "booleen",
+      "defaut": null
+    },
+    {
+      "cle": "projets.catalogue.pilote_auto.horaire",
+      "libelle": "Projets : passage du pilote",
+      "aide": "Quand le pilote automatique passe sur les projets.",
+      "type": "choix",
+      "options": {
+        "0 7 * * *": "Chaque jour à 7 h",
+        "0 7 * * 1-5": "Les jours ouvrés à 7 h",
+        "0 7,13 * * 1-5": "Les jours ouvrés à 7 h et 13 h",
+        "0 */4 * * *": "Toutes les 4 heures"
+      },
+      "defaut": null
+    },
+    {
+      "cle": "projets.catalogue.pilotage.jours_alerte_fin",
+      "libelle": "Projets : alerte avant la date de fin (jours)",
+      "aide": "Un projet passe « à surveiller » quand sa date de fin est à moins de ce nombre de jours.",
+      "type": "entier",
+      "min": 0,
+      "max": 180,
+      "defaut": null
+    },
+    {
+      "cle": "projets.catalogue.pilotage.actions_retard_danger",
+      "libelle": "Projets : actions en retard avant « en danger »",
+      "aide": "À partir de ce nombre d'actions en retard, le projet passe « en danger » (en dessous : « à surveiller »).",
+      "type": "entier",
+      "min": 1,
+      "max": 100,
+      "defaut": null
+    },
+    {
+      "cle": "projets.catalogue.pilotage.blocages_danger",
+      "libelle": "Projets : blocages avant « en danger »",
+      "aide": "À partir de ce nombre de blocages ouverts, le projet passe « en danger ».",
+      "type": "entier",
+      "min": 1,
+      "max": 50,
+      "defaut": null
+    },
+    {
+      "cle": "projets.catalogue.pilotage.capacite_agent",
+      "libelle": "Projets : charge maximale d'un agent",
+      "aide": "Nombre de tâches et d'actions ouvertes, tous projets confondus, au-delà duquel un agent est signalé en surcharge.",
+      "type": "entier",
+      "min": 1,
+      "max": 200,
+      "defaut": null
     }
   ]
 }

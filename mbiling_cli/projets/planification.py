@@ -34,6 +34,11 @@ finally:
 for bilan in bilans:
     if bilan.get("erreur"):
         print(f"Projet {bilan['projet_id']} : {bilan['erreur']}")
+
+# L'horaire ou l'arrêt choisis dans la Console prennent effet ici, sans autre intervention.
+from mbiling_cli.projets import planification  # noqa: E402
+
+planification.assurer(charger_catalogue())
 '''
 
 
@@ -67,12 +72,14 @@ def installer(catalogue: Catalogue, *, horaire: str | None = None) -> dict[str, 
 
 
 def assurer(catalogue: Catalogue) -> dict[str, Any] | None:
-    """Installe le pilote planifié s'il est actif dans le catalogue et pas encore là ; jamais bloquant."""
-    if not reglage(catalogue).get("actif"):
-        return None
+    """Accorde la tâche planifiée au réglage en vigueur (Console → catalogue « pilote_auto ») : installée et
+    à l'heure s'il est actif, retirée sinon. Idempotent et jamais bloquant."""
     try:
-        return _tache_existante() or installer(catalogue)
-    except Exception:  # la création d'un projet ne doit jamais échouer à cause de la planification
+        if not reglage(catalogue).get("actif"):
+            retirer()
+            return None
+        return installer(catalogue)
+    except Exception:  # un projet ou un passage du pilote ne doit jamais échouer à cause de la planification
         return None
 
 

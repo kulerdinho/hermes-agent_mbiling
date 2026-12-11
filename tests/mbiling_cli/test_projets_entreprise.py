@@ -196,6 +196,11 @@ def test_le_pilote_planifie_s_installe_une_fois_et_suit_le_catalogue(tmp_path, m
     assert planification.assurer(construire({"pilote_auto": {"actif": False}})) is None
     assert jobs.list_jobs(include_disabled=True) == []
 
+    # Réglage de la Console : seul l'horaire est imposé, le pilote se met à l'heure et reste actif.
+    console = construire({"pilote_auto": {"horaire": "0 7 * * 1-5"}})
+    assert "1-5" in str(planification.assurer(console)["schedule"])
+    assert construire({"pilotage": {"capacite_agent": 9}}).donnees["pilotage"]["blocages_danger"] == 1
+
 
 def test_le_script_planifie_pilote_les_projets_en_cours(conn, cat, room_db, tmp_path, monkeypatch, capsys):
     import runpy

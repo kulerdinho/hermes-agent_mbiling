@@ -82,8 +82,11 @@ def lire_catalogue() -> dict:
 
 @router.get("/api/projets")
 def lister(request: Request) -> dict:
+    cat = charger_catalogue()
     with _magasin() as conn:
-        vue = pilote.portefeuille(conn, charger_catalogue(), aujourdhui=date.today(), visible_pour=None)
+        vue = pilote.portefeuille(conn, cat, aujourdhui=date.today(), visible_pour=None)
+        if vue["projets"]:
+            planification.assurer(cat)
         acteur = _acteur(request)
         vue["projets"] = [p for p in vue["projets"] if not p["confidentiel"]
                           or acteur == stockage.projet(conn, p["id"])["responsable"]
