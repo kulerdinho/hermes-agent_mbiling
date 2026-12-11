@@ -3,6 +3,7 @@ passe par l'orchestrateur (qui le contrôle) et s'inscrit au journal."""
 from __future__ import annotations
 
 import json
+import html
 import sqlite3
 from pathlib import Path
 
@@ -63,7 +64,7 @@ def formulaire(jeton: str, **changes: str) -> dict[str, str]:
                "agent_role": DEFAUTS["agent"]["role"], "agent_roles": "\n".join(DEFAUTS["agent"]["roles"]),
                "agent_instructions": DEFAUTS["agent"]["instructions"], "modeles_mbiling": "",
                "f:openai:abonnement": "oui", "f:openai:api": "oui", "f:deepseek:api": "oui",
-               "questions": "4", "consigne": DEFAUTS["entretien"]["consigne"], "creer_taches": "oui",
+               "questions": "4", "consigne": DEFAUTS["entretien"]["consigne"], "creer_taches": "oui", "rappel_agent": "oui",
                **{f"t:{cle}": valeur for cle, valeur in DEFAUTS["textes"].items()}}
     donnees.update(changes)
     return donnees
@@ -86,8 +87,16 @@ def test_l_admin_regle_les_premiers_pas_et_c_est_journalise(ecran):
     # Fournisseurs : seulement les modes cochés ; Claude et Qwen non cochés ne sont pas proposés.
     assert orch.accueil["fournisseurs"] == [{"id": "openai", "modes": ["abonnement", "api"]},
                                             {"id": "deepseek", "modes": ["api"]}]
+    assert orch.accueil["rappel_agent"] == {"actif": True}
     actions = [l[0] for l in sqlite3.connect(base).execute("SELECT action FROM journal ORDER BY id")]
     assert actions.count("réglages des premiers pas modifiés") == 1
+    # Le rappel après l'accueil se coupe en décochant la case.
+    page = client.get("/management/premiers-pas")
+    assert "Rappel après l'accueil — titre" in html.unescape(page.text)
+    donnees = formulaire(csrf(page.text))
+    donnees.pop("rappel_agent")
+    assert client.post("/management/premiers-pas", data=donnees).status_code == 200
+    assert orch.accueil["rappel_agent"] == {"actif": False}
 
 
 def test_un_reglage_invalide_est_refuse_avec_le_message_de_l_orchestrateur(ecran):

@@ -15,7 +15,9 @@ ne le voit pas. Les changements s'appliquent tout de suite à tous les espaces. 
   "mbiling_libelle": "Étape 3 — nom de l'IA Mbiling", "mbiling_aide": "Étape 3 — ligne sous l'IA Mbiling",
   "entretien_titre": "Étape 4 — titre", "entretien_aide": "Étape 4 — explication",
   "mise_en_place": "Mise en place — phrase sous la tête qui réfléchit", "pret": "Mise en place — bouton final",
-  "passer": "Lien pour passer"} %}
+  "passer": "Lien pour passer",
+  "rappel_titre": "Rappel après l'accueil — titre", "rappel_texte": "Rappel après l'accueil — message",
+  "rappel_bouton": "Rappel après l'accueil — bouton"} %}
 {% set noms_fournisseurs = {"openai": "OpenAI GPT", "anthropic": "Claude (Anthropic)", "qwen": "Qwen (Alibaba Cloud)", "deepseek": "DeepSeek"} %}
 {% set noms_modes = {"abonnement": "abonnement", "api": "clé API"} %}
 <form method="post" action="{{ P }}/premiers-pas" class="formulaire">
@@ -84,6 +86,13 @@ ne le voit pas. Les changements s'appliquent tout de suite à tous les espaces. 
   <label class="case">
     <input type="checkbox" name="creer_taches" value="oui" {% if accueil.mise_en_place.creer_taches %}checked{% endif %} {% if not modifiable %}disabled{% endif %}>
     Créer les premières tâches proposées par l'agent (en attente, rien ne se lance sans l'utilisateur)
+  </label>
+
+  <h2 class="section">Après l'accueil</h2>
+  <label class="case">
+    <input type="checkbox" name="rappel_agent" value="oui" {% if accueil.rappel_agent.actif %}checked{% endif %} {% if not modifiable %}disabled{% endif %}>
+    Sur le tableau de bord, faire clignoter un rappel invitant à compléter l'agent principal, jusqu'à ce que
+    l'utilisateur ouvre sa fiche (textes « Rappel après l'accueil » ci-dessus)
   </label>
   {% if modifiable %}<button type="submit">Enregistrer</button>{% endif %}
 </form>

@@ -169,3 +169,41 @@ def test_passer_ferme_l_accueil_sans_rien_creer(client, espace):
     assert client.post("/api/accueil/terminer", json={"passe": True, "mission": "ignorée"}).status_code == 200
     assert client.get("/api/accueil").json()["fait"] is True
     assert not (racine / "SOUL.md").exists() or "Mission" not in (racine / "SOUL.md").read_text(encoding="utf-8")
+
+
+def test_apres_l_accueil_le_rappel_dure_jusqu_a_l_ouverture_de_la_fiche(client, espace):
+    """Le tableau de bord rappelle de compléter l'agent principal tant que sa fiche n'a pas été ouverte."""
+    client.post("/api/accueil/agent", json={"nom": "Alter", "role": "CEO", "instructions": "Dirige."})
+    assert client.get("/api/accueil").json()["rappel"] is False  # pas pendant l'accueil
+    client.post("/api/accueil/terminer", json={"mission": "Vendre.", "taches": [], "agents": []})
+    assert client.get("/api/accueil").json()["rappel"] is True
+    assert client.post("/api/accueil/rappel-vu").status_code == 200
+    assert client.get("/api/accueil").json()["rappel"] is False
+
+
+def test_le_rappel_se_coupe_dans_management(client, espace, monkeypatch):
+    client.post("/api/accueil/terminer", json={"passe": True})
+    from mbiling_cli.web_routers import accueil as module
+    reglage = dict(module.reglage())
+    reglage["rappel_agent"] = {"actif": False}
+    monkeypatch.setattr(module, "reglage", lambda: reglage)
+    assert client.get("/api/accueil").json()["rappel"] is False
+
+
+def test_la_fiche_de_l_agent_se_lit_et_se_modifie_instructions_comprises(client, espace):
+    racine, _ = espace
+    client.post("/api/accueil/agent", json={"nom": "Alter", "role": "CEO", "instructions": "Dirige l'équipe."})
+    client.post("/api/accueil/terminer", json={"mission": "Atteindre 100 clients.", "taches": [], "agents": []})
+    fiche = client.get("/api/profiles/default/fiche").json()
+    # L'en-tête que Mbiling ajoute n'est pas montré ; les instructions et la mission le sont.
+    assert fiche["nom"] == "Alter" and fiche["role"] == "CEO" and fiche["photo"] is False
+    assert fiche["instructions"].startswith("Dirige l'équipe.")
+    assert "Atteindre 100 clients." in fiche["instructions"]
+    rep = client.put("/api/profiles/default/fiche", json={
+        "nom": "Alter 2", "role": "Directeur commercial", "instructions": "Priorité : la prospection."})
+    assert rep.status_code == 200, rep.text
+    assert rep.json()["nom"] == "Alter 2" and rep.json()["instructions"] == "Priorité : la prospection."
+    ame = (racine / "SOUL.md").read_text(encoding="utf-8")
+    assert ame.startswith("# Alter 2\n\nRôle : Directeur commercial\n") and "Priorité : la prospection." in ame
+    assert client.get("/api/accueil").json()["agent"]["role"] == "Directeur commercial"
+    assert client.put("/api/profiles/default/fiche", json={"nom": "", "role": "x"}).status_code == 422

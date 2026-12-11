@@ -20,7 +20,7 @@ MODES_POSSIBLES: dict[str, frozenset[str]] = {
     "deepseek": frozenset({"api"}),
 }
 _ID_MODELE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,119}")
-_SECTIONS = ("textes", "agent", "entretien", "mise_en_place")
+_SECTIONS = ("textes", "agent", "entretien", "mise_en_place", "rappel_agent")
 
 
 def complet(defaut: dict[str, Any], stocke: Any) -> dict[str, Any]:
@@ -109,6 +109,9 @@ def verifier(accueil: Any) -> list[str]:
     mise = accueil.get("mise_en_place")
     if not isinstance(mise, dict) or not isinstance(mise.get("creer_taches"), bool):
         erreurs.append("« créer les premières tâches » doit être oui ou non.")
+    rappel = accueil.get("rappel_agent")
+    if not isinstance(rappel, dict) or not isinstance(rappel.get("actif"), bool):
+        erreurs.append("« rappeler de compléter l'agent principal » doit être oui ou non.")
     return erreurs
 
 

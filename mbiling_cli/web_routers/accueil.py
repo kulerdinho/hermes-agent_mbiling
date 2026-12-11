@@ -143,10 +143,45 @@ def ame(nom: str, role: str, instructions: str) -> str:
     return texte
 
 
+_ENTETE_AME = re.compile(r"\A# (?P<nom>[^\n]*)\n\nRôle : (?P<role>[^\n]*)\n(?:\n)?")
+
+
+def lire_fiche(agent: str) -> dict[str, Any]:
+    """Nom, rôle et instructions d'un agent, tels que l'utilisateur les a écrits (sans l'en-tête
+    « # nom / Rôle : … » que Mbiling ajoute en tête de son SOUL.md)."""
+    from mbiling_cli import profiles as profiles_mod
+    dossier = _dossier_agent(agent)
+    try:
+        meta = profiles_mod.read_profile_meta(dossier) or {}
+    except Exception:  # noqa: BLE001
+        meta = {}
+    ame_actuelle = (dossier / "SOUL.md").read_text(encoding="utf-8-sig") if (dossier / "SOUL.md").is_file() else ""
+    entete = _ENTETE_AME.match(ame_actuelle)
+    instructions = ame_actuelle[entete.end():] if entete else ame_actuelle
+    return {"agent": agent, "nom": meta.get("display_name") or (entete.group("nom") if entete else ""),
+            "role": meta.get("description") or (entete.group("role") if entete else ""),
+            "instructions": instructions.strip(), "photo": photo_de(dossier) is not None}
+
+
+def ecrire_fiche(agent: str, nom: str, role: str, instructions: str) -> None:
+    from mbiling_cli import profiles as profiles_mod
+    from utils import atomic_write_text
+    dossier = _dossier_agent(agent)
+    profiles_mod.set_profile_display_name(agent, nom)
+    profiles_mod.write_profile_meta(dossier, description=role, description_auto=False)
+    atomic_write_text(dossier / "SOUL.md", ame(nom, role, instructions), preserve_mode=True, create_mode=0o644)
+
+
 class AgentAccueil(BaseModel):
     nom: str = Field(min_length=1, max_length=64)
     role: str = Field(min_length=1, max_length=120)
     instructions: str = Field(default="", max_length=4000)
+
+
+class FicheAgent(BaseModel):
+    nom: str = Field(min_length=1, max_length=64)
+    role: str = Field(min_length=1, max_length=200)
+    instructions: str = Field(default="", max_length=20000)
 
 
 class PhotoAgent(BaseModel):
@@ -188,7 +223,42 @@ async def etat_accueil() -> dict[str, Any]:
     etat = await run_in_threadpool(lire_etat)
     reponse: dict[str, Any] = {"actif": True, "fait": bool(etat.get("fait")), "reglages": r,
                                "agent": await run_in_threadpool(_agent_principal)}
+    # Après l'accueil, un rappel invite à compléter l'agent principal jusqu'à ce qu'il soit ouvert.
+    reponse["rappel"] = bool(etat.get("fait") and etat.get("rappel_agent")
+                             and (r.get("rappel_agent") or {}).get("actif", True))
     return reponse
+
+
+@router.post("/api/accueil/rappel-vu")
+async def rappel_vu() -> dict[str, Any]:
+    """L'utilisateur a ouvert la fiche de son agent principal : le rappel s'arrête."""
+    def _marquer() -> None:
+        etat = lire_etat()
+        if etat.get("rappel_agent"):
+            etat["rappel_agent"] = False
+            etat["rappel_vu_le"] = time.time()
+            ecrire_etat(etat)
+
+    await run_in_threadpool(_marquer)
+    return {"ok": True}
+
+
+@router.get("/api/profiles/{name}/fiche")
+async def fiche_agent(name: str) -> dict[str, Any]:
+    try:
+        return await run_in_threadpool(lire_fiche, name)
+    except (FileNotFoundError, ValueError) as erreur:
+        raise HTTPException(status_code=404, detail=str(erreur)) from erreur
+
+
+@router.put("/api/profiles/{name}/fiche")
+async def modifier_fiche_agent(name: str, body: FicheAgent) -> dict[str, Any]:
+    nom, role = " ".join(body.nom.split()), " ".join(body.role.split())
+    try:
+        await run_in_threadpool(ecrire_fiche, name, nom, role, body.instructions)
+    except (FileNotFoundError, ValueError) as erreur:
+        raise HTTPException(status_code=400, detail=str(erreur)) from erreur
+    return await run_in_threadpool(lire_fiche, name)
 
 
 @router.post("/api/accueil/agent")
@@ -413,7 +483,7 @@ async def terminer_accueil(body: FinAccueil) -> dict[str, Any]:
                     kanban_db.create_task(conn, title=t.titre.strip(), assignee="default", triage=True,
                                           created_by="accueil")
                     taches_creees.append(t.titre.strip())
-        ecrire_etat({"fait": True, "le": time.time(), "passe": body.passe,
+        ecrire_etat({"fait": True, "le": time.time(), "passe": body.passe, "rappel_agent": True,
                      "mission": "" if body.passe else body.mission.strip(),
                      "agents_proposes": [] if body.passe else [a.model_dump() for a in body.agents],
                      "taches": taches_creees}, base)

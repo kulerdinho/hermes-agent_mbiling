@@ -49,6 +49,7 @@ def lire_formulaire(f: Any, actuel: dict[str, Any]) -> dict[str, Any]:
         "entretien": {"questions": str(f.get("questions", "")).strip(),
                       "consigne": str(f.get("consigne", "")).replace("\r\n", "\n").strip()},
         "mise_en_place": {"creer_taches": f.get("creer_taches") == "oui"},
+        "rappel_agent": {"actif": f.get("rappel_agent") == "oui"},
     }
 
 
