@@ -96,6 +96,10 @@
 	handle /mbiling/compte {
 		reverse_proxy orchestrateur:8120
 	}
+	# Premiers pas (lot 2) : le compte connecté nomme son organisation.
+	handle /mbiling/organisation {
+		reverse_proxy orchestrateur:8120
+	}
 	@compte path /compte /compte/*
 	handle @compte {
 		reverse_proxy compte:8110

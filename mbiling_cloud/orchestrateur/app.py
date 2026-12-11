@@ -48,7 +48,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from ..management.keycloak import ErreurComptes, Keycloak
 from .cellules import ALIAS, ConfigCellules, Parc, memoire_octets, nouvel_alias
 from .. import abonnements, plans_droits
-from . import quotas
+from . import accueil as premiers_pas, quotas
 from .imposes import TOUTES, charger_catalogue, effectifs, initialiser, verifier
 from .docker_client import Docker
 from .stockage import Stockage
@@ -170,7 +170,9 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
     defauts.pop("_note", None)
 
     def reglages() -> dict[str, Any]:
-        return {**defauts, **stockage.reglages()}
+        r = {**defauts, **stockage.reglages()}
+        r["accueil"] = premiers_pas.complet(defauts["accueil"], r.get("accueil"))
+        return r
 
     vers_cellules = httpx.Client(timeout=5, transport=transport_cellules)
     catalogue = charger_catalogue()
@@ -189,6 +191,8 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
     def imposes_de(alias: str) -> dict[str, Any]:
         # Valeurs communes ← droits du plan ← réglages imposés propres à l'organisation (Management).
         du_plan = plans_droits.configuration(catalogue_droits, droits_de(alias)["valeurs"])
+        # Premiers pas d'un nouvel espace (lot 2) : lus en direct par le routeur /api/accueil de la cellule.
+        du_plan["mbiling.accueil"] = reglages()["accueil"]
         if config.cellules.domaine and stockage.organisation(alias):
             # Adresse publique entrante de l'organisation (1d.4), montrée par la page Webhooks de la cellule.
             du_plan["platforms.webhook.extra.public_url"] = f"https://{config.cellules.domaine}/entrant/{alias}"
@@ -403,6 +407,33 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
                              "atteint": bool(m.get("atteint")), "mois": m.get("mois")},
         }, headers={"Cache-Control": "no-store"})
 
+    @app.post("/mbiling/organisation")
+    async def renommer_mon_organisation(request: Request) -> Response:
+        """Premiers pas (lot 2) : le compte connecté nomme son organisation. Appel du navigateur de la
+        page /accueil ; JSON exigé et même origine (pas de formulaire d'un autre site)."""
+        sans_cache = {"Cache-Control": "no-store"}
+        jeton, _ = _jeton_de(request)
+        qui = identite(jeton) if jeton else None
+        if qui is None:
+            return JSONResponse({"erreur": "non connecté"}, status_code=401, headers=sans_cache)
+        origine = request.headers.get("origin")
+        hote_vu = request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
+        if (not request.headers.get("content-type", "").startswith("application/json")
+                or (origine and urlparse(origine).netloc != hote_vu)):
+            return JSONResponse({"erreur": "requête refusée"}, status_code=403, headers=sans_cache)
+        try:
+            corps = await request.json()
+        except ValueError:
+            corps = None
+        nom = premiers_pas.nom_organisation(corps.get("nom") if isinstance(corps, dict) else None)
+        if nom is None:
+            return JSONResponse({"erreur": "Le nom doit faire entre 2 et 60 caractères."}, status_code=400,
+                                headers=sans_cache)
+        alias = organisation_pour(*qui)
+        stockage.marquer(alias, nom=nom)
+        journal.info("organisation %s renommée par son membre", alias)
+        return JSONResponse({"nom": nom}, headers=sans_cache)
+
     @app.post("/interne/backchannel-logout")
     async def deconnexion_poussee(request: Request) -> Response:
         """Le serveur de comptes prévient d'une déconnexion : toutes les cellules allumées l'apprennent."""
@@ -513,10 +544,14 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
         if not autorise(request):
             return refus()
         corps = await request.json()
+        if "accueil" in corps:
+            corps["accueil"] = premiers_pas.complet(defauts["accueil"], corps["accueil"])
         erreurs = verifier_reglages(corps, stockage)
         if erreurs:
             return JSONResponse({"erreurs": erreurs}, status_code=400)
         stockage.poser_reglages({k: corps[k] for k in defauts if k in corps})
+        if "accueil" in corps:
+            parc.ecrire_tous_verrous()  # les cellules, même allumées, relisent leur couche imposée
         return JSONResponse(reglages())
 
     # Plan de configuration (1a.6) : portée « toutes » ou l'alias d'une organisation.
@@ -690,4 +725,6 @@ def verifier_reglages(corps: dict[str, Any], stockage: Stockage) -> list[str]:
             erreurs.append("« disque » doit être entre 256m et 2048g (ex. 10g).")
     if "quota_message" in corps and not 1 <= len(str(corps["quota_message"]).strip()) <= 500:
         erreurs.append("« message de quota atteint » : entre 1 et 500 caractères.")
+    if "accueil" in corps:
+        erreurs.extend(premiers_pas.verifier(corps["accueil"]))
     return erreurs

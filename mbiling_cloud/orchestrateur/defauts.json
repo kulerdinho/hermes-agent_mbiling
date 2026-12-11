@@ -1,5 +1,5 @@
 {
-  "_note": "Valeurs de départ des réglages de l'orchestrateur ; ensuite réglées dans Management (écran « Cellules »). veille_minutes : une cellule sans requête depuis ce délai est mise en veille. cellules_actives_max : nombre de cellules allumées en même temps (hors cellule d'accueil). memoire / cpu : limites d'une nouvelle cellule. demarrage_secondes : attente d'un réveil avant la page « Votre espace démarre ». affectation : « defaut » (un nouveau compte rejoint organisation_defaut) ou « personnelle » (un espace par compte). jetons_par_credit : jetons d'IA (entrée + sortie + raisonnement + écriture du cache) qui font un crédit (quotas, 1b.7). quota_message : réponse de l'agent quand le quota de crédits du mois est atteint. reseaux_cellules : plage d'adresses où chaque cellule reçoit son propre petit réseau (1e.2, cellules isolées entre elles) ; taille_reseau : préfixe de chacun ; services_relies : services de compose joints à chaque réseau de cellule. agents_depart : agents (profils) créés dans une nouvelle cellule, en plus de l'agent de base ; vide = l'utilisateur crée les siens. demarrer_passerelle : la passerelle des messageries et des tâches planifiées démarre dès la création de la cellule. disque : espace disque d'une cellule, affiché à ses utilisateurs (mesuré, pas encore imposé). messageries_masquees : canaux du système (identifiants du moteur) que la page Messageries d'une cellule ne montre pas à ses utilisateurs.",
+  "_note": "Valeurs de départ des réglages de l'orchestrateur ; ensuite réglées dans Management (écran « Cellules »). veille_minutes : une cellule sans requête depuis ce délai est mise en veille. cellules_actives_max : nombre de cellules allumées en même temps (hors cellule d'accueil). memoire / cpu : limites d'une nouvelle cellule. demarrage_secondes : attente d'un réveil avant la page « Votre espace démarre ». affectation : « defaut » (un nouveau compte rejoint organisation_defaut) ou « personnelle » (un espace par compte). jetons_par_credit : jetons d'IA (entrée + sortie + raisonnement + écriture du cache) qui font un crédit (quotas, 1b.7). quota_message : réponse de l'agent quand le quota de crédits du mois est atteint. reseaux_cellules : plage d'adresses où chaque cellule reçoit son propre petit réseau (1e.2, cellules isolées entre elles) ; taille_reseau : préfixe de chacun ; services_relies : services de compose joints à chaque réseau de cellule. agents_depart : agents (profils) créés dans une nouvelle cellule, en plus de l'agent de base ; vide = l'utilisateur crée les siens. demarrer_passerelle : la passerelle des messageries et des tâches planifiées démarre dès la création de la cellule. disque : espace disque d'une cellule, affiché à ses utilisateurs (mesuré, pas encore imposé). messageries_masquees : canaux du système (identifiants du moteur) que la page Messageries d'une cellule ne montre pas à ses utilisateurs. accueil : parcours de premiers pas d'un nouvel espace (organisation, agent principal, son cerveau, entretien avec l'agent), réglé dans Management → Cellules → Premiers pas ; écrit dans la couche imposée des cellules (mbiling.accueil). Variables des textes : {organisation}, {agent}, {role}, {utilisateur}, {questions}.",
   "veille_minutes": 30,
   "cellules_actives_max": 4,
   "memoire": "1g",
@@ -23,5 +23,73 @@
   "messageries_masquees": [
     "api_server",
     "webhook"
-  ]
+  ],
+  "accueil": {
+    "actif": true,
+    "textes": {
+      "organisation_titre": "Votre organisation",
+      "organisation_aide": "Le nom que verront vos agents et les membres que vous inviterez. Vous pourrez le changer plus tard.",
+      "agent_titre": "Votre agent principal",
+      "agent_aide": "Il dirige votre équipe d'agents. Nom, rôle, instructions et photo se changent à tout moment dans « Agents ».",
+      "cerveau_titre": "Son cerveau",
+      "cerveau_aide": "L'IA qui fait réfléchir {agent}. Vous pourrez en changer plus tard.",
+      "mbiling_libelle": "IA Mbiling",
+      "mbiling_aide": "Incluse · prête tout de suite",
+      "entretien_titre": "Discutez avec {agent}",
+      "entretien_aide": "{agent} vous pose quelques questions pour comprendre ce que vous voulez pour {organisation}.",
+      "mise_en_place": "{agent} met en place votre espace",
+      "pret": "Votre espace est prêt →",
+      "passer": "Passer pour l'instant"
+    },
+    "agent": {
+      "nom": "Directeur",
+      "role": "CEO — dirige l'équipe d'agents",
+      "roles": [
+        "CEO — dirige l'équipe d'agents",
+        "Assistant personnel",
+        "Commercial",
+        "Service client",
+        "Comptable",
+        "Chargé de communication",
+        "Chef de projet"
+      ],
+      "instructions": "Tu es le directeur de {organisation}. Tu organises le travail des autres agents, tu me fais un point régulier et tu me demandes mon accord avant toute dépense ou tout envoi au nom de l'organisation."
+    },
+    "modeles_mbiling": [],
+    "fournisseurs": [
+      {
+        "id": "openai",
+        "modes": [
+          "abonnement",
+          "api"
+        ]
+      },
+      {
+        "id": "anthropic",
+        "modes": [
+          "api"
+        ]
+      },
+      {
+        "id": "qwen",
+        "modes": [
+          "api"
+        ]
+      },
+      {
+        "id": "deepseek",
+        "modes": [
+          "api"
+        ]
+      }
+    ],
+    "autre_api": true,
+    "entretien": {
+      "questions": 4,
+      "consigne": "Tu es {agent}, l'agent principal de {organisation} (rôle : {role}). {utilisateur} vient de créer son espace Mbiling et découvre ton travail. Mène un court entretien en français, chaleureux et simple : présente-toi en une phrase, puis pose {questions} questions au plus, UNE SEULE à la fois, en attendant chaque réponse, pour comprendre ce que fait l'organisation, ce qui prend le plus de temps à {utilisateur} et son objectif principal pour les prochains mois. N'utilise aucun outil. Quand tu as assez compris, remercie en une phrase puis termine ton message par un bloc de code dont la langue est « mission », contenant uniquement un objet JSON : {\"mission\": \"la mission en une phrase\", \"taches\": [{\"titre\": \"...\"}], \"agents\": [{\"nom\": \"...\", \"role\": \"...\"}]} avec 1 à 3 premières tâches concrètes et 0 à 3 agents utiles à créer."
+    },
+    "mise_en_place": {
+      "creer_taches": true
+    }
+  }
 }

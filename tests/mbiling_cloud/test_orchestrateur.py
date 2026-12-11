@@ -365,7 +365,9 @@ def test_les_reglages_imposes_sont_ecrits_pour_chaque_cellule(orch, tmp_path):
         return yaml.safe_load((tmp_path / "cellules" / alias / "gere" / "config.yaml").read_text(encoding="utf-8"))
 
     # Valeurs de départ du catalogue, pour la cellule d'accueil comprise.
-    assert gere("org-test") == {"terminal": {"backend": "mbiling_mains"},
+    depart = gere("org-test")
+    assert depart.pop("mbiling")["accueil"]["actif"] is True  # premiers pas (lot 2), testés à part
+    assert depart == {"terminal": {"backend": "mbiling_mains"},
                                 "approvals": {"mode": "manual", "cron_mode": "deny"},
                                 "mains": {"approbation": "risque"},
                                 "platforms": {"webhook": {"extra": {"public_url": "https://exemple.test/entrant/org-test"}}},
@@ -573,3 +575,63 @@ def test_mon_compte_signale_un_role_de_management(orch):
     assert client.get("/mbiling/compte", headers={"Authorization": f"Bearer {lecteur}"}).json()["management"] is False
     moderateur = comptes.jeton("u-max", realm_access={"roles": ["management-support"]})
     assert client.get("/mbiling/compte", headers={"Authorization": f"Bearer {moderateur}"}).json()["management"] is True
+
+
+def _entete():
+    return {"Authorization": f"Bearer {JETON}"}
+
+
+def test_les_premiers_pas_partent_des_valeurs_de_depart_et_vont_dans_chaque_cellule(orch, tmp_path):
+    client, comptes, *_ = orch
+    import mbiling_yaml as yaml
+    accueil = client.get("/interne/reglages", headers=_entete()).json()["accueil"]
+    assert accueil["actif"] is True and accueil["agent"]["nom"] and accueil["modeles_mbiling"] == []
+    assert {f["id"] for f in accueil["fournisseurs"]} == {"openai", "anthropic", "qwen", "deepseek"}
+    # Un réglage partiel est complété par les valeurs de départ, puis écrit tout de suite dans les cellules.
+    rep = client.put("/interne/reglages", headers=_entete(), json={"accueil": {
+        "agent": {"nom": "Patron"}, "modeles_mbiling": [{"id": "gpt-test", "libelle": "Mbiling Rapide", "description": ""}],
+        "fournisseurs": [{"id": "deepseek", "modes": ["api"]}]}})
+    assert rep.status_code == 200, rep.text
+    apres = rep.json()["accueil"]
+    assert apres["agent"]["nom"] == "Patron" and apres["agent"]["role"] == accueil["agent"]["role"]
+    gere = yaml.safe_load((tmp_path / "cellules" / "org-test" / "gere" / "config.yaml").read_text(encoding="utf-8"))
+    assert gere["mbiling"]["accueil"]["agent"]["nom"] == "Patron"
+    assert gere["mbiling"]["accueil"]["fournisseurs"] == [{"id": "deepseek", "modes": ["api"]}]
+
+
+@pytest.mark.parametrize("accueil", [
+    {"fournisseurs": [{"id": "anthropic", "modes": ["abonnement"]}]},  # le moteur ne sait pas le faire
+    {"fournisseurs": [{"id": "mistral", "modes": ["api"]}]},
+    {"modeles_mbiling": [{"id": "a b", "libelle": "x"}]},
+    {"modeles_mbiling": [{"id": "m", "libelle": "x"}, {"id": "m", "libelle": "y"}]},
+    {"entretien": {"questions": 0}},
+    {"agent": {"nom": ""}},
+    {"actif": "oui"},
+])
+def test_des_premiers_pas_invalides_sont_refuses(orch, accueil):
+    client, *_ = orch
+    rep = client.put("/interne/reglages", headers=_entete(), json={"accueil": accueil})
+    assert rep.status_code == 400 and rep.json()["erreurs"]
+
+
+def test_le_membre_nomme_son_organisation(orch):
+    client, comptes, _, _, app = orch
+    mettre_en_personnel(client)
+    jeton = comptes.jeton("u-lea")
+    json_ = {"Authorization": f"Bearer {jeton}", "Content-Type": "application/json"}
+    assert client.post("/mbiling/organisation", json={"nom": "Cabinet Léa"}).status_code == 401
+    # Pas de JSON, ou une autre origine : refusé (formulaire d'un autre site).
+    assert client.post("/mbiling/organisation", headers={"Authorization": f"Bearer {jeton}"},
+                       data={"nom": "Cabinet Léa"}).status_code == 403
+    assert client.post("/mbiling/organisation", headers={**json_, "Origin": "https://mechant.example"},
+                       json={"nom": "Cabinet Léa"}).status_code == 403
+    assert client.post("/mbiling/organisation", headers=json_, json={"nom": "x"}).status_code == 400
+    rep = client.post("/mbiling/organisation", headers={**json_, "Origin": "http://testserver"},
+                      json={"nom": "  Cabinet   Léa "})
+    assert rep.status_code == 200 and rep.json() == {"nom": "Cabinet Léa"}
+    compte = client.get("/mbiling/compte", headers={"Authorization": f"Bearer {jeton}"}).json()
+    assert compte["organisation"]["nom"] == "Cabinet Léa"
+    # Un autre compte renomme la sienne, pas celle de Léa.
+    client.post("/mbiling/organisation", headers={"Authorization": f"Bearer {comptes.jeton('u-marc')}",
+                                                  "Content-Type": "application/json"}, json={"nom": "Atelier Marc"})
+    assert app.state.stockage.organisation(app.state.stockage.organisation_de("u-lea"))["nom"] == "Cabinet Léa"
