@@ -189,6 +189,7 @@ import {
 // The workspace-route full-page views (skills/messaging/artifacts) are the
 // ChatRoutesSurface's and live in ./surfaces.
 const AgentsView = lazy(async () => ({ default: (await import('../agents')).AgentsView }))
+const ProjetsView = lazy(async () => ({ default: (await import('../projets')).ProjetsView }))
 const CommandCenterView = lazy(async () => ({ default: (await import('../command-center')).CommandCenterView }))
 const CronView = lazy(async () => ({ default: (await import('../cron')).CronView }))
 const WebhooksView = lazy(async () => ({ default: (await import('../webhooks')).WebhooksView }))
@@ -386,6 +387,7 @@ export function ContribWiring({ children }: { children: ReactNode }) {
     openCommandCenterSection,
     openStarmap,
     profilesOpen,
+    projetsOpen,
     resetOverlayReturnRoute,
     settingsOpen,
     starmapOpen,
@@ -1378,6 +1380,12 @@ export function ContribWiring({ children }: { children: ReactNode }) {
       {agentsOpen && (
         <Suspense fallback={null}>
           <AgentsView onClose={closeOverlayToPreviousRoute} />
+        </Suspense>
+      )}
+
+      {projetsOpen && (
+        <Suspense fallback={null}>
+          <ProjetsView onClose={closeOverlayToPreviousRoute} />
         </Suspense>
       )}
 

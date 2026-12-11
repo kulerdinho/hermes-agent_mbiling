@@ -107,6 +107,7 @@ import {
   navigateToWorkspacePage,
   NEW_CHAT_ROUTE,
   PROFILES_ROUTE,
+  PROJETS_ROUTE,
   SETTINGS_ROUTE,
   STARMAP_ROUTE
 } from '../routes'
@@ -916,6 +917,13 @@ function CommandPaletteBody({ onExited }: { onExited: () => void }) {
           },
           { action: 'nav.profiles', icon: Users, id: 'nav-profiles', label: t.profiles.title, run: go(PROFILES_ROUTE) },
           { action: 'nav.agents', icon: Cpu, id: 'nav-agents', label: t.agents.title, run: go(AGENTS_ROUTE) },
+          {
+            icon: Layers3,
+            id: 'nav-projets',
+            keywords: ['projet', 'projets', 'cahier', 'amendement', 'client', 'portefeuille'],
+            label: 'Projets',
+            run: go(PROJETS_ROUTE)
+          },
           {
             icon: Starmap,
             id: 'nav-starmap',
