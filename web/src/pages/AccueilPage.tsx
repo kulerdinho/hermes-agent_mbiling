@@ -18,6 +18,7 @@ import {
   marquerAccueilFait,
   nommerOrganisation,
   oublierBrouillon,
+  reduirePhoto,
   remplir,
   type EtatAccueil,
   type Mission,
@@ -27,38 +28,7 @@ import { EntretienAgent } from "@/components/accueil/EntretienAgent";
 import { MiseEnPlace } from "@/components/accueil/MiseEnPlace";
 
 const AUTRE_ROLE = "__autre__";
-const PHOTO_COTE = 320;
 const INSTRUCTIONS_MAX = 4000;
-
-/** Réduit l'image choisie (carré, 320 px) avant l'envoi : rapide et léger. */
-function reduirePhoto(fichier: File): Promise<string> {
-  return new Promise((resoudre, rejeter) => {
-    if (!/^image\/(png|jpeg|webp)$/.test(fichier.type)) {
-      rejeter(new Error("Choisissez une image PNG, JPEG ou WebP."));
-      return;
-    }
-    const url = URL.createObjectURL(fichier);
-    const img = new Image();
-    img.onload = () => {
-      const cote = Math.min(img.width, img.height);
-      const toile = document.createElement("canvas");
-      toile.width = toile.height = PHOTO_COTE;
-      const ctx = toile.getContext("2d");
-      if (!ctx) {
-        rejeter(new Error("Image illisible."));
-        return;
-      }
-      ctx.drawImage(img, (img.width - cote) / 2, (img.height - cote) / 2, cote, cote, 0, 0, PHOTO_COTE, PHOTO_COTE);
-      URL.revokeObjectURL(url);
-      resoudre(toile.toDataURL("image/jpeg", 0.88));
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      rejeter(new Error("Image illisible."));
-    };
-    img.src = url;
-  });
-}
 
 export default function AccueilPage() {
   const navigate = useNavigate();

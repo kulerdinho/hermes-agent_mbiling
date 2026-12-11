@@ -97,7 +97,10 @@ def _profile_to_dict(info) -> dict[str, Any]:
         "distribution_name": attr("distribution_name", None),
         "distribution_version": attr("distribution_version", None),
         "distribution_source": attr("distribution_source", None),
-        "has_alias": attr("alias_path", None) is not None}
+        "has_alias": attr("alias_path", None) is not None,
+        # Photo de l'agent (premiers pas, page Agents) : photo.png|jpg|webp dans son dossier.
+        "photo": any((Path(str(attr("path", "") or "")) / f"photo.{ext}").is_file()
+                     for ext in ("png", "jpg", "webp")) if attr("path", "") else False}
 
 
 def _profile_setup_command(name: str) -> str:

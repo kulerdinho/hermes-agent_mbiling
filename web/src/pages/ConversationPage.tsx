@@ -8,6 +8,7 @@
 import { Archive, ArrowLeft, ArrowUp, AudioLines, Bot, Check, Clock, UsersRound, ChevronDown, Loader2, MessageCirclePlus, Reply, ShieldAlert, Sparkles, Square, Wrench, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { PhotoAgent } from "@/components/mbiling/PhotoAgent";
 
 import { Markdown } from "@/components/Markdown";
 import { ActionsMessage, avecCitation, citationDe, separerCitation } from "@/components/mbiling/ActionsMessage";
@@ -644,9 +645,13 @@ export default function ConversationPage() {
                   </p>
                 ) : (
                   <div key={b.cle} className="group/message flex gap-3">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--mb-accent-soft)]">
-                      <Sparkles className="h-4 w-4" style={{ color: "var(--mb-accent-text)" }} />
-                    </span>
+                    {agents.find((x) => x.name === agent)?.photo ? (
+                      <PhotoAgent agent={agent} nom={nomAgent(agent, agents)} photo taille={32} />
+                    ) : (
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--mb-accent-soft)]">
+                        <Sparkles className="h-4 w-4" style={{ color: "var(--mb-accent-text)" }} />
+                      </span>
+                    )}
                     <div className="min-w-0 flex-1 pt-1 text-[14px]">
                       <Markdown content={b.texte} streaming={b.enCours} />
                       {!b.enCours && b.texte && <ActionsMessage texte={b.texte} repondre={() => repondreA(b)} />}

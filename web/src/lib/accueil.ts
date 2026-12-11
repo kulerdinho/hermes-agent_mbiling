@@ -60,13 +60,14 @@ export const accueilApi = {
   etat: () => fetchJSON<EtatAccueil>("/api/accueil"),
   agent: (corps: { nom: string; role: string; instructions: string }) =>
     fetchJSON<{ ok: boolean }>("/api/accueil/agent", json(corps)),
-  poserPhoto: (image: string) =>
-    fetchJSON<{ ok: boolean }>("/api/profiles/default/photo", {
+  poserPhoto: (image: string, agent = "default") =>
+    fetchJSON<{ ok: boolean }>(`/api/profiles/${encodeURIComponent(agent)}/photo`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ image }),
     }),
-  retirerPhoto: () => fetchJSON<{ ok: boolean }>("/api/profiles/default/photo", { method: "DELETE" }),
+  retirerPhoto: (agent = "default") =>
+    fetchJSON<{ ok: boolean }>(`/api/profiles/${encodeURIComponent(agent)}/photo`, { method: "DELETE" }),
   cerveau: (corps: Record<string, string>) => fetchJSON<ReponseCerveau>("/api/accueil/cerveau", json(corps)),
   terminer: (corps: { passe?: boolean; mission?: string; taches?: Mission["taches"]; agents?: Mission["agents"] }) =>
     fetchJSON<{ ok: boolean; taches: string[] }>("/api/accueil/terminer", json(corps)),
@@ -75,6 +76,38 @@ export const accueilApi = {
 /** Adresse de la photo d'un agent (avec un repère qui force le rechargement après un changement). */
 export function adressePhoto(agent = "default", repere = 0): string {
   return `${MBILING_BASE_PATH}/api/profiles/${encodeURIComponent(agent)}/photo${repere ? `?v=${repere}` : ""}`;
+}
+
+const PHOTO_COTE = 320;
+
+/** Réduit l'image choisie (carré de 320 px, JPEG) avant l'envoi : rapide et léger. */
+export function reduirePhoto(fichier: File): Promise<string> {
+  return new Promise((resoudre, rejeter) => {
+    if (!/^image\/(png|jpeg|webp)$/.test(fichier.type)) {
+      rejeter(new Error("Choisissez une image PNG, JPEG ou WebP."));
+      return;
+    }
+    const url = URL.createObjectURL(fichier);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const cote = Math.min(img.width, img.height);
+      const toile = document.createElement("canvas");
+      toile.width = toile.height = PHOTO_COTE;
+      const ctx = toile.getContext("2d");
+      if (!ctx) {
+        rejeter(new Error("Image illisible."));
+        return;
+      }
+      ctx.drawImage(img, (img.width - cote) / 2, (img.height - cote) / 2, cote, cote, 0, 0, PHOTO_COTE, PHOTO_COTE);
+      resoudre(toile.toDataURL("image/jpeg", 0.88));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      rejeter(new Error("Image illisible."));
+    };
+    img.src = url;
+  });
 }
 
 /** Organisation du compte connecté (service de l'orchestrateur, hors de la cellule). */

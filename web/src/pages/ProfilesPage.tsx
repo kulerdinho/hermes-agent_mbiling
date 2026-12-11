@@ -46,6 +46,7 @@ import { useI18n } from "@/i18n";
 import { usePageHeader } from "@/contexts/usePageHeader";
 import { cn, themedBody } from "@/lib/utils";
 import { errorMessage } from "@/lib/api-error";
+import { PhotoAgent } from "@/components/mbiling/PhotoAgent";
 
 // Mirrors mbiling_cli/profiles.py::_PROFILE_ID_RE so we can reject obviously
 // invalid names (uppercase, spaces, …) before round-tripping a doomed POST.
@@ -1095,6 +1096,16 @@ export default function ProfilesPage() {
                     </div>
                   ) : (
                     <>
+                      <PhotoAgent
+                        agent={p.name}
+                        nom={p.display_name?.trim() || p.name}
+                        photo={!!p.photo}
+                        taille={40}
+                        modifiable
+                        change={(photo) =>
+                          setProfiles((prev) => prev.map((x) => (x.name === p.name ? { ...x, photo } : x)))
+                        }
+                      />
                       <div className="flex items-start gap-2">
                         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
                           <span className="font-medium text-sm truncate">
