@@ -20,6 +20,8 @@ TEXTES_PAR_DEFAUT: dict[str, str] = {
     "approbation_critique_corps": "{description} · À confirmer dans l'application",
     "fin_titre": "{agent} a terminé",
     "fin_corps": "{apercu}",
+    "resultat_titre": "{agent} : tâche planifiée terminée",
+    "resultat_corps": "{apercu}",
     "echec_titre": "{agent} a rencontré un problème",
     "echec_corps": "{erreur}",
     "essai_titre": "Notifications Mbiling",
@@ -31,16 +33,17 @@ TEXTES_PAR_DEFAUT: dict[str, str] = {
 # simple réponse dans une discussion ouverte n'en vaut pas la peine.
 FIN_APRES_S_PAR_DEFAUT = 60
 
-CANAL = {"approbation": "approbations", "fin": "activite", "echec": "activite", "essai": "activite"}
+CANAL = {"approbation": "approbations", "fin": "activite", "resultat": "activite", "echec": "activite", "essai": "activite"}
 CATEGORIE = {"approbation": "approbation", "approbation_critique": "approbation_critique"}
-TYPE_PREFERENCE = {"approbation": "approbations", "fin": "fin", "echec": "echec", "essai": None}
+# Le résultat d'une tâche planifiée suit la préférence « tâche terminée ».
+TYPE_PREFERENCE = {"approbation": "approbations", "fin": "fin", "resultat": "fin", "echec": "echec", "essai": None}
 
 LONGUEUR_MAX = 160
 
 
 @dataclass(frozen=True)
 class Notification:
-    type: str  # approbation | fin | echec | essai
+    type: str  # approbation | fin | resultat | echec | essai
     titre: str
     corps: str
     donnees: dict[str, Any]
@@ -90,6 +93,14 @@ def fin(textes: dict[str, str], *, profil: str, apercu: str, session_id: str = "
     valeurs = {"agent": agent, "apercu": court(apercu, 140)}
     return Notification("fin", rediger(textes, "fin_titre", valeurs), rediger(textes, "fin_corps", valeurs),
                         {"type": "fin", "profil": profil, "sessionId": session_id})
+
+
+def resultat(textes: dict[str, str], *, profil: str, apercu: str, session_id: str = "") -> Notification:
+    """Une tâche planifiée (cron) a produit son résultat : toujours signalé, quelle que soit sa durée."""
+    agent = nom_agent(profil, textes.get("agent_par_defaut") or TEXTES_PAR_DEFAUT["agent_par_defaut"])
+    valeurs = {"agent": agent, "apercu": court(apercu, 140)}
+    return Notification("resultat", rediger(textes, "resultat_titre", valeurs), rediger(textes, "resultat_corps", valeurs),
+                        {"type": "resultat", "profil": profil, "sessionId": session_id})
 
 
 def echec(textes: dict[str, str], *, profil: str, erreur: str, session_id: str = "") -> Notification:

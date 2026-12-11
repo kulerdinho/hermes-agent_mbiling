@@ -187,6 +187,18 @@ def test_only_long_tasks_are_notified_when_they_finish():
     assert [(n.type, n.corps) for n in deposees] == [("fin", "Rapport ATM prêt.")]
 
 
+def test_a_scheduled_task_result_is_always_notified_and_opens_its_session():
+    deposees: list = []
+    suivi = _suivi(deposees)  # horloge figée : durée nulle, sous le seuil d'une discussion
+    suivi.debut_appel(turn_id="c1")
+    suivi.reponse(turn_id="c1", assistant_response="Point du matin : 3 factures en retard.")
+    suivi.fin_tour(turn_id="c1", completed=True, platform="cron", session_id="s-cron")
+    suivi.fin_tour(turn_id="c1", completed=True, platform="cron", session_id="s-cron")  # une seule fois
+    assert [(n.type, n.corps, n.donnees["sessionId"]) for n in deposees] == [
+        ("resultat", "Point du matin : 3 factures en retard.", "s-cron")]
+    assert messages.CANAL["resultat"] == "activite"
+
+
 def test_a_failure_is_notified_once_even_when_two_hooks_report_it():
     deposees: list = []
     suivi = _suivi(deposees)

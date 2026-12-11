@@ -111,6 +111,12 @@ class Suivi:
                 return
             if not kw.get("completed"):
                 return
+            if kw.get("platform") == "cron":
+                # Personne n'attend devant l'écran : le résultat d'une tâche planifiée est toujours signalé.
+                self._garder(self._signales, tour, True)
+                self._envoyer(messages.resultat(
+                    self._textes(), profil=self._profil(), apercu=self._reponses.get(tour, ""), session_id=session_id))
+                return
             debut = self._debuts.get(tour)
             seuil = float(self._reglage("fin_apres_s", messages.FIN_APRES_S_PAR_DEFAUT) or 0)
             if debut is None or self._maintenant() - debut < seuil:
