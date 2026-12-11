@@ -47,8 +47,9 @@ import { usePageHeader } from "@/contexts/usePageHeader";
 import { cn, themedBody } from "@/lib/utils";
 import { errorMessage } from "@/lib/api-error";
 import { PhotoAgent } from "@/components/mbiling/PhotoAgent";
-import { FicheAgent } from "@/components/mbiling/FicheAgent";
-import { marquerRappelVu } from "@/lib/accueil";
+import { NouvelAgent } from "@/components/mbiling/NouvelAgent";
+import { Organigramme } from "@/components/mbiling/Organigramme";
+import { equipeApi, type Equipe } from "@/lib/equipe";
 
 // Mirrors mbiling_cli/profiles.py::_PROFILE_ID_RE so we can reject obviously
 // invalid names (uppercase, spaces, …) before round-tripping a doomed POST.
@@ -413,27 +414,54 @@ export default function ProfilesPage() {
   // showing « Aucun agent ».
   const [echecChargement, setEchecChargement] = useState<string | null>(null);
 
-  // « Modifier l'agent » : nom, rôle, instructions et photo. `?modifier=<agent>` l'ouvre tout de
-  // suite (lien du rappel qui clignote après l'accueil) ; ouvrir l'agent principal arrête ce rappel.
-  const [ficheOuverte, setFicheOuverte] = useState<string | null>(null);
+  // « Modifier l'agent » ouvre la page de l'agent. `?modifier=<agent>` (ancien lien du rappel) y mène aussi.
   const [parametres, setParametres] = useSearchParams();
-  const ouvrirFiche = useCallback((nom: string) => {
-    setFicheOuverte(nom);
-    if (nom === "default") marquerRappelVu();
-  }, []);
+  const ouvrirFiche = useCallback(
+    (nom: string) => navigate(`/profiles/${encodeURIComponent(nom)}?onglet=qui`),
+    [navigate],
+  );
   useEffect(() => {
     const demande = parametres.get("modifier");
     if (!demande) return;
-    ouvrirFiche(demande);
     const suite = new URLSearchParams(parametres);
     suite.delete("modifier");
     setParametres(suite, { replace: true });
+    ouvrirFiche(demande);
   }, [parametres, setParametres, ouvrirFiche]);
+
+  // Organigramme (par défaut dès deux agents) ou liste ; le choix est retenu dans ce navigateur.
+  const [equipe, setEquipe] = useState<Equipe | null>(null);
+  const [vueChoisie, setVueChoisie] = useState<"orga" | "liste" | null>(() => {
+    try {
+      const v = window.localStorage.getItem("mbiling.agents.vue");
+      return v === "orga" || v === "liste" ? v : null;
+    } catch {
+      return null;
+    }
+  });
+  const choisirVue = (v: "orga" | "liste") => {
+    setVueChoisie(v);
+    try {
+      window.localStorage.setItem("mbiling.agents.vue", v);
+    } catch {
+      /* stockage indisponible : le choix vaut pour cette visite */
+    }
+  };
+  const [ajout, setAjout] = useState<{ responsable: string; nom?: string; role?: string } | null>(null);
+  const chargerEquipe = useCallback(() => {
+    equipeApi
+      .equipe()
+      .then(setEquipe)
+      .catch(() => setEquipe(null));
+  }, []);
+  useEffect(() => chargerEquipe(), [chargerEquipe]);
+
   const essaisRef = useRef(0);
   const minuteurRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const load = useCallback(() => {
     if (minuteurRef.current) clearTimeout(minuteurRef.current);
     minuteurRef.current = null;
+    chargerEquipe();
     Promise.all([api.getProfiles(), api.getActiveProfile().catch(() => null)])
       .then(([res, active]) => {
         essaisRef.current = 0;
@@ -451,7 +479,7 @@ export default function ProfilesPage() {
         }
       })
       .finally(() => setLoading(false));
-  }, [showToast, t.status.error]);
+  }, [showToast, t.status.error, chargerEquipe]);
 
   useEffect(() => {
     load();
@@ -825,6 +853,8 @@ export default function ProfilesPage() {
 
   const cloning = cloneFrom !== null;
 
+  const vue = vueChoisie ?? (profiles.length >= 2 ? "orga" : "liste");
+
   if (loading) {
     return (
       <div
@@ -1057,18 +1087,16 @@ export default function ProfilesPage() {
         </Card>
       )}
 
-      {ficheOuverte && (
-        <FicheAgent
-          agent={ficheOuverte}
-          fermer={() => {
-            setFicheOuverte(null);
-            load(); // la photo a pu changer sans « Enregistrer »
-          }}
-          enregistre={(f) => {
-            setProfiles((prev) =>
-              prev.map((x) => (x.name === f.agent ? { ...x, display_name: f.nom, description: f.role, photo: f.photo } : x)),
-            );
-            showToast("Agent enregistré", "success");
+      {ajout && (
+        <NouvelAgent
+          responsable={ajout.responsable}
+          nomResponsable={equipe?.agents.find((x) => x.agent === ajout.responsable)?.nom ?? ajout.responsable}
+          nomPropose={ajout.nom}
+          rolePropose={ajout.role}
+          fermer={() => setAjout(null)}
+          cree={(nom) => {
+            setAjout(null);
+            navigate(`/profiles/${encodeURIComponent(nom)}?onglet=qui`);
           }}
         />
       )}
@@ -1081,7 +1109,29 @@ export default function ProfilesPage() {
         >
           <Users className="h-4 w-4" />
           {t.profiles.allProfiles} ({profiles.length})
+          {equipe && (
+            <span className="eq ml-auto">
+              <span className="eq-bascule" role="group" aria-label="Affichage des agents">
+                <button type="button" aria-pressed={vue === "orga"} onClick={() => choisirVue("orga")}>
+                  Organigramme
+                </button>
+                <button type="button" aria-pressed={vue === "liste"} onClick={() => choisirVue("liste")}>
+                  Liste
+                </button>
+              </span>
+            </span>
+          )}
         </H2>
+
+        {vue === "orga" && equipe && (
+          <Organigramme
+            equipe={equipe}
+            profils={profiles}
+            ouvrir={(nom) => navigate(`/profiles/${encodeURIComponent(nom)}`)}
+            ajouter={(responsable) => setAjout({ responsable })}
+            proposer={(nom, role) => setAjout({ responsable: equipe.principal, nom, role })}
+          />
+        )}
 
         {profiles.length === 0 && echecChargement && (
           <Card>
@@ -1119,7 +1169,7 @@ export default function ProfilesPage() {
           </Card>
         )}
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className={cn("grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3", vue === "orga" && equipe && "hidden")}>
           {profiles.map((p) => {
             const isRenaming = renamingFrom === p.name;
             const isEditingSoul = editingSoulFor === p.name;

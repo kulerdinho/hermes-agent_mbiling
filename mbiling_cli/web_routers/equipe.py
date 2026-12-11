@@ -7,6 +7,7 @@ par une clé — jamais par un chemin libre. Les modèles par défaut viennent d
 """
 from __future__ import annotations
 
+import re
 import time
 from typing import Any, Optional
 
@@ -93,6 +94,51 @@ async def lire_equipe() -> dict[str, Any]:
     return await run_in_threadpool(_lire)
 
 
+class NouvelAgent(BaseModel):
+    nom: str = Field(min_length=1, max_length=64)
+    role: str = Field(min_length=1, max_length=200)
+    responsable: Optional[str] = Field(default=None, max_length=64)
+
+
+def _identifiant(nom: str) -> str:
+    """Identifiant de profil tiré du nom affiché (« Prospère 2 » → ``prospere-2``), unique."""
+    import unicodedata
+    ascii_ = unicodedata.normalize("NFKD", nom).encode("ascii", "ignore").decode().lower()
+    base = re.sub(r"[^a-z0-9]+", "-", ascii_).strip("-")[:40] or "agent"
+    if not base[0].isalnum():
+        base = "agent-" + base
+    existants = set(equipe.noms_des_agents())
+    candidat, n = base, 2
+    while candidat in existants or candidat == equipe.PRINCIPAL:
+        candidat, n = f"{base}-{n}", n + 1
+    return candidat
+
+
+@router.post("/api/equipe/agents")
+async def creer_agent(body: NouvelAgent) -> dict[str, Any]:
+    """Nouvel agent dans l'équipe : même cerveau que l'agent principal, sa propre personnalité (modèle
+    « membre » de Management), rattaché à ``responsable`` (l'agent principal par défaut)."""
+    responsable = body.responsable or equipe.PRINCIPAL
+    _agent(responsable)
+
+    def _creer() -> dict[str, Any]:
+        from mbiling_cli import profiles as profiles_mod
+        agent = _identifiant(body.nom)
+        profiles_mod.create_profile(name=agent, clone_from=equipe.PRINCIPAL, clone_all=False, clone_config=True,
+                                    no_skills=False, description=body.role.strip(), soul="")
+        dossier = equipe.dossier_de(agent)
+        profiles_mod.write_profile_meta(dossier, description=body.role.strip(), description_auto=False,
+                                        display_name=body.nom.strip())
+        equipe.poser_responsable(agent, responsable)
+        ecrits = assurer_fichiers_du_nouvel_agent(agent)
+        return {"ok": True, "agent": agent, "fichiers": ecrits}
+
+    try:
+        return await run_in_threadpool(_creer)
+    except (ValueError, FileExistsError) as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+
+
 class Rattachement(BaseModel):
     responsable: Optional[str] = Field(default=None, max_length=64)
 
@@ -171,7 +217,14 @@ async def modele_fichier(name: str, cle: str) -> dict[str, Any]:
 @router.get("/api/profiles/{name}/routines")
 async def lire_routines(name: str) -> dict[str, Any]:
     agent = _agent(name)
-    return await run_in_threadpool(routines.lire, agent, _reglage())
+
+    def _lire() -> dict[str, Any]:
+        reglage = _reglage()
+        frequences = ((reglage or {}).get("fichiers_agent") or {}).get("frequences") or [
+            {"programme": "every 1h", "libelle": "1 h"}]
+        return {**routines.lire(agent, reglage), "frequences": frequences}
+
+    return await run_in_threadpool(_lire)
 
 
 class ChoixRoutine(BaseModel):

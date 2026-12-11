@@ -50,7 +50,7 @@ it("montre le rappel réglé dans Management et mène à la fiche de l'agent pri
   await act(async () => {
     [...conteneur.querySelectorAll("button")].find((b) => b.textContent === "Ouvrir Alter →")!.click();
   });
-  expect(conteneur.querySelector("[data-ici]")?.textContent).toBe("/profiles?modifier=default");
+  expect(conteneur.querySelector("[data-ici]")?.textContent).toBe("/profiles/default?onglet=qui");
 });
 
 it("sans rappel (déjà vu, ou coupé dans Management), rien n'apparaît", async () => {

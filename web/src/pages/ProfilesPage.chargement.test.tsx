@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const getProfiles = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api", () => ({
   api: { getProfiles, getActiveProfile: () => Promise.resolve({ active: "default", current: "default" }) },
+  fetchJSON: () => Promise.reject(new Error("espace en redémarrage")),
   MBILING_BASE_PATH: "",
 }));
 vi.mock("@/contexts/usePageHeader", () => ({ usePageHeader: () => ({ setEnd: () => undefined }) }));

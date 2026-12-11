@@ -194,3 +194,20 @@ def test_le_prompt_systeme_contient_les_fichiers_de_l_agent(espace, monkeypatch)
     texte = "\n".join(parts)
     assert soul is True
     assert texte.index("Identité d'Alter.") < texte.index("Âme d'Alter.") < texte.index("Outils d'Alter.")
+
+
+def test_ajouter_un_agent_dans_l_equipe_lui_donne_ses_fichiers_et_son_responsable(client, espace):
+    (espace / "SOUL.md").write_text("Âme de l'agent principal.", encoding="utf-8")
+    rep = client.post("/api/equipe/agents", json={"nom": "Prospère", "role": "Prospection"})
+    assert rep.status_code == 200, rep.text
+    agent = rep.json()["agent"]
+    assert agent == "prospere"
+    dossier = espace / "profiles" / agent
+    # Sa propre personnalité (modèle « membre »), pas celle de l'agent principal.
+    assert (dossier / "SOUL.md").read_text(encoding="utf-8") == "Tu es Prospère.\n"
+    assert (dossier / "IDENTITY.md").read_text(encoding="utf-8") == "Tu es Prospère, Prospection. Tu rends compte à Alter.\n"
+    chefs = {a["agent"]: a["responsable"] for a in client.get("/api/equipe").json()["agents"]}
+    assert chefs[agent] == "default"
+    # Même nom : un identifiant distinct ; responsable inconnu : refusé.
+    assert client.post("/api/equipe/agents", json={"nom": "Prospère", "role": "Bis"}).json()["agent"] == "prospere-2"
+    assert client.post("/api/equipe/agents", json={"nom": "X", "role": "Y", "responsable": "absent"}).status_code == 404
