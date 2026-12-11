@@ -14,7 +14,9 @@ export type SuiteAgent =
  */
 export function suiteAgent(t: Transcription, depuis: number): SuiteAgent {
   const nouvelles = t.bulles.slice(depuis);
-  if (nouvelles.some((b) => b.type === 'approbation' && !b.reponse)) return { type: 'approbation' };
+  if (nouvelles.some((b) => (b.type === 'approbation' && !b.reponse) || (b.type === 'question' && b.reponse === undefined))) {
+    return { type: 'approbation' };
+  }
   if (t.enCours) return { type: 'attente' };
   const agent = [...nouvelles].reverse().find((b) => b.type === 'agent' && !b.enCours);
   if (agent && agent.type === 'agent' && agent.texte.trim()) return { type: 'reponse', texte: agent.texte };

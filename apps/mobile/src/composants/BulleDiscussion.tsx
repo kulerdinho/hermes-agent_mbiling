@@ -3,6 +3,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { libelleChoix, libelleOutil, libelleReponse, morceauxTexte } from '@/discussion/libelles';
 import type { Bulle } from '@/discussion/transcription';
+import { CarteQuestion } from './CarteQuestion';
 import { t } from '@/i18n';
 import { usePalette } from '@/theme/theme';
 import { famille } from '@/theme/typographie';
@@ -11,6 +12,7 @@ type Props = {
   bulle: Bulle;
   onRenvoyer(cle: string): void;
   onRepondre(idQuestion: string, choix: string): void;
+  onRepondreQuestion(idQuestion: string, reponse: string | string[] | null): void;
 };
 
 const POLICE_CODE = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' });
@@ -34,7 +36,7 @@ function TexteRiche({ texte, couleur, fondCode }: { texte: string; couleur: stri
 }
 
 /** Une bulle de la conversation, selon son type. */
-export function BulleDiscussion({ bulle, onRenvoyer, onRepondre }: Props) {
+export function BulleDiscussion({ bulle, onRenvoyer, onRepondre, onRepondreQuestion }: Props) {
   const c = usePalette();
 
   switch (bulle.type) {
@@ -102,6 +104,9 @@ export function BulleDiscussion({ bulle, onRenvoyer, onRepondre }: Props) {
 
     case 'info':
       return <Text style={[styles.info, { color: c.texteDiscret }]}>{t('discussion.arrete')}</Text>;
+
+    case 'question':
+      return <CarteQuestion bulle={bulle} onRepondre={onRepondreQuestion} />;
 
     case 'approbation':
       return (

@@ -103,6 +103,7 @@ export default function EcranDiscussion() {
               bulle={item}
               onRenvoyer={(cle) => discussion.renvoyer(cle)}
               onRepondre={(id, choix) => discussion.repondre(id, choix)}
+              onRepondreQuestion={(id, reponse) => void discussion.repondreQuestion(id, reponse)}
             />
           )}
         />

@@ -5,6 +5,7 @@ import {
   parametresArret,
   parametresCreation,
   parametresEnvoi,
+  parametresQuestion,
   parametresReprise,
   type Dialecte,
   type SessionOuverte,
@@ -16,10 +17,12 @@ import {
   VIDE,
   ajouterApprobation,
   ajouterEnvoi,
+  ajouterQuestion,
   appliquerEvenement,
   changerEnvoi,
   depuisHistorique,
   marquerApprobation,
+  marquerQuestion,
   type Transcription,
 } from './transcription';
 
@@ -62,6 +65,8 @@ export class Discussion {
   private demandesAnciennes = new Map<string, (choix: string) => void>();
   /** Identifiant de la demande du serveur (`srq-…`) → question, pour `request.cancel`. */
   private demandesParId = new Map<string, string>();
+  /** Questions de l'agent (dialecte ancien) : une demande du serveur peut en porter plusieurs. */
+  private lotsQuestions = new Map<string, { qids: string[]; reponses: Record<string, string | string[] | null>; repondre: (r: unknown) => void }>();
   private abonnes = new Set<() => void>();
   private desabonnements: (() => void)[] = [];
   private compteur = 0;
@@ -110,6 +115,8 @@ export class Discussion {
     this.canal.surDemande(null);
     for (const [, repondre] of this.demandesAnciennes) repondre('deny');
     this.demandesAnciennes.clear();
+    for (const [, lot] of this.lotsQuestions) lot.repondre({});
+    this.lotsQuestions.clear();
   }
 
   /** À chaque (ré)ouverture du canal : on recharge l'historique, puis on vide la file d'envoi. */
@@ -155,6 +162,11 @@ export class Discussion {
     if (!session || (e.sessionId !== session.id && e.sessionId !== session.idStocke)) return;
     if (e.type === 'request.cancel') {
       // Quelqu'un a répondu ailleurs (Desktop, onglet Approbations…) : la carte est réglée.
+      const lot = this.lotsQuestions.get(String(e.payload.id ?? ''));
+      if (lot) {
+        this.lotsQuestions.delete(String(e.payload.id));
+        this.transcrire((t) => lot.qids.reduce((acc, q) => marquerQuestion(acc, `${String(e.payload.id)}:${q}`, (r) => r ?? 'reglee'), t));
+      }
       const idQuestion = this.demandesParId.get(String(e.payload.id ?? ''));
       if (idQuestion) {
         this.demandesParId.delete(String(e.payload.id));
@@ -172,6 +184,9 @@ export class Discussion {
   /** Dialecte ancien : l'approbation arrive comme une demande du serveur, à laquelle on répond. */
   private demandeServeur(d: DemandeServeur): Promise<unknown> {
     const session = this.session;
+    if (d.methode === 'clarify' && session && String(d.params.session_id ?? session.id) === session.id) {
+      return this.questionsServeur(d);
+    }
     if (d.methode !== 'approval' || !session || String(d.params.session_id ?? '') !== session.id) {
       return Promise.reject(new Error('Demande non prise en charge ici.'));
     }
@@ -188,6 +203,53 @@ export class Discussion {
     return new Promise((resoudre) => {
       this.demandesAnciennes.set(idQuestion, (choix) => resoudre({ choice: choix }));
     });
+  }
+
+  /** Dialecte ancien : les questions de l'agent arrivent en lot ; on répond quand toutes sont réglées. */
+  private questionsServeur(d: DemandeServeur): Promise<unknown> {
+    const brutes = Array.isArray(d.params.questions) ? (d.params.questions as Record<string, unknown>[]) : [];
+    const questions = brutes
+      .map((q) => ({
+        qid: String(q?.qid ?? ''),
+        question: String(q?.question ?? ''),
+        choix: Array.isArray(q?.choices) ? (q.choices as unknown[]).map(String) : [],
+        multiple: q?.multi_select === true,
+      }))
+      .filter((q) => q.qid);
+    if (!questions.length) return Promise.resolve({});
+    this.transcrire((t) =>
+      questions.reduce((acc, q) => ajouterQuestion(acc, { idQuestion: `${d.id}:${q.qid}`, question: q.question, choix: q.choix, multiple: q.multiple }), t),
+    );
+    return new Promise((resoudre) => {
+      this.lotsQuestions.set(d.id, { qids: questions.map((q) => q.qid), reponses: {}, repondre: resoudre });
+    });
+  }
+
+  /**
+   * Répond à une question de l'agent. `reponse` : le texte, ou les choix cochés (question à choix
+   * multiples) ; `null` = passer.
+   */
+  async repondreQuestion(idQuestion: string, reponse: string | string[] | null): Promise<void> {
+    const affichee = reponse === null ? '' : Array.isArray(reponse) ? reponse.join(', ') : reponse;
+    this.transcrire((t) => marquerQuestion(t, idQuestion, () => affichee));
+    const separateur = idQuestion.lastIndexOf(':');
+    const lot = separateur > 0 ? this.lotsQuestions.get(idQuestion.slice(0, separateur)) : undefined;
+    if (lot) {
+      const idDemande = idQuestion.slice(0, separateur);
+      lot.reponses[idQuestion.slice(separateur + 1)] = reponse;
+      if (lot.qids.every((q) => q in lot.reponses)) {
+        this.lotsQuestions.delete(idDemande);
+        lot.repondre({ answers: lot.reponses, outcome: 'submitted' });
+      }
+      return;
+    }
+    const session = this.session;
+    if (!session) return;
+    try {
+      await this.canal.requete('clarify.respond', parametresQuestion(session, this.profil, idQuestion, affichee));
+    } catch {
+      this.transcrire((t) => marquerQuestion(t, idQuestion, () => undefined));
+    }
   }
 
   // --- Actions de l'utilisateur --------------------------------------------------------------

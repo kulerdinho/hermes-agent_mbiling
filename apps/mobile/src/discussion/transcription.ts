@@ -20,6 +20,17 @@ export type Bulle =
       description: string;
       choix: string[];
       reponse?: string;
+    }
+  | {
+      cle: string;
+      type: 'question';
+      /** `prompt_id` (canonique) ou `<id de la demande>:<qid>` (ancien). */
+      idQuestion: string;
+      question: string;
+      choix: string[];
+      multiple: boolean;
+      /** Réponse donnée ; '' = passée ; 'reglee' = réglée ailleurs. */
+      reponse?: string;
     };
 
 export type Transcription = {
@@ -172,6 +183,18 @@ export function appliquerEvenement(t: Transcription, type: string, payload: Reco
         choix: Array.isArray(payload.choices) ? payload.choices.map(String) : [],
       });
 
+    case 'clarify.request':
+      return ajouterQuestion(t, {
+        idQuestion: chaine(payload.prompt_id),
+        question: chaine(payload.question),
+        choix: Array.isArray(payload.choices) ? payload.choices.map(String) : [],
+        multiple: payload.multi_select === true,
+      });
+
+    case 'clarify.settled':
+    case 'clarify.cancelled':
+      return marquerQuestion(t, chaine(payload.prompt_id), (r) => r ?? 'reglee');
+
     case 'approval.settled':
     case 'approval.cancelled':
       return marquerApprobation(t, chaine(payload.prompt_id), (r) => r ?? 'reglee');
@@ -187,6 +210,28 @@ export function ajouterApprobation(
 ): Transcription {
   if (!q.idQuestion || t.bulles.some((b) => b.type === 'approbation' && b.idQuestion === q.idQuestion)) return t;
   return { ...t, bulles: [...fermerTexteOuvert(t.bulles), { cle: nouvelleCle('q'), type: 'approbation', ...q }] };
+}
+
+export function ajouterQuestion(
+  t: Transcription,
+  q: { idQuestion: string; question: string; choix: string[]; multiple: boolean },
+): Transcription {
+  if (!q.idQuestion || t.bulles.some((b) => b.type === 'question' && b.idQuestion === q.idQuestion)) return t;
+  return {
+    ...t,
+    bulles: [...fermerTexteOuvert(t.bulles), { cle: nouvelleCle('c'), type: 'question', ...q, multiple: q.multiple && q.choix.length > 0 }],
+  };
+}
+
+export function marquerQuestion(
+  t: Transcription,
+  idQuestion: string,
+  reponse: (actuelle: string | undefined) => string | undefined,
+): Transcription {
+  return {
+    ...t,
+    bulles: t.bulles.map((b) => (b.type === 'question' && b.idQuestion === idQuestion ? { ...b, reponse: reponse(b.reponse) } : b)),
+  };
 }
 
 export function marquerApprobation(

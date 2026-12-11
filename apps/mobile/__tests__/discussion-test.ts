@@ -92,6 +92,8 @@ function resume(bulles: Bulle[]) {
         return `info:${b.code}`;
       case 'approbation':
         return `approbation:${b.commande}:${b.reponse ?? '?'}`;
+      case 'question':
+        return `question:${b.question}:${b.reponse ?? '?'}`;
     }
   });
 }
@@ -306,5 +308,71 @@ describe('discussion avec un agent', () => {
     canal.pousser('message.complete', { status: 'error', error: 'Le modèle ne répond pas.' });
     expect(resume(d.lireEtat().transcription.bulles).at(-1)).toBe('erreur:Le modèle ne répond pas.');
     expect(d.lireEtat().transcription.enCours).toBe(false);
+  });
+});
+
+describe('questions de l’agent', () => {
+  async function ouvrir(canonique: boolean) {
+    const canal = new FauxCanal();
+    if (canonique) canal.pret = { canonique: true, battement: true };
+    const d = new Discussion(canal, 'assistant', null, id);
+    d.demarrer();
+    await attendre();
+    d.envoyer('Prépare le devis');
+    await attendre();
+    return { canal, d };
+  }
+
+  it('dialecte ancien : le lot de questions est répondu quand toutes sont réglées', async () => {
+    const { canal, d } = await ouvrir(false);
+    const reponse = canal.demande!({
+      id: 'srq-3',
+      methode: 'clarify',
+      params: {
+        session_id: 'run-1',
+        questions: [
+          { qid: 'a', question: 'Quelle devise ?', choices: ['EUR', 'XAF'], multi_select: false },
+          { qid: 'b', question: 'Quelles options ?', choices: ['TVA', 'Remise'], multi_select: true },
+        ],
+      },
+    });
+    expect(resume(d.lireEtat().transcription.bulles).slice(-2)).toEqual(['question:Quelle devise ?:?', 'question:Quelles options ?:?']);
+
+    await d.repondreQuestion('srq-3:a', 'XAF');
+    let fini = false;
+    void reponse.then(() => (fini = true));
+    await attendre();
+    expect(fini).toBe(false);
+
+    await d.repondreQuestion('srq-3:b', ['TVA', 'Remise']);
+    await expect(reponse).resolves.toEqual({ answers: { a: 'XAF', b: ['TVA', 'Remise'] }, outcome: 'submitted' });
+    expect(resume(d.lireEtat().transcription.bulles).slice(-2)).toEqual(['question:Quelle devise ?:XAF', 'question:Quelles options ?:TVA, Remise']);
+  });
+
+  it('dialecte ancien : une question passée part vide, une question réglée ailleurs est marquée', async () => {
+    const { canal, d } = await ouvrir(false);
+    const reponse = canal.demande!({ id: 'srq-4', methode: 'clarify', params: { session_id: 'run-1', questions: [{ qid: 'a', question: 'Nom ?', choices: [] }] } });
+    await d.repondreQuestion('srq-4:a', null);
+    await expect(reponse).resolves.toEqual({ answers: { a: null }, outcome: 'submitted' });
+    expect(resume(d.lireEtat().transcription.bulles).at(-1)).toBe('question:Nom ?:');
+
+    void canal.demande!({ id: 'srq-5', methode: 'clarify', params: { session_id: 'run-1', questions: [{ qid: 'z', question: 'Date ?' }] } });
+    canal.pousser('request.cancel', { id: 'srq-5', method: 'clarify', reason: 'resolved' });
+    expect(resume(d.lireEtat().transcription.bulles).at(-1)).toBe('question:Date ?:reglee');
+  });
+
+  it('dialecte canonique : la question arrive par événement et la réponse part par clarify.respond', async () => {
+    const { canal, d } = await ouvrir(true);
+    canal.pousser('session.info', { running: true, execution_generation: 4 });
+    canal.pousser('clarify.request', { prompt_id: 'c1', question: 'Quel client ?', choices: ['Afrinum', 'Autre'], multi_select: false });
+    expect(resume(d.lireEtat().transcription.bulles).at(-1)).toBe('question:Quel client ?:?');
+
+    await d.repondreQuestion('c1', 'Afrinum');
+    expect(canal.requetes.at(-1)).toEqual({
+      methode: 'clarify.respond',
+      params: { session_id: 'run-1', execution_generation: 4, prompt_id: 'c1', answer: 'Afrinum', profile: 'assistant' },
+    });
+    canal.pousser('clarify.settled', { prompt_id: 'c1' });
+    expect(resume(d.lireEtat().transcription.bulles).at(-1)).toBe('question:Quel client ?:Afrinum');
   });
 });

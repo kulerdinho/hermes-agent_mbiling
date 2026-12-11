@@ -126,3 +126,14 @@ export function parametresApprobation(
     profile: profil,
   };
 }
+
+/** Réponse à une question de l'agent (dialecte canonique) ; '' = passée. */
+export function parametresQuestion(session: SessionOuverte, profil: string, idQuestion: string, reponse: string): Params {
+  return {
+    session_id: session.id,
+    execution_generation: session.generation ?? 0,
+    prompt_id: idQuestion,
+    answer: reponse,
+    profile: profil,
+  };
+}
