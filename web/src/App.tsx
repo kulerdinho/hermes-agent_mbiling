@@ -49,6 +49,7 @@ const DashboardPage = lazy(() => import("@/pages/DashboardPage"));
 const ConversationPage = lazy(() => import("@/pages/ConversationPage"));
 const GroupesPage = lazy(() => import("@/pages/GroupesPage"));
 const ControlePage = lazy(() => import("@/pages/ControlePage"));
+const AccueilPage = lazy(() => import("@/pages/AccueilPage"));
 const ManagementPage = lazy(() => import("@/pages/CadrePage").then((m) => ({ default: m.ManagementPage })));
 import { PluginPage, PluginSlot, usePlugins } from "@/plugins";
 import { BarreHaut, MenuMobile, Rail, groupesMenu } from "@/components/mbiling/Coquille";
@@ -59,6 +60,7 @@ import { useTheme } from "@/themes";
 import { isDashboardEmbeddedChatEnabled } from "@/lib/dashboard-flags";
 import { latchChatActivation } from "@/lib/chat-activation";
 import { api } from "@/lib/api";
+import { useGardeAccueil } from "@/lib/accueil";
 
 function RouteFallback({ label = "Loading…" }: { label?: string }) {
   return (
@@ -203,6 +205,8 @@ export default function App() {
   const sidebarStatus = useSidebarStatus();
   const isDocsRoute = pathname === "/docs" || pathname === "/docs/";
   const normalizedPath = pathname.replace(/\/$/, "") || "/";
+  // Premiers pas (lot 2) : un espace Mbiling neuf passe par /accueil avant le tableau de bord.
+  const gardeAccueil = useGardeAccueil();
   // Mbiling: the embedded terminal (real `mbiling --tui`) lives at /terminal;
   // /chat is the Mbiling chat page.
   const isChatRoute = normalizedPath === "/terminal";
@@ -318,6 +322,16 @@ export default function App() {
     mql.addEventListener("change", onChange);
     return () => mql.removeEventListener("change", onChange);
   }, []);
+
+  if (normalizedPath === "/accueil") {
+    return (
+      <Suspense fallback={<div className="h-dvh bg-background-base" />}>
+        <AccueilPage />
+      </Suspense>
+    );
+  }
+  if (!gardeAccueil.charge) return <div className="h-dvh bg-background-base" />;
+  if (gardeAccueil.actif && !gardeAccueil.fait) return <Navigate to="/accueil" replace />;
 
   return (
     <div
