@@ -4,6 +4,7 @@
  * consoles (Timon, Paperclip); every destination is an existing page.
  */
 import {
+  FolderKanban,
   Bell,
   Bot,
   Cable,
@@ -78,6 +79,7 @@ export function groupesMenu(options: { kanban: boolean; consommation: boolean; m
           { chemin: "/sessions", libelle: "Conversations", icone: History },
         ],
       },
+      { chemin: "/projets", libelle: "Projets", icone: FolderKanban },
       ...(options.kanban ? [{ chemin: "/kanban", libelle: "Tâches", icone: SquareKanban }] : []),
       { chemin: "/cron", libelle: "Tâches planifiées", icone: Clock },
     ],

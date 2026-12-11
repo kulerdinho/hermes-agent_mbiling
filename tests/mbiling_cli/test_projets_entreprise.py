@@ -172,3 +172,44 @@ def test_un_projet_confidentiel_verse_ses_lecons_en_attente(conn, cat):
     attente = stockage.lecons(conn, "cabinet_avocats", en_attente=True)
     stockage.valider_lecon(conn, attente[0]["id"])
     assert [l["texte"] for l in stockage.lecons(conn, "cabinet_avocats")] == ["Vérifier la prescription dès la réception."]
+
+
+# --------------------------------------------------------------------------------- pilote planifié
+
+def test_le_pilote_planifie_s_installe_une_fois_et_suit_le_catalogue(tmp_path, monkeypatch):
+    from cron import jobs
+
+    from mbiling_cli.projets import planification
+
+    monkeypatch.setenv("MBILING_HOME", str(tmp_path / "home"))
+    cat = construire(None)
+    tache = planification.assurer(cat)
+    assert tache and tache["no_agent"] and tache["script"] == planification.NOM_SCRIPT
+    assert (tmp_path / "home" / "scripts" / planification.NOM_SCRIPT).read_text(encoding="utf-8") == planification.SCRIPT
+    assert planification.assurer(cat)["id"] == tache["id"]
+    assert [j["name"] for j in jobs.list_jobs(include_disabled=True)] == [planification.NOM_TACHE]
+
+    autre = planification.installer(cat, horaire="30 6 * * 1-5")
+    assert autre["id"] == tache["id"] and "30 6" in str(autre["schedule"])
+    assert planification.retirer() and jobs.list_jobs(include_disabled=True) == []
+
+    assert planification.assurer(construire({"pilote_auto": {"actif": False}})) is None
+    assert jobs.list_jobs(include_disabled=True) == []
+
+
+def test_le_script_planifie_pilote_les_projets_en_cours(conn, cat, room_db, tmp_path, monkeypatch, capsys):
+    import runpy
+
+    from mbiling_cli.projets import planification
+
+    projet_id = _projet(conn, cat, date_fin="2020-01-01")
+    stockage.lier_groupe(conn, cat, projet_id, ROOM_ID, auteur="kule")
+    chemin_db = conn.execute("PRAGMA database_list").fetchone()[2]
+    monkeypatch.setenv("MBILING_PROJETS_DB", chemin_db)
+    monkeypatch.setattr(hosted_rooms, "default_db_path", lambda: room_db)
+    script = tmp_path / planification.NOM_SCRIPT
+    script.write_text(planification.SCRIPT, encoding="utf-8")
+    runpy.run_path(str(script), run_name="__main__")
+    assert capsys.readouterr().out == ""  # rien à signaler : exécution silencieuse
+    assert stockage.projet(conn, projet_id)["sante"] == "en_danger"
+    assert context.room_context(room_db, room_id=ROOM_ID)["project_id"] == projet_id

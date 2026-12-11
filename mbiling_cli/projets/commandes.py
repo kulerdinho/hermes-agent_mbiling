@@ -69,6 +69,9 @@ def executer(args: argparse.Namespace) -> int:
                 date_debut=args.debut, date_fin=args.fin, tableau=args.tableau,
                 confidentiel=None if args.confidentiel is None else args.confidentiel == "oui",
                 champs=json.loads(args.champs) if args.champs else None)
+            from mbiling_cli.projets import planification
+
+            planification.assurer(catalogue)
             return _sortie(stockage.projet(conn, projet_id))
         if action == "liste":
             return _sortie(stockage.lister_projets(conn, visible_pour=args.pour))
@@ -176,6 +179,14 @@ def executer(args: argparse.Namespace) -> int:
                 return _sortie(pilote.cycle(conn, catalogue, args.projet, aujourdhui=jour, room_db_path=_room_db(),
                                             publier_point=not args.sans_point))
             return _sortie(pilote.cycle_tous(conn, catalogue, aujourdhui=jour, room_db_path=_room_db()))
+        if action == "planifier":
+            from mbiling_cli.projets import planification
+
+            if args.arreter:
+                return _sortie({"retire": planification.retirer()})
+            tache = planification.installer(catalogue, horaire=args.horaire or None)
+            return _sortie({"tache": tache.get("id"), "horaire": tache.get("schedule_display"),
+                            "script": planification.NOM_SCRIPT})
         if action == "portefeuille":
             from mbiling_cli.projets import pilote
 
@@ -270,6 +281,9 @@ def ajouter_commandes(subparsers: argparse._SubParsersAction) -> argparse.Argume
     c = cmd("pilote", "cycle du pilote automatique (un projet, ou tous les projets en cours)", par=False)
     c.add_argument("projet", nargs="?"); c.add_argument("--jour", default="")
     c.add_argument("--sans-point", action="store_true", help="ne pas publier le point d'avancement")
+    c = cmd("planifier", "installer (ou arrêter) le pilote automatique planifié de la cellule", par=False)
+    c.add_argument("--horaire", default="", help="horaire cron ; par défaut celui du catalogue (pilote_auto)")
+    c.add_argument("--arreter", action="store_true")
     cmd("portefeuille", "tous les projets et leur santé", par=False).add_argument("--pour")
     cmd("charge", "charge de chaque agent, tous projets confondus", par=False)
     c = cmd("revue", "revue croisée d'un livrable par un autre rôle")
