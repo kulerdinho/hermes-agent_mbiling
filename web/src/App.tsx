@@ -25,6 +25,7 @@ import { MemoryPressureBanner } from "@/components/MemoryPressureBanner";
 import { BandeauAbonnement } from "@/components/mbiling/BandeauAbonnement";
 import { PropositionExtensions } from "@/components/mbiling/PropositionExtensions";
 import { RappelAgent } from "@/components/mbiling/RappelAgent";
+import { FenetreEcranPC } from "@/components/FenetreEcranPC";
 import { MultiplexStandaloneBanner } from "@/components/MultiplexStandaloneBanner";
 // Route pages are lazy-loaded so the initial dashboard shell does not pay for
 // every admin surface (and heavy deps like xterm) up front.
@@ -445,6 +446,8 @@ export default function App() {
       </div>
 
       <PluginSlot name="overlay" />
+      {/* L'agent se sert du navigateur du PC : vue en direct sur toutes les pages (en haut sur la discussion, pour ne pas couvrir le champ de saisie). */}
+      <FenetreEcranPC enHaut={pleineHauteur} />
     </div>
   );
 }
