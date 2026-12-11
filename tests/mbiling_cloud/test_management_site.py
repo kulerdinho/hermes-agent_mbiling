@@ -31,6 +31,9 @@ def test_les_plans_de_depart_sortent_sans_prix_invente(ecran):
     assert [p["id"] for p in donnees["plans"]] == ["essai", "solo", "equipe"]
     assert all(not p["commercial"].get("prix") for p in donnees["plans"])
     assert {e["cle"] for e in donnees["catalogue"]} >= {"credits_ia_mois", "messageries"}
+    # Droits techniques (extensions des cellules) : pas sur le site public.
+    assert not {e["cle"] for e in donnees["catalogue"]} & {"extensions_depart", "extensions_permises"}
+    assert all("extensions_depart" not in p["droits"] for p in donnees["plans"])
     assert donnees["catalogue"][0]["libelle_site"]
     assert donnees["site"] == {"lien_connexion": "/auth/login?provider=self-hosted",
                                "windows_systeme": "Windows 10 ou 11, 64 bits", "inscription_ouverte": False}

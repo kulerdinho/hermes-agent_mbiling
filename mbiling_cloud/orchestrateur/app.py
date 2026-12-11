@@ -189,13 +189,22 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
         """Droits du plan de l'organisation (ou du plan par défaut) ; vides tant que Management n'a rien poussé."""
         return stockage.droits(alias) or stockage.droits(TOUTES) or {"plan": None, "valeurs": {}}
 
+    def droit(cle: str, alias: str) -> Any:
+        """Valeur d'un droit du plan de l'organisation (sa valeur « defaut » s'il n'a pas été réglé)."""
+        entree = next(e for e in catalogue_droits if e["cle"] == cle)
+        try:
+            return plans_droits.normaliser(entree, droits_de(alias)["valeurs"].get(cle))
+        except ValueError:
+            return plans_droits.normaliser(entree, None)
+
     def imposes_de(alias: str) -> dict[str, Any]:
         # Valeurs communes ← droits du plan ← réglages imposés propres à l'organisation (Management).
         du_plan = plans_droits.configuration(catalogue_droits, droits_de(alias)["valeurs"])
         # Premiers pas d'un nouvel espace (lot 2) : lus en direct par le routeur /api/accueil de la cellule.
         du_plan["mbiling.accueil"] = reglages()["accueil"]
         # Extensions (voix, dictée, recherche…) : installées seules, bloquées ou proposées à l'utilisateur.
-        du_plan["mbiling.extensions"] = extensions_cellules.pour_cellule(reglages()["extensions"])
+        du_plan["mbiling.extensions"] = extensions_cellules.pour_cellule(
+            reglages()["extensions"], droit("extensions_depart", alias), droit("extensions_permises", alias))
         if config.cellules.domaine and stockage.organisation(alias):
             # Adresse publique entrante de l'organisation (1d.4), montrée par la page Webhooks de la cellule.
             du_plan["platforms.webhook.extra.public_url"] = f"https://{config.cellules.domaine}/entrant/{alias}"
@@ -391,6 +400,8 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
         m = mesures.get(alias) or {}
         droits = []
         for e in catalogue_droits:
+            if not e.get("site", True):
+                continue  # droit technique (extensions…) : pas montré dans « Mon compte »
             try:
                 valeur = plans_droits.normaliser(e, d["valeurs"].get(e["cle"]))
             except ValueError:

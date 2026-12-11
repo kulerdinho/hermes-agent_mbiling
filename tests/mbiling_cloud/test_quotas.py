@@ -66,7 +66,7 @@ def test_quota_atteint_ecrit_dans_la_couche_imposee_puis_leve(orch, tmp_path):
     assert client.get("/interne/consommation").status_code == 401
     mesure = client.get("/interne/consommation", headers=entete).json()["organisations"]["org-test"]
     assert (mesure["credits"], mesure["quota"], mesure["pourcent"], mesure["atteint"]) == (5, 10, 50, False)
-    assert "mbiling" not in yaml.safe_load(gere.read_text(encoding="utf-8"))
+    assert "quota_atteint" not in (yaml.safe_load(gere.read_text(encoding="utf-8")).get("mbiling") or {})
     # Le Centre de contrôle lit les crédits de l'organisation du compte connecté.
     assert client.get("/mbiling/consommation").status_code == 401
     mienne = client.get("/mbiling/consommation", headers={"Authorization": f"Bearer {comptes.jeton('u-marie')}"}).json()
@@ -80,7 +80,7 @@ def test_quota_atteint_ecrit_dans_la_couche_imposee_puis_leve(orch, tmp_path):
     assert client.put("/interne/reglages", json={"quota_message": " "}, headers=entete).status_code == 400
     client.put("/interne/reglages", json={"jetons_par_credit": 10000}, headers=entete)  # 5000 jetons = 1 crédit
     assert client.get("/interne/consommation", headers=entete).json()["organisations"]["org-test"]["atteint"] is False
-    assert "mbiling" not in yaml.safe_load(gere.read_text(encoding="utf-8"))
+    assert "quota_atteint" not in (yaml.safe_load(gere.read_text(encoding="utf-8")).get("mbiling") or {})
 
 
 def test_le_greffon_refuse_les_nouvelles_demandes(monkeypatch):

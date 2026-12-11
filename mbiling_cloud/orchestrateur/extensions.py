@@ -1,18 +1,18 @@
 """Extensions des cellules : réglage ``extensions`` de l'orchestrateur.
 
 Une extension est une fonction facultative du moteur (un « extra » : voix Edge, Whisper, recherche
-DuckDuckGo…). Management décide, pour tous les espaces :
+DuckDuckGo…). Ce qu'une organisation reçoit dépend de **son plan** (droits ``extensions_depart`` :
+installées à la création de sa cellule, et ``extensions_permises`` : celles qu'elle peut ajouter ;
+écran Plans de Management). Pour tous les espaces, Management → Cellules → Extensions règle :
 
-* ``depart`` : installées à la création d'une cellule (avant son premier redémarrage) ;
-* ``automatiques`` : installées sans rien demander le jour où une fonction en a besoin ;
-* ``bloquees`` : jamais installées (payantes, ou sans objet dans le cloud) ;
-* toute autre extension est **proposée** : l'utilisateur voit une carte « Installer ? » et décide ;
-* ``catalogue`` : nom, explication et gratuité montrés à l'utilisateur sur cette carte ;
+* ``automatiques`` : installées sans rien demander le jour où une fonction en a besoin (si le plan les permet) ;
+* ``bloquees`` : jamais installées, quel que soit le plan (sans objet dans le cloud…) ;
+* ``catalogue`` : nom, explication et gratuité montrés à l'utilisateur sur la carte « Installer ? » ;
 * ``reglages_depart`` : réglages du moteur posés à la création (voix et langue par défaut…),
   que l'utilisateur peut ensuite changer.
 
-Les valeurs viennent de ``defauts.json`` puis de Management → Cellules → Extensions. L'orchestrateur
-écrit ce qui concerne la cellule dans sa couche imposée (``mbiling.extensions``).
+Une extension permise par le plan, ni automatique ni bloquée, est **proposée** : l'utilisateur décide.
+L'orchestrateur écrit ce qui concerne la cellule dans sa couche imposée (``mbiling.extensions``).
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from typing import Any
 
 _ID = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 _CLE = re.compile(r"[A-Za-z0-9_]+(\.[A-Za-z0-9_-]+){1,5}")
-_LISTES = ("depart", "automatiques", "bloquees")
+_LISTES = ("automatiques", "bloquees")
 
 
 def complet(defaut: dict[str, Any], stocke: Any) -> dict[str, Any]:
@@ -31,12 +31,18 @@ def complet(defaut: dict[str, Any], stocke: Any) -> dict[str, Any]:
     return {**defaut, **stocke}
 
 
-def pour_cellule(extensions: dict[str, Any]) -> dict[str, Any]:
-    """Ce que la cellule lit en direct (couche imposée) : qui s'installe seul, qui est bloqué, quoi
-    montrer sur la carte. ``depart`` compte comme automatique : une cellule créée avant l'ajout d'une
-    extension de départ l'installe le jour où elle en a besoin."""
-    automatiques = sorted(set(extensions.get("depart") or []) | set(extensions.get("automatiques") or []))
-    return {"automatiques": automatiques, "bloquees": list(extensions.get("bloquees") or []),
+def pour_cellule(extensions: dict[str, Any], depart: list[str] | None, permises: list[str] | None) -> dict[str, Any]:
+    """Ce que la cellule lit en direct (couche imposée). *depart* et *permises* : droits du plan de
+    l'organisation (``permises`` à ``None`` : toutes). Une extension de départ compte comme automatique
+    (une cellule créée avant son ajout au plan l'installe le jour où elle en a besoin) et comme permise."""
+    bloquees = list(extensions.get("bloquees") or [])
+    depart = [e for e in depart or [] if e not in bloquees]
+    if permises is None:
+        automatiques = sorted(set(depart) | set(extensions.get("automatiques") or []))
+    else:
+        permises = sorted((set(permises) | set(depart)) - set(bloquees))
+        automatiques = sorted(set(depart) | (set(extensions.get("automatiques") or []) & set(permises)))
+    return {"depart": depart, "automatiques": automatiques, "permises": permises, "bloquees": bloquees,
             "catalogue": list(extensions.get("catalogue") or [])}
 
 
@@ -53,9 +59,9 @@ def verifier(extensions: Any) -> list[str]:
         liste = extensions.get(nom)
         if not isinstance(liste, list) or len(liste) > 60 or not all(isinstance(e, str) and _ID.fullmatch(e) for e in liste):
             erreurs.append(f"Extensions « {nom} » : identifiants du moteur (minuscules, chiffres, -), 60 au plus.")
-    depart = set(extensions.get("depart") or []) | set(extensions.get("automatiques") or [])
-    if isinstance(extensions.get("bloquees"), list) and (doubles := depart & set(extensions["bloquees"])):
-        erreurs.append(f"Extensions à la fois installées et bloquées : {', '.join(sorted(doubles))}.")
+    automatiques = set(extensions.get("automatiques") or []) if isinstance(extensions.get("automatiques"), list) else set()
+    if isinstance(extensions.get("bloquees"), list) and (doubles := automatiques & set(extensions["bloquees"])):
+        erreurs.append(f"Extensions à la fois automatiques et bloquées : {', '.join(sorted(doubles))}.")
     catalogue = extensions.get("catalogue")
     if not isinstance(catalogue, list) or len(catalogue) > 80:
         erreurs.append("Catalogue des extensions : 80 lignes au plus.")

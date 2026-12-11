@@ -63,3 +63,22 @@ def test_synchronisation_au_demarrage(ecran):
     client.app.state.synchroniser_plans()
     client.app.state.synchroniser_plans()  # une seule fois
     assert [c[1] for c in poussees(orch)] == ["/interne/droits/toutes"]
+
+
+def test_les_extensions_se_reglent_dans_le_plan(ecran):
+    ouvrir, orch, base = ecran
+    client = ouvrir(["management-admin"])
+    page = client.get("/management/plans")
+    import html
+    assert "Extensions installées à la création de l'espace" in html.unescape(page.text)
+    assert "celles par défaut (edge-tts stt-whisper ddgs documents-pdf)" in html.unescape(page.text)
+    ok = client.post("/management/plans/essai", data={"csrf": csrf(page.text), "libelle": "Essai",
+                                                       "d:extensions_depart": "edge-tts, piper edge-tts",
+                                                       "d:extensions_permises": "aucune"})
+    assert ok.status_code == 200
+    _, _, corps = poussees(orch)[-1]
+    assert corps["droits"]["extensions_depart"] == ["edge-tts", "piper"]
+    assert corps["droits"]["extensions_permises"] == []
+    refus = client.post("/management/plans/essai", data={"csrf": csrf(page.text), "libelle": "Essai",
+                                                          "d:extensions_depart": "Edge TTS!"})
+    assert refus.status_code == 400 and "identifiants" in refus.text

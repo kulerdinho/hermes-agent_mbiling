@@ -160,3 +160,17 @@ def test_refuser_est_retenu_et_le_moteur_ne_redemande_pas(client, espace):
 def test_une_extension_bloquee_ou_inconnue_ne_s_installe_pas(client):
     assert client.post("/api/extensions/keychain/installer").status_code == 403
     assert client.post("/api/extensions/n-importe-quoi/installer").status_code == 404
+
+
+def test_une_extension_hors_du_plan_n_est_ni_proposee_ni_installee(client, espace):
+    racine, imposer, _ = espace
+    imposer({**POLITIQUE, "permises": ["edge-tts", "piper"]})
+    from pm.extensions_cellule import autoriser
+    from pm.package import InstallError
+    with pytest.raises(InstallError, match="pas incluse dans le plan"):
+        autoriser("youtube")
+    assert not (racine / "extensions.json").exists()  # pas de carte pour ce qui n'est pas dans le plan
+    with pytest.raises(InstallError, match="Installer ?"):
+        autoriser("piper")  # permise : proposée
+    assert _etat(client, "exa")["etat"] == "hors_plan"
+    assert client.post("/api/extensions/exa/installer").status_code == 403

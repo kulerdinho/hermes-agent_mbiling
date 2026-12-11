@@ -15,7 +15,7 @@ sur le site public se règlent dans sa partie « Sur le site public ».</p>
   {% for e in catalogue %}
     <tr><td>{{ e.libelle }}{% if e.applique %}<br><small>{{ e.applique }}</small>{% endif %}</td>
     {% for id, p in plans.plans.items() %}{% set v = p.droits.get(e.cle, e.get("defaut")) %}
-      <td>{% if e.type == "interrupteur" %}{{ oui_non.get(v, "Non") }}{% elif v is none %}illimité{% else %}{{ v }}{% if e.unite %} {{ e.unite }}{% endif %}{% endif %}</td>
+      <td>{% if e.type == "interrupteur" %}{{ oui_non.get(v, "Non") }}{% elif e.type == "liste" %}{% if v is none %}{{ e.vide or "illimité" }}{% elif not v %}aucune{% else %}{{ v | join(" ") }}{% endif %}{% elif v is none %}illimité{% else %}{{ v }}{% if e.unite %} {{ e.unite }}{% endif %}{% endif %}</td>
     {% endfor %}</tr>
   {% endfor %}
   </tbody>
@@ -33,6 +33,8 @@ sur le site public se règlent dans sa partie « Sur le site public ».</p>
       <option value="oui" {% if v %}selected{% endif %}>Oui</option>
       <option value="non" {% if not v %}selected{% endif %}>Non</option>
     </select>
+    {% elif e.type == "liste" %}
+    <input name="d:{{ e.cle }}" value="{{ ('aucune' if v is not none and not v else (v or []) | join(' ')) }}" placeholder="vide : {{ e.vide or 'illimité' }}" {% if not modifiable %}disabled{% endif %}>
     {% else %}
     <input name="d:{{ e.cle }}" inputmode="numeric" value="{{ v if v is not none else '' }}" placeholder="vide : illimité" {% if not modifiable %}disabled{% endif %}>
     {% endif %}

@@ -3,7 +3,8 @@
 Quand une fonction a besoin d'une extension absente (voix hors ligne, réunions Google Meet…), le moteur
 note la demande au lieu d'installer en silence (``pm.extensions_cellule``). Mbiling Web lit ces
 demandes ici et montre une carte « Installer ? » : l'utilisateur installe ou refuse (refus retenu).
-Le réglage (automatiques, bloquées, catalogue) vient de Management par la couche imposée
+Le réglage (automatiques, permises par le plan de l'organisation, bloquées, catalogue) vient de
+Management par la couche imposée
 (``mbiling.extensions``). Hors d'une cellule Mbiling, ou sans réglage : ``{"actif": false}``.
 
 L'installation tourne en arrière-plan (``mbiling pm install --extra X``) ; ensuite l'espace redémarre
@@ -50,6 +51,8 @@ def _etat_de(extra: str, pol: dict[str, Any], etat: dict[str, Any]) -> dict[str,
         return {"etat": "installee"}
     if extra in (pol.get("bloquees") or []):
         return {"etat": "bloquee"}
+    if not cellule.permise(extra, pol):
+        return {"etat": "hors_plan"}
     if installation.get("etat") in {"echec", "en_cours"}:
         return {"etat": "echec", "erreur": str(installation.get("erreur") or "L'installation s'est arrêtée en route.")}
     if extra in etat["demandes"]:
@@ -89,6 +92,8 @@ def _verifier(extra: str) -> dict[str, Any]:
         raise HTTPException(404, "Extension inconnue.")
     if extra in (pol.get("bloquees") or []) or not extra_supported(extra):
         raise HTTPException(403, "Cette extension n'est pas disponible dans votre espace.")
+    if not cellule.permise(extra, pol):
+        raise HTTPException(403, "Cette extension n'est pas incluse dans le plan de votre organisation.")
     return pol
 
 

@@ -674,33 +674,55 @@ def test_un_echec_d_installation_ne_bloque_pas_l_espace(orch):
     assert ["mbiling", "gateway", "start"] in docker.commandes
 
 
-def test_sans_extension_de_depart_rien_n_est_installe(orch):
+def test_les_extensions_de_depart_viennent_du_plan_de_l_organisation(orch):
     client, comptes, docker, _, app = orch
-    mettre_en_personnel(client, extensions={"depart": [], "reglages_depart": {}})
+    mettre_en_personnel(client)
+    assert client.put("/interne/droits/toutes", headers=_entete(), json={
+        "plan": "essai", "droits": {"extensions_depart": "edge-tts youtube"}}).status_code == 200
     aiguiller(client, Authorization=f"Bearer {comptes.jeton('u-ines')}")
-    assert not [c for c in docker.commandes if c[1:3] in (["pm", "install"], ["config", "set"]) and "tts" in " ".join(c)]
+    assert [c for c in docker.commandes if c[1:3] == ["pm", "install"]] == [
+        ["mbiling", "pm", "install", "--extra", "edge-tts", "--extra", "youtube"]]
+
+
+def test_un_plan_sans_extension_de_depart_n_installe_rien(orch):
+    client, comptes, docker, _, app = orch
+    mettre_en_personnel(client)
+    client.put("/interne/droits/toutes", headers=_entete(), json={"plan": "essai", "droits": {"extensions_depart": "aucune"}})
+    aiguiller(client, Authorization=f"Bearer {comptes.jeton('u-ines')}")
     assert not [c for c in docker.commandes if c[1:3] == ["pm", "install"]]
+    # Les réglages de départ (voix, langue) sont posés quand même.
+    assert ["mbiling", "config", "set", "tts.edge.voice", "fr-FR-DeniseNeural"] in docker.commandes
 
 
-def test_le_reglage_des_extensions_va_dans_chaque_cellule(orch, tmp_path):
+def test_le_reglage_des_extensions_et_le_plan_vont_dans_chaque_cellule(orch, tmp_path):
     client, *_ = orch
     import mbiling_yaml as yaml
+
+    def ext():
+        gere = yaml.safe_load((tmp_path / "cellules" / "org-test" / "gere" / "config.yaml").read_text(encoding="utf-8"))
+        return gere["mbiling"]["extensions"]
+
     depart = client.get("/interne/reglages", headers=_entete()).json()["extensions"]
-    assert "edge-tts" in depart["depart"] and depart["reglages_depart"]["tts.provider"] == "edge"
+    assert "depart" not in depart and depart["reglages_depart"]["tts.provider"] == "edge"
+    # Plan par défaut jamais réglé : extensions de départ du catalogue des droits, toutes permises.
+    assert ext()["depart"] == ["edge-tts", "stt-whisper", "ddgs", "documents-pdf"] and ext()["permises"] is None
     rep = client.put("/interne/reglages", headers=_entete(), json={"extensions": {
-        "automatiques": ["youtube"], "bloquees": ["exa"],
+        "automatiques": ["youtube", "piper"], "bloquees": ["exa"],
         "catalogue": [{"id": "piper", "libelle": "Voix hors ligne", "description": "", "gratuit": True}]}})
     assert rep.status_code == 200, rep.text
-    assert rep.json()["extensions"]["depart"] == depart["depart"]  # complété par les valeurs de départ
-    gere = yaml.safe_load((tmp_path / "cellules" / "org-test" / "gere" / "config.yaml").read_text(encoding="utf-8"))
-    ext = gere["mbiling"]["extensions"]
-    assert ext["automatiques"] == sorted(set(depart["depart"]) | {"youtube"})
-    assert ext["bloquees"] == ["exa"] and ext["catalogue"][0]["id"] == "piper"
-    assert "reglages_depart" not in ext and "depart" not in ext
+    assert rep.json()["extensions"]["reglages_depart"] == depart["reglages_depart"]  # complété
+    assert ext()["automatiques"] == sorted({"edge-tts", "stt-whisper", "ddgs", "documents-pdf", "youtube", "piper"})
+    assert ext()["bloquees"] == ["exa"] and ext()["catalogue"][0]["id"] == "piper"
+    assert "reglages_depart" not in ext()
+    # Plan qui ne permet que Piper en plus de ses extensions de départ : YouTube n'est plus automatique.
+    client.put("/interne/droits/org-test", headers=_entete(), json={
+        "plan": "solo", "droits": {"extensions_depart": "edge-tts", "extensions_permises": "piper exa"}})
+    assert ext()["depart"] == ["edge-tts"] and ext()["permises"] == ["edge-tts", "piper"]  # exa : bloquée partout
+    assert ext()["automatiques"] == ["edge-tts", "piper"]
 
 
 @pytest.mark.parametrize("extensions", [
-    {"depart": "edge-tts"}, {"bloquees": ["Exa"]}, {"depart": ["edge-tts"], "bloquees": ["edge-tts"]},
+    {"automatiques": "edge-tts"}, {"bloquees": ["Exa"]}, {"automatiques": ["edge-tts"], "bloquees": ["edge-tts"]},
     {"catalogue": [{"id": "piper", "libelle": "", "gratuit": True}]},
     {"catalogue": [{"id": "piper", "libelle": "x", "gratuit": "oui"}]},
     {"reglages_depart": {"voix": "x"}}, {"reglages_depart": {"tts.edge.voice": ["x"]}},
@@ -709,3 +731,10 @@ def test_un_reglage_d_extensions_invalide_est_refuse(orch, extensions):
     client, *_ = orch
     rep = client.put("/interne/reglages", headers=_entete(), json={"extensions": extensions})
     assert rep.status_code == 400 and rep.json()["erreurs"]
+
+
+@pytest.mark.parametrize("valeur", ["Edge-TTS", "a b/c", ["x y"]])
+def test_une_liste_d_extensions_invalide_dans_un_plan_est_refusee(orch, valeur):
+    client, *_ = orch
+    rep = client.put("/interne/droits/toutes", headers=_entete(), json={"plan": "essai", "droits": {"extensions_depart": valeur}})
+    assert rep.status_code == 400

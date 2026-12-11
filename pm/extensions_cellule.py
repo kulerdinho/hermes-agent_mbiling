@@ -5,7 +5,8 @@ Dans une cellule (``MBILING_ORGANISATION``) dont la couche imposée porte ``mbil
 (réglé dans Management → Cellules → Extensions), il demande d'abord :
 
 * extension **automatique** (ou de départ), ou déjà acceptée par l'utilisateur : installée ;
-* extension **bloquée**, ou refusée par l'utilisateur : refus, la fonction se passe d'elle ;
+* extension **bloquée**, hors du plan de l'organisation (``permises``), ou refusée par l'utilisateur :
+  refus, la fonction se passe d'elle ;
 * toute autre : la demande est notée et la fonction échoue avec un message pour l'agent ; Mbiling Web
   montre une carte « Installer ? » (``/api/extensions``) et l'utilisateur décide.
 
@@ -74,6 +75,12 @@ def libelle(extra: str, pol: dict[str, Any] | None = None) -> str:
     return extra
 
 
+def permise(extra: str, pol: dict[str, Any]) -> bool:
+    """Le plan de l'organisation inclut-il cette extension ? (``permises`` absent ou ``None`` : toutes)."""
+    permises = pol.get("permises")
+    return permises is None or extra in permises or extra in (pol.get("automatiques") or [])
+
+
 def autoriser(extra: str) -> None:
     """Laisse passer l'installation, ou lève ``InstallError`` (bloquée, refusée, ou à proposer)."""
     pol = politique()
@@ -86,6 +93,9 @@ def autoriser(extra: str) -> None:
     if extra in (pol.get("bloquees") or []):
         raise InstallError(extra, f"l'extension « {nom} » n'est pas disponible dans cet espace Mbiling",
                            "fais sans elle, ou dis à l'utilisateur que cette fonction n'est pas disponible")
+    if not permise(extra, pol):
+        raise InstallError(extra, f"l'extension « {nom} » n'est pas incluse dans le plan de cette organisation",
+                           "fais sans elle, ou dis à l'utilisateur qu'un plan supérieur la propose")
     if extra in (pol.get("automatiques") or []) or extra in etat["acceptees"]:
         return
     if extra in etat["refusees"]:

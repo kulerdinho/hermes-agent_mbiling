@@ -1,5 +1,5 @@
 {
-  "_note": "Droits nommés dont sont faits les plans (1b.1). type : interrupteur (oui/non), limite (nombre ; vide = illimité), quota (quantité par période ; vide = illimité). « config » : réglage du moteur que ce droit impose aux cellules de l'organisation (plan de configuration, 1a.6). « applique » : où le droit est appliqué quand il ne passe pas par la configuration. « libelle_site » : nom montré aux visiteurs sur la page Tarifs du site public. « defaut » : valeur d'un droit absent d'un plan enregistré avant sa création. Lu par Management (écran Plans) et par l'orchestrateur.",
+  "_note": "Droits nommés dont sont faits les plans (1b.1). type : interrupteur (oui/non), limite (nombre ; vide = illimité), quota (quantité par période ; vide = illimité). « config » : réglage du moteur que ce droit impose aux cellules de l'organisation (plan de configuration, 1a.6). « applique » : où le droit est appliqué quand il ne passe pas par la configuration. « libelle_site » : nom montré aux visiteurs sur la page Tarifs du site public. « defaut » : valeur d'un droit absent d'un plan enregistré avant sa création. Lu par Management (écran Plans) et par l'orchestrateur. Type liste : identifiants séparés par des espaces (« aucune » : liste vide), « vide » dit ce que vaut un champ laissé vide. « site » à false : droit technique, ni sur le site public ni dans « Mon compte ».",
   "droits": [
     {
       "cle": "utilisateurs_max",
@@ -69,6 +69,28 @@
       "min": 0,
       "max": 100000000,
       "applique": "à venir (quotas, 1b.7)"
+    },
+    {
+      "cle": "extensions_depart",
+      "libelle": "Extensions installées à la création de l'espace",
+      "type": "liste",
+      "vide": "celles par défaut (edge-tts stt-whisper ddgs documents-pdf)",
+      "site": false,
+      "defaut": [
+        "edge-tts",
+        "stt-whisper",
+        "ddgs",
+        "documents-pdf"
+      ],
+      "applique": "Identifiants du moteur (noms dans Cellules → Extensions), « aucune » pour n'en installer aucune. Installées avant le premier démarrage ; une cellule plus ancienne les installe seule le jour où elle en a besoin"
+    },
+    {
+      "cle": "extensions_permises",
+      "libelle": "Autres extensions que l'utilisateur peut installer",
+      "type": "liste",
+      "vide": "toutes",
+      "site": false,
+      "applique": "Proposées par la carte « Installer ? ». Une extension hors de cette liste n'est pas incluse dans le plan (« aucune » : seulement celles installées à la création)"
     }
   ]
 }

@@ -12,6 +12,7 @@ export type EtatExtension =
   | "demandee"
   | "refusee"
   | "bloquee"
+  | "hors_plan"
   | "disponible";
 
 export interface Extension {

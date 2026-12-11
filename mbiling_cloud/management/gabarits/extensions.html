@@ -3,23 +3,21 @@
 {% block contenu %}
 <p><a href="{{ P }}/cellules">← Cellules</a></p>
 <h1>Extensions des espaces</h1>
-<p class="aide">Fonctions facultatives du moteur (voix des agents, dictée, recherche sur internet, lecture des PDF…). Une
-extension qui n'est ni installée d'office, ni automatique, ni bloquée est <strong>proposée</strong> : le jour où une fonction
-en a besoin, l'utilisateur voit une carte « Installer ? » et décide ; un refus est retenu. Les identifiants sont ceux du
-moteur (<code>edge-tts</code>, <code>stt-whisper</code>, <code>ddgs</code>…). Les changements s'appliquent tout de suite.</p>
+<p class="aide">Fonctions facultatives du moteur (voix des agents, dictée, recherche sur internet, lecture des PDF…).
+<strong>Ce qu'une organisation reçoit dépend de son plan</strong> (<a href="{{ P }}/plans">Plans</a> : extensions installées à la
+création de l'espace, et celles que l'utilisateur peut ajouter). Une extension permise par le plan, ni automatique ni bloquée,
+est <strong>proposée</strong> : le jour où une fonction en a besoin, l'utilisateur voit une carte « Installer ? » et décide ; un
+refus est retenu. Les identifiants sont ceux du moteur (<code>edge-tts</code>, <code>stt-whisper</code>, <code>ddgs</code>…).
+Les changements s'appliquent tout de suite.</p>
 {% set modifiable = session.peut("cellules.modifier") %}
 <form method="post" action="{{ P }}/extensions" class="formulaire">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
 
   <h2 class="section">Installation</h2>
-  <label>Installées à la création d'une cellule
-    <input name="depart" value="{{ (extensions.depart or []) | join(' ') }}" placeholder="vide : aucune" {% if not modifiable %}disabled{% endif %}>
-    <span class="aide">Installées avant le premier démarrage de l'espace. Une cellule plus ancienne les installe seule le jour où elle en a besoin.</span>
-  </label>
-  <label>Installées sans rien demander quand une fonction en a besoin
+  <label>Installées sans rien demander quand une fonction en a besoin (si le plan les permet)
     <input name="automatiques" value="{{ (extensions.automatiques or []) | join(' ') }}" placeholder="vide : aucune" {% if not modifiable %}disabled{% endif %}>
   </label>
-  <label>Bloquées (jamais installées)
+  <label>Bloquées (jamais installées, quel que soit le plan)
     <input name="bloquees" value="{{ (extensions.bloquees or []) | join(' ') }}" placeholder="vide : aucune" {% if not modifiable %}disabled{% endif %}>
     <span class="aide">Par exemple ce qui suppose un micro ou un trousseau sur le serveur : sans objet dans le cloud.</span>
   </label>

@@ -1,8 +1,9 @@
 """Écran « Extensions » de Management : les fonctions facultatives du moteur dans les cellules.
 
-On y décide quelles extensions (voix Edge, Whisper, recherche DuckDuckGo…) une nouvelle cellule reçoit
-d'office, lesquelles s'installent seules quand une fonction en a besoin, lesquelles sont bloquées, et ce
-que l'utilisateur lit sur la carte « Installer ? » des autres. On y règle aussi les réglages de départ
+Ce qu'une organisation reçoit dépend de son plan (écran Plans : extensions installées à la création,
+extensions qu'elle peut ajouter). Ici, pour tous les espaces : lesquelles s'installent seules quand une
+fonction en a besoin, lesquelles sont bloquées quel que soit le plan, et ce que l'utilisateur lit sur la
+carte « Installer ? ». On y règle aussi les réglages de départ
 du moteur (voix et langue par défaut). Le réglage vit dans l'orchestrateur (clé ``extensions``), qui
 l'écrit aussitôt dans la couche imposée de chaque cellule.
 """
@@ -59,7 +60,7 @@ def _reglages(valeur: Any) -> dict[str, Any]:
 
 
 def lire_formulaire(f: Any) -> dict[str, Any]:
-    return {"depart": _ids(f.get("depart")), "automatiques": _ids(f.get("automatiques")),
+    return {"automatiques": _ids(f.get("automatiques")),
             "bloquees": _ids(f.get("bloquees")), "catalogue": _catalogue(f.get("catalogue")),
             "reglages_depart": _reglages(f.get("reglages_depart"))}
 
@@ -115,4 +116,4 @@ def installer(app: FastAPI, *, stockage: Stockage, page: Callable[..., Response]
                              {"avant": avant, "apres": rep.json()["extensions"]}, ip(request))
         return ecran(session, extensions=rep.json()["extensions"],
                      message="Extensions enregistrées : les espaces les appliquent tout de suite (les nouvelles "
-                             "cellules reçoivent les extensions et réglages de départ à leur création).")
+                             "cellules reçoivent les réglages de départ à leur création).")

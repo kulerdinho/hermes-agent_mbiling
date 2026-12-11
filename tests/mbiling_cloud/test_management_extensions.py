@@ -61,7 +61,7 @@ def ecran(tmp_path, monkeypatch):
 
 
 def formulaire(jeton: str, **changes: str) -> dict[str, str]:
-    donnees = {"csrf": jeton, "depart": "edge-tts stt-whisper", "automatiques": "", "bloquees": "keychain audio-io",
+    donnees = {"csrf": jeton, "automatiques": "youtube", "bloquees": "keychain audio-io",
                "catalogue": "edge-tts | Voix des agents | Ils parlent | gratuit\nexa | Recherche Exa | Clé payante | payant",
                "reglages_depart": "tts.edge.voice = fr-FR-HenriNeural\nstt.local.unload_after_idle_seconds = 300\n"
                                   "stt.local.vad = true"}
@@ -77,10 +77,11 @@ def test_l_admin_regle_les_extensions_et_c_est_journalise(ecran):
     texte = html.unescape(page.text)
     assert page.status_code == 200 and "Extensions des espaces" in texte
     assert "edge-tts | Voix des agents |" in texte and "tts.edge.voice = fr-FR-DeniseNeural" in texte
+    assert "dépend de son plan" in texte and 'href="/management/plans"' in page.text
     assert "stt.local.unload_after_idle_seconds = 600" in texte
     rep = client.post("/management/extensions", data=formulaire(csrf(page.text)))
     assert rep.status_code == 200 and "Extensions enregistrées" in rep.text
-    assert orch.extensions["depart"] == ["edge-tts", "stt-whisper"]
+    assert orch.extensions["automatiques"] == ["youtube"]
     assert orch.extensions["bloquees"] == ["keychain", "audio-io"]
     assert orch.extensions["catalogue"] == [
         {"id": "edge-tts", "libelle": "Voix des agents", "description": "Ils parlent", "gratuit": True},
@@ -98,8 +99,8 @@ def test_un_reglage_invalide_est_refuse_avec_le_message_de_l_orchestrateur(ecran
     ouvrir, orch, _ = ecran
     client = ouvrir(["management-admin"])
     jeton = csrf(client.get("/management/extensions").text)
-    rep = client.post("/management/extensions", data=formulaire(jeton, bloquees="edge-tts"))
-    assert rep.status_code == 400 and "à la fois installées et bloquées" in html.unescape(rep.text)
+    rep = client.post("/management/extensions", data=formulaire(jeton, automatiques="edge-tts", bloquees="edge-tts"))
+    assert rep.status_code == 400 and "à la fois automatiques et bloquées" in html.unescape(rep.text)
     assert orch.extensions["bloquees"] == DEFAUTS["bloquees"]
 
 

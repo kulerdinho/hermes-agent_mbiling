@@ -114,6 +114,7 @@ def donnees_publiques(plans: dict[str, Any], catalogue: list[dict[str, Any]], si
     """Ce que lit le site public : rien d'autre ne sort (pas les plans masqués, pas les organisations)."""
     visibles = [(pid, p) for pid, p in plans.get("plans", {}).items() if (p.get("commercial") or {}).get("visible")]
     visibles.sort(key=lambda e: ((e[1].get("commercial") or {}).get("ordre", 0), e[1].get("libelle", "")))
+    catalogue = [e for e in catalogue if e.get("site", True)]  # droits techniques (extensions…) : pas sur le site
     return {
         "plans": [{"id": pid, "libelle": p.get("libelle", pid),
                    "droits": {e["cle"]: plans_droits.normaliser(e, p.get("droits", {}).get(e["cle"])) for e in catalogue},
