@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { useProfileScope } from "@/contexts/useProfileScope";
 import {
   AlignLeft,
@@ -47,6 +47,8 @@ import { usePageHeader } from "@/contexts/usePageHeader";
 import { cn, themedBody } from "@/lib/utils";
 import { errorMessage } from "@/lib/api-error";
 import { PhotoAgent } from "@/components/mbiling/PhotoAgent";
+import { FicheAgent } from "@/components/mbiling/FicheAgent";
+import { marquerRappelVu } from "@/lib/accueil";
 
 // Mirrors mbiling_cli/profiles.py::_PROFILE_ID_RE so we can reject obviously
 // invalid names (uppercase, spaces, …) before round-tripping a doomed POST.
@@ -98,6 +100,7 @@ function ProfileActionsMenu({
   onCopyCommand,
   onDelete,
   onEditDescription,
+  onEditFiche,
   onEditModel,
   onEditSoul,
   onManageSkills,
@@ -161,6 +164,16 @@ function ProfileActionsMenu({
               {labels.setActive}
             </button>
           )}
+
+          <button
+            type="button"
+            role="menuitem"
+            className={itemClass}
+            onClick={run(onEditFiche)}
+          >
+            <Pencil className="h-4 w-4" />
+            Modifier l'agent (nom, rôle, instructions)
+          </button>
 
           <button
             type="button"
@@ -399,6 +412,23 @@ export default function ProfilesPage() {
   // limit reached…) the call fails for a few seconds. Retry on its own and say so, instead of
   // showing « Aucun agent ».
   const [echecChargement, setEchecChargement] = useState<string | null>(null);
+
+  // « Modifier l'agent » : nom, rôle, instructions et photo. `?modifier=<agent>` l'ouvre tout de
+  // suite (lien du rappel qui clignote après l'accueil) ; ouvrir l'agent principal arrête ce rappel.
+  const [ficheOuverte, setFicheOuverte] = useState<string | null>(null);
+  const [parametres, setParametres] = useSearchParams();
+  const ouvrirFiche = useCallback((nom: string) => {
+    setFicheOuverte(nom);
+    if (nom === "default") marquerRappelVu();
+  }, []);
+  useEffect(() => {
+    const demande = parametres.get("modifier");
+    if (!demande) return;
+    ouvrirFiche(demande);
+    const suite = new URLSearchParams(parametres);
+    suite.delete("modifier");
+    setParametres(suite, { replace: true });
+  }, [parametres, setParametres, ouvrirFiche]);
   const essaisRef = useRef(0);
   const minuteurRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const load = useCallback(() => {
@@ -1027,6 +1057,22 @@ export default function ProfilesPage() {
         </Card>
       )}
 
+      {ficheOuverte && (
+        <FicheAgent
+          agent={ficheOuverte}
+          fermer={() => {
+            setFicheOuverte(null);
+            load(); // la photo a pu changer sans « Enregistrer »
+          }}
+          enregistre={(f) => {
+            setProfiles((prev) =>
+              prev.map((x) => (x.name === f.agent ? { ...x, display_name: f.nom, description: f.role, photo: f.photo } : x)),
+            );
+            showToast("Agent enregistré", "success");
+          }}
+        />
+      )}
+
       {/* List */}
       <div className="flex flex-col gap-3">
         <H2
@@ -1138,16 +1184,22 @@ export default function ProfilesPage() {
                     </div>
                   ) : (
                     <>
-                      <PhotoAgent
-                        agent={p.name}
-                        nom={p.display_name?.trim() || p.name}
-                        photo={!!p.photo}
-                        taille={40}
-                        modifiable
-                        change={(photo) =>
-                          setProfiles((prev) => prev.map((x) => (x.name === p.name ? { ...x, photo } : x)))
-                        }
-                      />
+                      <div className="flex items-center justify-between gap-2">
+                        <PhotoAgent
+                          agent={p.name}
+                          nom={p.display_name?.trim() || p.name}
+                          photo={!!p.photo}
+                          taille={40}
+                          modifiable
+                          change={(photo) =>
+                            setProfiles((prev) => prev.map((x) => (x.name === p.name ? { ...x, photo } : x)))
+                          }
+                        />
+                        <Button size="sm" ghost className="gap-1.5" onClick={() => ouvrirFiche(p.name)}>
+                          <Pencil className="h-3.5 w-3.5" />
+                          Modifier l'agent
+                        </Button>
+                      </div>
                       <div className="flex items-start gap-2">
                         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
                           <span className="font-medium text-sm truncate">
@@ -1208,6 +1260,7 @@ export default function ProfilesPage() {
                           onEditDescription={() => openDescEditor(p)}
                           onEditModel={() => openModelEditor(p)}
                           onEditSoul={() => openSoulEditor(p.name)}
+                          onEditFiche={() => ouvrirFiche(p.name)}
                           onManageSkills={() =>
                             navigate(
                               `/skills?profile=${encodeURIComponent(p.name)}`,
@@ -1475,6 +1528,7 @@ interface ProfileActionsMenuProps {
   onEditDescription: () => void;
   onEditModel: () => void;
   onEditSoul: () => void;
+  onEditFiche: () => void;
   onManageSkills: () => void;
   onRename: () => void;
   onSetActive: () => void;

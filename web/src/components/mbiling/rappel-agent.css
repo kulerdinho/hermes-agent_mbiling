@@ -1,0 +1,64 @@
+/* Rappel « complétez votre agent principal » : carte dorée qui clignote doucement en bas à droite. */
+.rappel-agent {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 90;
+  width: min(360px, calc(100vw - 32px));
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: #17151b;
+  border: 1px solid #e3ad6a;
+  color: #ece8ee;
+  box-shadow: 0 0 0 0 rgba(227, 173, 106, 0.55), 0 18px 40px rgba(0, 0, 0, 0.45);
+  animation: rappel-agent-clignote 1.6s ease-in-out infinite;
+}
+.rappel-agent-point {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: #f0c987;
+  animation: rappel-agent-point 1.6s ease-in-out infinite;
+}
+.rappel-agent-titre {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  background: linear-gradient(90deg, #f6d9a3, #d4a55a);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.rappel-agent-texte {
+  margin: 4px 0 10px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #c9c3cf;
+}
+.rappel-agent-bouton {
+  border: 0;
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  color: #1b160f;
+  background: linear-gradient(135deg, #f7dcae 0%, #e3ad6a 45%, #b9813f 100%);
+}
+.rappel-agent-bouton:hover {
+  filter: brightness(1.06);
+}
+@keyframes rappel-agent-clignote {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(227, 173, 106, 0.55), 0 18px 40px rgba(0, 0, 0, 0.45); border-color: #e3ad6a; }
+  50% { box-shadow: 0 0 0 7px rgba(227, 173, 106, 0), 0 18px 40px rgba(0, 0, 0, 0.45); border-color: #f7dcae; }
+}
+@keyframes rappel-agent-point {
+  50% { opacity: 0.25; transform: scale(0.8); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rappel-agent, .rappel-agent-point { animation: none; }
+}

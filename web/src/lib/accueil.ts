@@ -27,6 +27,7 @@ export interface ReglageAccueil {
   fournisseurs: Array<{ id: IdFournisseur; modes: ModeConnexion[] }>;
   entretien: { questions: number | string; consigne: string };
   mise_en_place: { creer_taches: boolean };
+  rappel_agent?: { actif: boolean };
 }
 
 export interface EtatAccueil {
@@ -34,6 +35,16 @@ export interface EtatAccueil {
   fait: boolean;
   reglages?: ReglageAccueil;
   agent?: { nom: string; role: string; photo: boolean };
+  /** Après l'accueil : rappeler de compléter l'agent principal (jusqu'à l'ouverture de sa fiche). */
+  rappel?: boolean;
+}
+
+export interface FicheAgent {
+  agent: string;
+  nom: string;
+  role: string;
+  instructions: string;
+  photo: boolean;
 }
 
 export interface ReponseCerveau {
@@ -69,6 +80,14 @@ export const accueilApi = {
   retirerPhoto: (agent = "default") =>
     fetchJSON<{ ok: boolean }>(`/api/profiles/${encodeURIComponent(agent)}/photo`, { method: "DELETE" }),
   cerveau: (corps: Record<string, string>) => fetchJSON<ReponseCerveau>("/api/accueil/cerveau", json(corps)),
+  rappelVu: () => fetchJSON<{ ok: boolean }>("/api/accueil/rappel-vu", json({})),
+  fiche: (agent: string) => fetchJSON<FicheAgent>(`/api/profiles/${encodeURIComponent(agent)}/fiche`),
+  ecrireFiche: (agent: string, corps: { nom: string; role: string; instructions: string }) =>
+    fetchJSON<FicheAgent>(`/api/profiles/${encodeURIComponent(agent)}/fiche`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(corps),
+    }),
   terminer: (corps: { passe?: boolean; mission?: string; taches?: Mission["taches"]; agents?: Mission["agents"] }) =>
     fetchJSON<{ ok: boolean; taches: string[] }>("/api/accueil/terminer", json(corps)),
 };
@@ -208,8 +227,16 @@ export function oublierBrouillon(): void {
 
 // --- État partagé avec la garde de l'application ------------------------------------------------------
 
-type EtatGarde = { charge: boolean; actif: boolean; fait: boolean };
-let garde: EtatGarde = { charge: false, actif: false, fait: true };
+export type EtatGarde = {
+  charge: boolean;
+  actif: boolean;
+  fait: boolean;
+  /** Rappel « complétez votre agent principal » à faire clignoter sur le tableau de bord. */
+  rappel: boolean;
+  textes: Record<string, string>;
+  agent: string;
+};
+let garde: EtatGarde = { charge: false, actif: false, fait: true, rappel: false, textes: {}, agent: "" };
 let demande: Promise<void> | null = null;
 const abonnes = new Set<() => void>();
 
@@ -222,8 +249,17 @@ export function chargerGarde(): Promise<void> {
   if (!demande) {
     demande = accueilApi
       .etat()
-      .then((e) => publier({ charge: true, actif: !!e.actif, fait: !!e.fait }))
-      .catch(() => publier({ charge: true, actif: false, fait: true }));
+      .then((e) =>
+        publier({
+          charge: true,
+          actif: !!e.actif,
+          fait: !!e.fait,
+          rappel: !!e.rappel,
+          textes: e.reglages?.textes ?? {},
+          agent: e.agent?.nom ?? "",
+        }),
+      )
+      .catch(() => publier({ charge: true, actif: false, fait: true, rappel: false, textes: {}, agent: "" }));
   }
   return demande;
 }
@@ -231,6 +267,16 @@ export function chargerGarde(): Promise<void> {
 /** Appelé à la fin du parcours : la garde laisse passer vers le tableau de bord. */
 export function marquerAccueilFait(): void {
   publier({ ...garde, charge: true, fait: true });
+  // Relit l'état : le rappel « complétez votre agent » commence maintenant.
+  demande = null;
+  void chargerGarde();
+}
+
+/** La fiche de l'agent principal a été ouverte : le rappel s'arrête (ici et sur le serveur). */
+export function marquerRappelVu(): void {
+  if (!garde.rappel) return;
+  publier({ ...garde, rappel: false });
+  void accueilApi.rappelVu().catch(() => undefined);
 }
 
 export function useGardeAccueil(): EtatGarde {

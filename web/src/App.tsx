@@ -23,6 +23,7 @@ import { useProfileScope } from "@/contexts/useProfileScope";
 import { ProfileScopeBanner } from "@/components/ProfileScopeBanner";
 import { MemoryPressureBanner } from "@/components/MemoryPressureBanner";
 import { BandeauAbonnement } from "@/components/mbiling/BandeauAbonnement";
+import { RappelAgent } from "@/components/mbiling/RappelAgent";
 import { MultiplexStandaloneBanner } from "@/components/MultiplexStandaloneBanner";
 // Route pages are lazy-loaded so the initial dashboard shell does not pay for
 // every admin surface (and heavy deps like xterm) up front.
@@ -348,6 +349,9 @@ export default function App() {
       </div>
 
       <MenuMobile groupes={groupes} ouvert={mobileOpen} fermer={closeMobile} />
+
+      {/* Après l'accueil : « complétez votre agent principal », jusqu'à l'ouverture de sa fiche. */}
+      <RappelAgent />
 
       <div className="relative z-1 flex min-h-0 min-w-0 flex-1">
         <Rail groupes={groupes} redemarrer={redemarrer} />
