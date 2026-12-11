@@ -84,6 +84,17 @@ class Geste(BaseModel):
     touche: str = ""
 
 
+@router.get("/ecran/activite")
+async def ecran_activite(request: Request) -> dict[str, Any]:
+    """L'agent se sert-il du navigateur du PC ? Lu toutes les quelques secondes par Mbiling Web, Desktop
+    et mobile pour ouvrir la fenêtre flottante sur toutes leurs pages. Jamais 403 : une vue coupée
+    répond simplement ``actif: false``."""
+    from plugins.mbiling_mains import ecran
+    if getattr(request.state, "session", None) is None and not getattr(request.state, "token_authenticated", False):
+        raise HTTPException(status_code=401, detail="connexion requise")
+    return await asyncio.to_thread(ecran.activite)
+
+
 @router.get("/ecran/onglets")
 async def ecran_onglets(request: Request) -> dict[str, Any]:
     from plugins.mbiling_mains import ecran

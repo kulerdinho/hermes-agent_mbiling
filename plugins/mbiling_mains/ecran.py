@@ -15,7 +15,9 @@ import base64
 import itertools
 import json
 import os
+import time
 import urllib.request
+from pathlib import Path
 from typing import Any, Optional
 
 from plugins.mbiling_mains.transport import ConfigRelais, MainsIndisponibles
@@ -127,9 +129,8 @@ async def agir(onglet: str, action: dict[str, Any]) -> None:
         await _commandes(ws_url, commandes)
 
 
-def vue_permise(config: Optional[dict] = None) -> bool:
-    """La vue en direct est coupée si l'organisation l'impose (Management → Cellules → Réglages imposés,
-    clé ``mains.vue_navigateur`` à faux)."""
+def _reglages_mains(config: Optional[dict] = None) -> dict:
+    """Section ``mains`` de la couche imposée par l'organisation (Management → Cellules → Réglages imposés)."""
     if config is None:
         try:
             from mbiling_cli.managed_scope import load_managed_config
@@ -137,4 +138,91 @@ def vue_permise(config: Optional[dict] = None) -> bool:
         except Exception:
             config = {}
     mains = config.get("mains")
-    return not (isinstance(mains, dict) and mains.get("vue_navigateur") is False)
+    return mains if isinstance(mains, dict) else {}
+
+
+def vue_permise(config: Optional[dict] = None) -> bool:
+    """La vue en direct est coupée si l'organisation l'impose (Management → Cellules → Réglages imposés,
+    clé ``mains.vue_navigateur`` à faux)."""
+    return _reglages_mains(config).get("vue_navigateur") is not False
+
+
+# ---- Activité de l'agent dans le navigateur : la fenêtre flottante des clients ---------------------
+# Chaque outil ``browser_*`` lancé par un agent de la cellule note l'heure dans un petit fichier commun à
+# tous les profils. Mbiling Web, Desktop et mobile le lisent (``/ecran/activite``) et ouvrent sur toutes
+# leurs pages une fenêtre flottante sur le navigateur du PC tant que l'agent s'en sert.
+
+# Valeurs de départ ; la Console les impose par organisation (clés du catalogue des réglages imposés).
+ACTIF_SECONDES_DEFAUT = 120
+ACTIF_SECONDES_BORNES = (10, 3600)
+
+
+def _fichier_activite() -> Path:
+    from mbiling_constants import get_default_mbiling_root
+    return get_default_mbiling_root() / "mbiling_mains" / "activite-navigateur.json"
+
+
+def actif_secondes(config: Optional[dict] = None) -> int:
+    """Temps pendant lequel la fenêtre reste ouverte après la dernière action de l'agent dans le navigateur
+    (clé ``mains.ecran_actif_secondes``)."""
+    valeur = _reglages_mains(config).get("ecran_actif_secondes")
+    if isinstance(valeur, bool) or not isinstance(valeur, (int, float)):
+        return ACTIF_SECONDES_DEFAUT
+    bas, haut = ACTIF_SECONDES_BORNES
+    return int(max(bas, min(haut, valeur)))
+
+
+def _lire_activite(chemin: Path) -> dict[str, Any]:
+    try:
+        brut = json.loads(chemin.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return brut if isinstance(brut, dict) else {}
+
+
+def noter_activite(outil: str, *, maintenant: Optional[float] = None, chemin: Optional[Path] = None,
+                   config: Optional[dict] = None) -> None:
+    """Note qu'un agent vient de se servir du navigateur du PC. Une pause plus longue que le délai
+    d'activité ouvre une nouvelle série : une fenêtre fermée par l'utilisateur se rouvre alors."""
+    chemin = chemin or _fichier_activite()
+    maintenant = time.time() if maintenant is None else maintenant
+    avant = _lire_activite(chemin)
+    derniere = avant.get("derniere")
+    debut = avant.get("debut")
+    if not isinstance(derniere, (int, float)) or not isinstance(debut, (int, float)) \
+            or maintenant - derniere > actif_secondes(config):
+        debut = maintenant
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    provisoire = chemin.with_name(f"{chemin.name}.{os.getpid()}.tmp")
+    provisoire.write_text(json.dumps({"debut": debut, "derniere": maintenant, "outil": outil[:80]}),
+                          encoding="utf-8")
+    os.replace(provisoire, chemin)
+
+
+def activite(*, maintenant: Optional[float] = None, chemin: Optional[Path] = None,
+             config: Optional[dict] = None) -> dict[str, Any]:
+    """État lu par les clients : ``actif`` tant que la dernière action date de moins du délai,
+    ``flottant`` si l'organisation laisse la fenêtre s'ouvrir seule (clé ``mains.ecran_flottant``)."""
+    mains = _reglages_mains(config)
+    vue = mains.get("vue_navigateur") is not False
+    flottant = mains.get("ecran_flottant") is not False
+    brut = _lire_activite(chemin or _fichier_activite())
+    derniere = brut.get("derniere")
+    debut = brut.get("debut")
+    maintenant = time.time() if maintenant is None else maintenant
+    actif = vue and isinstance(derniere, (int, float)) and maintenant - derniere <= actif_secondes(config)
+    return {"actif": bool(actif), "vue": vue, "flottant": flottant,
+            "debut": debut if actif and isinstance(debut, (int, float)) else None,
+            "derniere": derniere if isinstance(derniere, (int, float)) else None,
+            "outil": str(brut.get("outil") or "") if actif else ""}
+
+
+def avant_outil_navigateur(tool_name: str = "", args: Any = None, **_: Any) -> None:
+    """Crochet ``pre_tool_call`` : note l'activité pour chaque outil du navigateur. Ne bloque jamais l'outil."""
+    if not str(tool_name).startswith("browser_"):
+        return None
+    try:
+        noter_activite(str(tool_name))
+    except Exception:  # noqa: BLE001 — l'écran des clients ne doit jamais gêner l'agent
+        pass
+    return None
