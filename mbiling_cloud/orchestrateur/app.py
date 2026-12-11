@@ -18,7 +18,7 @@ Configuration (variables d'environnement, posées par ``serveur/compose.yaml``) 
   MBILING_ORCH_IMAGE, MBILING_ORCH_RESEAU, MBILING_DOMAINE
   MBILING_ORCH_DONNEES_HOTE, MBILING_ORCH_DEPOT_HOTE   chemins sur l'hôte (montages des cellules)
   MBILING_ORCH_ENV_CELLULE    noms des variables transmises telles quelles aux cellules (séparés par des espaces)
-  MBILING_PROFILS, MBILING_MODELE, MBILING_IA_URL, MBILING_MODELE_SECOURS, MBILING_MODELE_VISION,
+  MBILING_MODELE, MBILING_IA_URL, MBILING_MODELE_SECOURS, MBILING_MODELE_VISION,
   MBILING_CLE_IA_VARIABLE, MBILING_CLE_IA, MBILING_RELAIS_JETON_INTERNE   comme installer.sh
 """
 from __future__ import annotations
@@ -98,7 +98,6 @@ class Config:
                 depot_hote=lire("MBILING_ORCH_DEPOT_HOTE"), modele=Path(lire("MBILING_ORCH_MODELE", "/opt/mbiling-serveur/cellule")),
                 sauvegardes=Path(lire("MBILING_ORCH_SAUVEGARDES", "/sauvegardes/cellules-supprimees")),
                 env_communs={n: os.environ.get(n, "") for n in transmises},
-                profils=lire("MBILING_PROFILS", "").split(),
                 ia={"modele": lire("MBILING_MODELE", ""), "url": lire("MBILING_IA_URL", ""),
                     "secours": lire("MBILING_MODELE_SECOURS", ""), "vision": lire("MBILING_MODELE_VISION", "")},
                 cle_ia=cle_ia if all(cle_ia) else None, relais_jeton=lire("MBILING_RELAIS_JETON_INTERNE", "")))
@@ -640,6 +639,7 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
     return app
 
 
+_NOM_AGENT = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")
 _BORNES = {"veille_minutes": (5, 1440), "cellules_actives_max": (1, 50), "demarrage_secondes": (5, 120),
            "intervalle_secondes": (15, 600), "jetons_par_credit": (1, 10_000_000)}
 
@@ -669,6 +669,20 @@ def verifier_reglages(corps: dict[str, Any], stockage: Stockage) -> list[str]:
         erreurs.append("« affectation » doit valoir « defaut » ou « personnelle ».")
     if "organisation_defaut" in corps and stockage.organisation(str(corps["organisation_defaut"])) is None:
         erreurs.append("« organisation par défaut » : organisation inconnue.")
+    if "agents_depart" in corps:
+        agents = corps["agents_depart"]
+        if not isinstance(agents, list) or len(agents) > 20 or len(set(agents)) != len(agents) or not all(
+                isinstance(a, str) and _NOM_AGENT.fullmatch(a) and a != "default" for a in agents):
+            erreurs.append("« agents de départ » : jusqu'à 20 noms différents, en minuscules, chiffres, - ou _ "
+                           "(32 caractères au plus, pas « default »).")
+    if "demarrer_passerelle" in corps and not isinstance(corps["demarrer_passerelle"], bool):
+        erreurs.append("« démarrer la passerelle » doit être oui ou non.")
+    if "disque" in corps:
+        try:
+            if not 256 * 1024 ** 2 <= memoire_octets(corps["disque"]) <= 2 * 1024 ** 4:
+                raise ValueError
+        except ValueError:
+            erreurs.append("« disque » doit être entre 256m et 2048g (ex. 10g).")
     if "quota_message" in corps and not 1 <= len(str(corps["quota_message"]).strip()) <= 500:
         erreurs.append("« message de quota atteint » : entre 1 et 500 caractères.")
     return erreurs
