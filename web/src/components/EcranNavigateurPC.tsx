@@ -3,7 +3,7 @@
  * sur le PC de l'utilisateur, et reprise de main (clic, saisie, touches, défilement).
  * Routes de la cellule : /api/plugins/mbiling_mains/ecran/… (plugins/mbiling_mains/ecran.py).
  */
-import { Hand, Loader2, MonitorPlay, Pause, Play } from "lucide-react";
+import { Download, Hand, Loader2, MonitorPlay, Pause, Play } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { authedFetch, fetchJSON } from "@/lib/api";
@@ -18,6 +18,26 @@ const BASE = "/api/plugins/mbiling_mains/ecran";
 const RYTHME_IMAGE_MS = 1_200;
 const RYTHME_ONGLETS_MS = 5_000;
 const TOUCHES = new Set(["Enter", "Backspace", "Tab", "Escape", "Delete", "ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown", "PageUp", "PageDown", "Home", "End"]);
+
+/**
+ * Le navigateur du PC est injoignable (aucun PC relié à l'organisation, application fermée ou
+ * navigateur fermé) : dire quoi faire plutôt qu'afficher l'erreur technique, gardée en infobulle.
+ */
+function AucunPC({ detail }: { detail: string }) {
+  return (
+    <div className="flex flex-col gap-2 text-sm text-muted-foreground" title={detail}>
+      <p className="font-medium text-foreground">Aucun PC relié pour l'instant.</p>
+      <p>
+        L'agent travaille dans le navigateur de votre PC. Installez Mbiling Desktop sur votre PC et connectez-vous avec
+        votre compte : ce que fait l'agent s'affichera ici, en direct.
+      </p>
+      <p className="text-xs">Déjà installé ? Ouvrez Mbiling Desktop sur votre PC et restez connecté.</p>
+      <a href="/telecharger" target="_blank" rel="noopener noreferrer" className="mb-btn-accent inline-flex w-fit items-center gap-1 text-xs">
+        <Download className="h-3.5 w-3.5" /> Télécharger Mbiling Desktop
+      </a>
+    </div>
+  );
+}
 
 /**
  * `compact` : sans cadre ni titre, pour la fenêtre flottante (FenetreEcranPC).
@@ -119,6 +139,7 @@ export function EcranNavigateurPC({
           </h2>
         )}
         {action}
+        {choisi && (
         <div className="flex flex-wrap items-center gap-2">
           {onglets && onglets.length > 1 && (
             <select
@@ -145,14 +166,19 @@ export function EcranNavigateurPC({
             <Hand className="h-3.5 w-3.5" /> {main ? "Rendre la main" : "Prendre la main"}
           </button>
         </div>
+        )}
       </div>
 
       {onglets === null ? (
         <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Recherche du navigateur du PC…</p>
       ) : !choisi ? (
-        <p className="text-sm text-muted-foreground">
-          {erreur ? `Navigateur du PC indisponible : ${erreur}` : "Aucun onglet ouvert par l'agent sur le PC pour l'instant."}
-        </p>
+        erreur ? (
+          <AucunPC detail={erreur} />
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Votre PC est relié. Aucune page n'est ouverte par l'agent pour l'instant : elle s'affichera ici dès qu'il se servira du navigateur.
+          </p>
+        )
       ) : (
         <div className="flex flex-col gap-2">
           {onglet && <p className="truncate text-xs text-muted-foreground">{onglet.titre} · {onglet.adresse}</p>}
