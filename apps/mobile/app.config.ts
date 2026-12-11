@@ -76,6 +76,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   plugins: [
     'expo-router',
     [
+      'expo-audio',
+      {
+        microphonePermission: 'Mbiling utilise le micro pour dicter vos messages et parler à vos agents.',
+        enableBackgroundRecording: false,
+      },
+    ],
+    [
       'expo-splash-screen',
       {
         image: './assets/demarrage.png',

@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
@@ -9,9 +9,12 @@ import { useDiscussion } from '@/cloud/CanalContexte';
 import { AvatarAgent } from '@/composants/AvatarAgent';
 import { BulleDiscussion } from '@/composants/BulleDiscussion';
 import { ChoixModele } from '@/composants/ChoixModele';
+import { IconeMicro, IconeTelephone } from '@/composants/Icones';
+import { ModeAppel } from '@/composants/ModeAppel';
 import { t } from '@/i18n';
 import { usePalette } from '@/theme/theme';
 import { famille } from '@/theme/typographie';
+import { useDictee } from '@/voix/useDictee';
 
 /** Discussion avec un agent : historique, réponse en direct, activité des outils, Stop. */
 export default function EcranDiscussion() {
@@ -24,6 +27,9 @@ export default function EcranDiscussion() {
 
   const { discussion, etat } = useDiscussion(profil, idStocke);
   const [brouillon, setBrouillon] = useState('');
+  const [appelOuvert, setAppelOuvert] = useState(false);
+  const ajouterDicte = useCallback((texte: string) => setBrouillon((b) => (b.trim() ? `${b.trimEnd()} ${texte}` : texte)), []);
+  const dictee = useDictee(profil, ajouterDicte);
   const { bulles, enCours } = etat.transcription;
 
   const statut =
@@ -41,6 +47,7 @@ export default function EcranDiscussion() {
     setBrouillon('');
   };
   const montrerStop = enCours && !brouillon.trim();
+  const montrerMicro = !montrerStop && (!brouillon.trim() || dictee.etat !== 'repos');
 
   return (
     <KeyboardAvoidingView style={[styles.racine, { backgroundColor: c.fond }]} behavior="padding">
@@ -58,6 +65,17 @@ export default function EcranDiscussion() {
           <Text style={[styles.statut, { color: enCours && etat.canal === 'ouvert' ? c.succes : c.texteDiscret }]}>{statut}</Text>
         </View>
         <ChoixModele discussion={discussion} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('appel.appeler')}
+          onPress={() => {
+            if (dictee.etat === 'repos') setAppelOuvert(true);
+          }}
+          hitSlop={6}
+          style={styles.retour}
+        >
+          <IconeTelephone couleur={c.texte} taille={22} />
+        </Pressable>
       </View>
 
       {etat.chargement ? (
@@ -90,11 +108,19 @@ export default function EcranDiscussion() {
         />
       )}
 
+      {dictee.erreur ? (
+        <Pressable accessibilityRole="button" onPress={dictee.effacerErreur} style={[styles.erreurVoix, { backgroundColor: c.surface, borderTopColor: c.barreBordure }]}>
+          <Text style={[styles.aide, { color: c.danger }]}>{dictee.erreur}</Text>
+        </Pressable>
+      ) : null}
+
       <View style={[styles.composeur, { paddingBottom: marges.bottom + 10, backgroundColor: c.barre, borderTopColor: c.barreBordure }]}>
         <TextInput
           value={brouillon}
           onChangeText={setBrouillon}
-          placeholder={`${t('discussion.ecrire')} ${nom}…`}
+          placeholder={
+            dictee.etat === 'ecoute' ? t('voix.ecoute') : dictee.etat === 'transcription' ? t('voix.transcription') : `${t('discussion.ecrire')} ${nom}…`
+          }
           placeholderTextColor={c.texteDiscret}
           accessibilityLabel={`${t('discussion.ecrire')} ${nom}`}
           multiline
@@ -111,6 +137,30 @@ export default function EcranDiscussion() {
               <Rect x={5} y={5} width={14} height={14} rx={2.5} fill={c.danger} />
             </Svg>
           </Pressable>
+        ) : montrerMicro ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={dictee.etat === 'ecoute' ? t('voix.terminer') : t('voix.dicter')}
+            accessibilityState={{ busy: dictee.etat === 'transcription' }}
+            disabled={dictee.etat === 'transcription'}
+            onPress={() => void dictee.basculer()}
+            style={[
+              styles.bouton,
+              dictee.etat === 'ecoute'
+                ? { backgroundColor: c.danger }
+                : { backgroundColor: c.surface, borderColor: c.bordure, borderWidth: 1 },
+            ]}
+          >
+            {dictee.etat === 'transcription' ? (
+              <ActivityIndicator color={c.accent} />
+            ) : dictee.etat === 'ecoute' ? (
+              <Svg width={16} height={16} viewBox="0 0 24 24">
+                <Rect x={5} y={5} width={14} height={14} rx={2.5} fill="#FFFFFF" />
+              </Svg>
+            ) : (
+              <IconeMicro couleur={c.texte} taille={22} />
+            )}
+          </Pressable>
         ) : (
           <Pressable
             accessibilityRole="button"
@@ -126,6 +176,15 @@ export default function EcranDiscussion() {
           </Pressable>
         )}
       </View>
+
+      <ModeAppel
+        visible={appelOuvert}
+        profil={profil}
+        nom={nom}
+        discussion={discussion}
+        transcription={etat.transcription}
+        onFermer={() => setAppelOuvert(false)}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -142,5 +201,6 @@ const styles = StyleSheet.create({
   liste: { paddingHorizontal: 14, paddingVertical: 14, gap: 10 },
   composeur: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, paddingHorizontal: 12, paddingTop: 10, borderTopWidth: 1 },
   saisie: { flex: 1, minHeight: 48, maxHeight: 130, borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingTop: 13, paddingBottom: 13, fontFamily: famille.texte, fontSize: 15 },
+  erreurVoix: { paddingHorizontal: 16, paddingVertical: 10, borderTopWidth: 1 },
   bouton: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
 });
