@@ -429,7 +429,8 @@ export default function ProfilesPage() {
     ouvrirFiche(demande);
   }, [parametres, setParametres, ouvrirFiche]);
 
-  // Organigramme (par défaut dès deux agents) ou liste ; le choix est retenu dans ce navigateur.
+  // Organigramme (par défaut, même avec un seul agent : on y voit les agents proposés et « + ») ou
+  // liste ; le choix est retenu dans ce navigateur.
   const [equipe, setEquipe] = useState<Equipe | null>(null);
   const [vueChoisie, setVueChoisie] = useState<"orga" | "liste" | null>(() => {
     try {
@@ -862,7 +863,7 @@ export default function ProfilesPage() {
 
   const cloning = cloneFrom !== null;
 
-  const vue = vueChoisie ?? (profiles.length >= 2 ? "orga" : "liste");
+  const vue = vueChoisie ?? "orga";
 
   if (loading) {
     return (
