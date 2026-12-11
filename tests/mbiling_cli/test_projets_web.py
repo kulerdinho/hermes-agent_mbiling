@@ -102,6 +102,15 @@ def test_bibliotheque_de_documents(client, tmp_path):
     assert "SMS" in client.get(f"/api/projets/documents/{nouvelle['id']}/texte").json()["texte"]
     assert client.get(f"/api/projets/documents/{nouvelle['id']}/fichier").content.startswith(b"# Cahier v2")
 
+    import base64
+
+    encode = client.post(f"/api/projets/{projet_id}/documents/json", json={
+        "nom": "notes.txt", "contenu_base64": base64.b64encode(b"Notes de cadrage").decode(), "categorie": "notes"})
+    assert encode.status_code == 200 and encode.json()["categorie"] == "notes"
+    assert client.post(f"/api/projets/{projet_id}/documents/json",
+                       json={"nom": "x.txt", "contenu_base64": "@@@"}).status_code == 400
+    client.delete(f"/api/projets/documents/{encode.json()['id']}")
+
     image = client.post(f"/api/projets/{projet_id}/documents",
                         files={"fichier": ("maquette.png", b"\x89PNG\r\n", "image/png")}).json()
     assert image["lecture"] == "image"

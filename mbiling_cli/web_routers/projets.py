@@ -365,6 +365,34 @@ async def deposer_document(projet_id: str, request: Request, fichier: UploadFile
                                  auteur=_acteur(request), categorie=categorie, description=description)
 
 
+class DocumentEncode(BaseModel):
+    nom: str
+    contenu_base64: str
+    categorie: str = ""
+    description: str = ""
+
+
+@router.post("/api/projets/{projet_id}/documents/json")
+def deposer_document_json(projet_id: str, body: DocumentEncode, request: Request) -> dict:
+    """Même dépôt, fichier encodé en base64 : pour Mbiling Desktop, dont le pont ne fait pas de multipart
+    vers une cellule du Cloud."""
+    import base64
+    import binascii
+
+    cat = charger_catalogue()
+    limite = documents.reglages(cat)["taille_max_mo"] * 1024 * 1024
+    if len(body.contenu_base64) > limite * 4 // 3 + 8:
+        raise HTTPException(status_code=400, detail=f"document trop gros : {limite // (1024 * 1024)} Mo au plus")
+    try:
+        donnees = base64.b64decode(body.contenu_base64, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise HTTPException(status_code=400, detail="contenu illisible (base64 attendu)") from exc
+    with _magasin() as conn:
+        _visible(conn, projet_id, _acteur(request))
+        return documents.ajouter(conn, cat, projet_id, nom=body.nom, donnees=donnees, auteur=_acteur(request),
+                                 categorie=body.categorie, description=body.description)
+
+
 def _document_visible(conn, document_id: str, request: Request) -> dict[str, Any]:
     fiche = documents.document(conn, document_id)
     _visible(conn, fiche["projet_id"], _acteur(request))

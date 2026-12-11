@@ -80,6 +80,28 @@ export interface ProjetFiche extends Omit<ProjetResume, 'actions_en_retard' | 'j
   registre: ProjetEntreeRegistre[]
   sante_detail: { sante: string; raisons: string[]; jours_restants: null | number }
   carnet: string
+  documents: ProjetDocument[]
+  categories_documents: string[]
+}
+
+export interface ProjetDocument {
+  id: string
+  nom: string
+  categorie: string
+  description: string
+  version: number
+  taille: number
+  lecture: string
+  apercu: string
+  ajoute_par: string
+}
+
+export interface ProjetDocumentTexte {
+  id: string
+  nom: string
+  texte: string
+  suite: null | number
+  total: number
 }
 
 export interface ProjetGroupeDisponible {
@@ -122,7 +144,26 @@ export const projetsApi = {
   lierGroupe: (projet: string, corps: Record<string, string>) =>
     ecrire(`/api/projets/${id(projet)}/groupes`, 'POST', corps),
   lancerPilote: (projet: string) => ecrire(`/api/projets/${id(projet)}/pilote`, 'POST'),
-  cloreEntree: (projet: string, entree: number) => ecrire(`/api/projets/${id(projet)}/registre/${entree}/clore`, 'POST')
+  cloreEntree: (projet: string, entree: number) => ecrire(`/api/projets/${id(projet)}/registre/${entree}/clore`, 'POST'),
+  deposerDocument: (
+    projet: string,
+    corps: { nom: string; contenu_base64: string; categorie: string; description: string }
+  ) => ecrire<ProjetDocument>(`/api/projets/${id(projet)}/documents/json`, 'POST', corps),
+  lireDocument: (document: string, debut = 0) =>
+    lire<ProjetDocumentTexte>(`/api/projets/documents/${id(document)}/texte?debut=${debut}`),
+  retirerDocument: (document: string) => ecrire(`/api/projets/documents/${id(document)}`, 'DELETE')
+}
+
+/** Contenu d'un fichier choisi, encodé pour la route JSON (le pont du Desktop ne fait pas de multipart vers le Cloud). */
+export async function encoderFichier(fichier: Blob): Promise<string> {
+  const octets = new Uint8Array(await fichier.arrayBuffer())
+  let binaire = ''
+
+  for (let i = 0; i < octets.length; i += 0x8000) {
+    binaire += String.fromCharCode(...octets.subarray(i, i + 0x8000))
+  }
+
+  return btoa(binaire)
 }
 
 /** « + E5 | titre », « ~ E2 | nouveau titre », « - E3 » par ligne → changements d'un amendement. */

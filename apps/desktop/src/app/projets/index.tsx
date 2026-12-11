@@ -1,7 +1,9 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 
 import {
+  encoderFichier,
   lireChangements,
+  type ProjetDocumentTexte,
   type ProjetFiche,
   type ProjetGroupeDisponible,
   type ProjetMembre,
@@ -57,7 +59,7 @@ const OPERATIONS: Record<string, string> = {
   creer_evolution: 'Évolution (travail validé conservé)'
 }
 
-const ONGLETS = ["Vue d'ensemble", 'Équipe', 'Cahier', 'Amendements', 'Groupes', 'Carnet'] as const
+const ONGLETS = ["Vue d'ensemble", 'Équipe', 'Cahier', 'Amendements', 'Groupes', 'Documents', 'Carnet'] as const
 type Onglet = (typeof ONGLETS)[number]
 
 const SAISIE =
@@ -237,6 +239,7 @@ function Fiche({
       {onglet === 'Cahier' && <Cahier agir={agir} fiche={fiche} />}
       {onglet === 'Amendements' && <Amendements agir={agir} fiche={fiche} />}
       {onglet === 'Groupes' && <Groupes agir={agir} catalogue={catalogue} fiche={fiche} />}
+      {onglet === 'Documents' && <Documents agir={agir} fiche={fiche} />}
       {onglet === 'Carnet' && (
         <Section titre="Carnet du projet (ce que lisent les agents)">
           <pre className="whitespace-pre-wrap font-sans">{fiche.carnet}</pre>
@@ -616,6 +619,133 @@ function Groupes({
           size="sm"
         >
           Rattacher et publier la charte
+        </Button>
+      </Section>
+    </div>
+  )
+}
+
+const LECTURES: Record<string, string> = {
+  texte: 'lu par les agents',
+  image: 'image',
+  non_lu: 'format non lu',
+  erreur: 'texte non extrait'
+}
+
+function taille(octets: number): string {
+  if (octets < 1024) {
+    return `${octets} o`
+  }
+
+  return octets < 1024 * 1024 ? `${Math.round(octets / 1024)} Ko` : `${(octets / 1024 / 1024).toFixed(1)} Mo`
+}
+
+function Documents({ agir, fiche }: { agir: (a: () => Promise<unknown>) => void; fiche: ProjetFiche }) {
+  const [fichiers, setFichiers] = useState<File[]>([])
+  const [categorie, setCategorie] = useState('')
+  const [description, setDescription] = useState('')
+  const [saisie, setSaisie] = useState(0)
+  const [ouvert, setOuvert] = useState<null | ProjetDocumentTexte>(null)
+
+  const deposer = () =>
+    agir(async () => {
+      for (const f of fichiers) {
+        await projetsApi.deposerDocument(fiche.id, {
+          nom: f.name,
+          contenu_base64: await encoderFichier(f),
+          categorie,
+          description
+        })
+      }
+
+      setFichiers([])
+      setDescription('')
+      setSaisie(n => n + 1)
+    })
+
+  const lireSuite = (debut: number) =>
+    ouvert &&
+    projetsApi.lireDocument(ouvert.id, debut).then(suite => setOuvert({ ...suite, texte: ouvert.texte + suite.texte }))
+
+  return (
+    <div className="space-y-4">
+      <Section titre={`Bibliothèque (${fiche.documents.length})`}>
+        {fiche.documents.length === 0 ? (
+          <p className="text-muted-foreground">Aucun document. Déposez le cahier des charges, les maquettes, les pièces du client…</p>
+        ) : null}
+        <ul className="space-y-2">
+          {fiche.documents.map(d => (
+            <li className="flex items-start justify-between gap-2" key={d.id}>
+              <div className="min-w-0">
+                <span className="font-medium">{d.nom}</span>
+                {d.version > 1 ? <span className="ml-1.5 text-muted-foreground">v{d.version}</span> : null}
+                <p className="text-muted-foreground">
+                  {[d.categorie, taille(d.taille), LECTURES[d.lecture] ?? d.lecture].filter(Boolean).join(' · ')}
+                </p>
+                {d.apercu ? <p className="truncate text-muted-foreground/80">{d.apercu}</p> : null}
+              </div>
+              <div className="flex shrink-0 gap-1">
+                {d.lecture === 'texte' ? (
+                  <Button
+                    onClick={() => agir(() => projetsApi.lireDocument(d.id).then(setOuvert))}
+                    size="xs"
+                    variant="ghost"
+                  >
+                    Lire
+                  </Button>
+                ) : null}
+                <Button onClick={() => agir(() => projetsApi.retirerDocument(d.id))} size="xs" variant="ghost">
+                  Retirer
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </Section>
+      {ouvert ? (
+        <Section
+          action={
+            <Button onClick={() => setOuvert(null)} size="xs" variant="ghost">
+              Fermer
+            </Button>
+          }
+          titre={`Texte de ${ouvert.nom}`}
+        >
+          <pre className="max-h-80 overflow-y-auto whitespace-pre-wrap font-sans">{ouvert.texte}</pre>
+          {ouvert.suite !== null ? (
+            <Button className="mt-1" onClick={() => lireSuite(ouvert.suite ?? 0)} size="xs" variant="outline">
+              Lire la suite
+            </Button>
+          ) : null}
+        </Section>
+      ) : null}
+      <Section titre="Déposer des documents">
+        <p className="mb-1 text-muted-foreground">
+          Les agents du projet voient la liste dans leur carnet et lisent le texte des fichiers pour citer leurs
+          sources. Un fichier du même nom crée une nouvelle version sans effacer l'ancienne.
+        </p>
+        <input
+          className="text-xs"
+          key={saisie}
+          multiple
+          onChange={e => setFichiers(Array.from(e.target.files ?? []))}
+          type="file"
+        />
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          <Champ libelle="Catégorie">
+            <input className={SAISIE} list="projets-categories-desktop" onChange={e => setCategorie(e.target.value)} value={categorie} />
+            <datalist id="projets-categories-desktop">
+              {fiche.categories_documents.map(c => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
+          </Champ>
+          <Champ libelle="Description (facultatif)">
+            <input className={SAISIE} onChange={e => setDescription(e.target.value)} value={description} />
+          </Champ>
+        </div>
+        <Button className="mt-2" disabled={fichiers.length === 0} onClick={deposer} size="sm">
+          Déposer{fichiers.length > 1 ? ` ${fichiers.length} fichiers` : ''}
         </Button>
       </Section>
     </div>
