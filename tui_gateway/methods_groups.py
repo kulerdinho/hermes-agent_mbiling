@@ -530,7 +530,8 @@ _passthrough(
 _passthrough(
     "groups.context", "gateway.hosted_room_context", "set_room_context",
     """Set one hosted room's purpose, shared notes and routing (``everyone`` or ``lead``).""",
-    code=5121, room_code=4125, params=("room_id", "event_id", "purpose", "notes", "routing", "lead_member_id"))
+    code=5121, room_code=4125, params=("room_id", "event_id", "purpose", "notes", "routing", "lead_member_id", "group_type",
+            "objective", "end_criterion", "project_id", "brief", "roles", "method"))
 _passthrough(
     "groups.log", "gateway.hosted_rooms", "read_events",
     """Return a monotonic room-log delta after ``since_seq``.""",
