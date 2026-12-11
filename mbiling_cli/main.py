@@ -3344,6 +3344,9 @@ def _build_cli_parser():
     from mbiling_cli.projects_cmd import build_parser as _build_project_parser
     _build_project_parser(subparsers).set_defaults(func=cmd_project)
 
+    from mbiling_cli.projets.commandes import ajouter_commandes as _ajouter_commandes_projets
+    _ajouter_commandes_projets(subparsers)
+
     build_hooks_parser(subparsers, cmd_hooks=cmd_hooks)
     build_doctor_parser(subparsers, cmd_doctor=cmd_doctor)
     build_verify_parser(subparsers, cmd_verify=cmd_verify)

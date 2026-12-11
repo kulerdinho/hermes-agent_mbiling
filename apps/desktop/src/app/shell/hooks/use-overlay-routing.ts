@@ -8,6 +8,7 @@ import {
   COMMAND_CENTER_ROUTE,
   isOverlayView,
   NEW_CHAT_ROUTE,
+  PROJETS_ROUTE,
   STARMAP_ROUTE
 } from '@/app/routes'
 
@@ -24,6 +25,7 @@ export function useOverlayRouting() {
   const starmapOpen = currentView === 'starmap'
   const cronOpen = currentView === 'cron'
   const profilesOpen = currentView === 'profiles'
+  const projetsOpen = currentView === 'projets'
   const webhooksOpen = currentView === 'webhooks'
   const chatOpen = currentView === 'chat'
   const overlayOpen = isOverlayView(currentView)
@@ -68,6 +70,7 @@ export function useOverlayRouting() {
 
   const openAgents = useCallback(() => navigate(AGENTS_ROUTE), [navigate])
   const openStarmap = useCallback(() => navigate(STARMAP_ROUTE), [navigate])
+  const openProjets = useCallback(() => navigate(PROJETS_ROUTE), [navigate])
 
   return {
     agentsOpen,
@@ -79,8 +82,10 @@ export function useOverlayRouting() {
     currentView,
     openAgents,
     openCommandCenterSection,
+    openProjets,
     openStarmap,
     profilesOpen,
+    projetsOpen,
     resetOverlayReturnRoute,
     settingsOpen,
     starmapOpen,

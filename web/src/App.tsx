@@ -52,6 +52,7 @@ const ChatPage = lazy(() => import("@/pages/ChatPage"));
 const DashboardPage = lazy(() => import("@/pages/DashboardPage"));
 const ConversationPage = lazy(() => import("@/pages/ConversationPage"));
 const GroupesPage = lazy(() => import("@/pages/GroupesPage"));
+const ProjetsPage = lazy(() => import("@/pages/ProjetsPage"));
 const ControlePage = lazy(() => import("@/pages/ControlePage"));
 const AccueilPage = lazy(() => import("@/pages/AccueilPage"));
 const ManagementPage = lazy(() => import("@/pages/CadrePage").then((m) => ({ default: m.ManagementPage })));
@@ -104,6 +105,7 @@ const BUILTIN_ROUTES_CORE: Record<string, ComponentType> = {
   "/": DashboardPage,
   "/chat": ConversationPage,
   "/chat/groupes": GroupesPage,
+  "/projets": ProjetsPage,
   "/controle": ControlePage,
   "/administration": ManagementPage,
   "/sessions": SessionsPage,
