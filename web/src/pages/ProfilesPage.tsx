@@ -395,18 +395,39 @@ export default function ProfilesPage() {
       });
   }, [modelChoices]);
 
+  // A list that did not load is not an empty list: while the space restarts (update, memory
+  // limit reached…) the call fails for a few seconds. Retry on its own and say so, instead of
+  // showing « Aucun agent ».
+  const [echecChargement, setEchecChargement] = useState<string | null>(null);
+  const essaisRef = useRef(0);
+  const minuteurRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const load = useCallback(() => {
+    if (minuteurRef.current) clearTimeout(minuteurRef.current);
+    minuteurRef.current = null;
     Promise.all([api.getProfiles(), api.getActiveProfile().catch(() => null)])
       .then(([res, active]) => {
+        essaisRef.current = 0;
+        setEchecChargement(null);
         setProfiles(res.profiles);
         setActiveInfo(active);
       })
-      .catch((e) => showToast(`${t.status.error} : ${errorMessage(e)}`, "error"))
+      .catch((e) => {
+        essaisRef.current += 1;
+        setEchecChargement(errorMessage(e));
+        if (essaisRef.current <= 6) {
+          minuteurRef.current = setTimeout(load, Math.min(2000 * essaisRef.current, 10000));
+        } else {
+          showToast(`${t.status.error} : ${errorMessage(e)}`, "error");
+        }
+      })
       .finally(() => setLoading(false));
   }, [showToast, t.status.error]);
 
   useEffect(() => {
     load();
+    return () => {
+      if (minuteurRef.current) clearTimeout(minuteurRef.current);
+    };
   }, [load]);
 
   // Lazily load the model picker the first time the create modal opens.
@@ -1016,7 +1037,28 @@ export default function ProfilesPage() {
           {t.profiles.allProfiles} ({profiles.length})
         </H2>
 
-        {profiles.length === 0 && (
+        {profiles.length === 0 && echecChargement && (
+          <Card>
+            <CardContent className="flex flex-col items-center gap-3 py-10 text-center text-sm text-muted-foreground">
+              <Users className="h-6 w-6 text-[var(--mb-accent-text)]" />
+              <span>
+                Vos agents n'ont pas pu être chargés : votre espace redémarre peut-être.
+                {essaisRef.current <= 6 ? " Nouvel essai dans un instant…" : ""}
+              </span>
+              <Button
+                size="sm"
+                onClick={() => {
+                  essaisRef.current = 0;
+                  load();
+                }}
+              >
+                Réessayer
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+
+        {profiles.length === 0 && !echecChargement && (
           <Card>
             <CardContent className="flex flex-col items-center gap-3 py-10 text-center text-sm text-muted-foreground">
               <Users className="h-6 w-6 text-[var(--mb-accent-text)]" />
