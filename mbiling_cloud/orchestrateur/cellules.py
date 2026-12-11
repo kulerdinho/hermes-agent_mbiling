@@ -260,7 +260,8 @@ class Parc:
         env = {**self.config.env_communs, "MBILING_ORGANISATION": alias, "MBILING_DASHBOARD": "1",
                "MBILING_DASHBOARD_SESSION_TOKEN": jeton, "MBILING_DASHBOARD_PUBLIC_URL": f"https://{self.config.domaine}",
                "MBILING_MANAGED_DIR": DOSSIER_GERE,
-               "MBILING_CELLULE_DISQUE": str(r.get("disque", ""))}
+               "MBILING_CELLULE_DISQUE": str(r.get("disque", "")),
+               "MBILING_MESSAGERIES_MASQUEES": ",".join(r.get("messageries_masquees") or [])}
         return {
             "Image": self.config.image, "Cmd": ["sleep", "infinity"],
             "Env": [f"{k}={v}" for k, v in env.items()],

@@ -639,6 +639,7 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
     return app
 
 
+_ID_MESSAGERIE = re.compile(r"[a-z0-9_]{1,40}")
 _NOM_AGENT = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")
 _BORNES = {"veille_minutes": (5, 1440), "cellules_actives_max": (1, 50), "demarrage_secondes": (5, 120),
            "intervalle_secondes": (15, 600), "jetons_par_credit": (1, 10_000_000)}
@@ -675,6 +676,10 @@ def verifier_reglages(corps: dict[str, Any], stockage: Stockage) -> list[str]:
                 isinstance(a, str) and _NOM_AGENT.fullmatch(a) and a != "default" for a in agents):
             erreurs.append("« agents de départ » : jusqu'à 20 noms différents, en minuscules, chiffres, - ou _ "
                            "(32 caractères au plus, pas « default »).")
+    if "messageries_masquees" in corps:
+        masquees = corps["messageries_masquees"]
+        if not isinstance(masquees, list) or not all(isinstance(m, str) and _ID_MESSAGERIE.fullmatch(m) for m in masquees):
+            erreurs.append("« messageries masquées » : identifiants de messageries (minuscules, chiffres, _), séparés par des espaces.")
     if "demarrer_passerelle" in corps and not isinstance(corps["demarrer_passerelle"], bool):
         erreurs.append("« démarrer la passerelle » doit être oui ou non.")
     if "disque" in corps:

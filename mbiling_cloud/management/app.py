@@ -670,7 +670,8 @@ def creer_app(config: Config | None = None, *, transport: httpx.BaseTransport | 
             "organisation_defaut": str(f.get("organisation_defaut", "")).strip(),
             "disque": str(f.get("disque", "")).strip(),
             "agents_depart": str(f.get("agents_depart", "")).replace(",", " ").split(),
-            "demarrer_passerelle": f.get("demarrer_passerelle") == "oui"}
+            "demarrer_passerelle": f.get("demarrer_passerelle") == "oui",
+            "messageries_masquees": str(f.get("messageries_masquees", "")).replace(",", " ").split()}
         try:
             rep = orchestrateur.put("/interne/reglages", json=nouveau)
         except httpx.HTTPError as erreur:

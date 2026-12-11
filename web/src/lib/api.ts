@@ -1913,14 +1913,17 @@ export interface UpdateCheckResponse {
 }
 
 export interface SystemStats {
-  os: string;
-  os_release: string;
-  os_version: string;
-  platform: string;
-  arch: string;
-  hostname: string;
-  python_version: string;
-  python_impl: string;
+  /** Mbiling cloud cell: the organisation's own capacity and use; host fields are then absent. */
+  cellule?: boolean;
+  organisation?: string;
+  os?: string;
+  os_release?: string;
+  os_version?: string;
+  platform?: string;
+  arch?: string;
+  hostname?: string;
+  python_version?: string;
+  python_impl?: string;
   mbiling_version: string;
   cpu_count: number | null;
   psutil: boolean;
@@ -1928,7 +1931,7 @@ export interface SystemStats {
   load_avg?: number[];
   uptime_seconds?: number;
   memory?: { total: number; available: number; used: number; percent: number };
-  disk?: { total: number; used: number; free: number; percent: number };
+  disk?: { total: number | null; used: number; free: number | null; percent: number | null };
   process?: { pid: number; rss: number; create_time: number; num_threads: number };
 }
 
