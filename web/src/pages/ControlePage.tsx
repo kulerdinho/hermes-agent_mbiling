@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { EcranNavigateurPC } from "@/components/EcranNavigateurPC";
+import { Pagination, usePagination } from "@/components/mbiling/Pagination";
 import { GatewayClient } from "@/lib/gatewayClient";
 import { ilYa, useActivite } from "@/lib/mbiling-activite";
 import { cn } from "@/lib/utils";
@@ -42,6 +43,8 @@ interface Consommation {
 }
 
 const RYTHME_MS = 5_000;
+const SESSIONS_PAR_PAGE = 5;
+const ACTIVITE_PAR_PAGE = 5;
 
 const ETATS: Record<string, { libelle: string; couleur: string }> = {
   working: { libelle: "Au travail", couleur: "var(--mb-accent)" },
@@ -212,6 +215,8 @@ export default function ControlePage() {
     agir("approval.respond", { session_id: sessionId, choice: choix, request_id: demande.request_id },
       choix === "deny" ? "Action refusée à l'agent." : "Action autorisée.");
 
+  const pageSessions = usePagination(sessions ?? [], SESSIONS_PAR_PAGE);
+  const pageActivite = usePagination(activite.conversations, ACTIVITE_PAR_PAGE);
   const auTravail = sessions?.filter((s) => s.status === "working").length ?? 0;
   const enAttente = sessions?.filter((s) => s.status === "waiting").length ?? 0;
 
@@ -289,15 +294,18 @@ export default function ControlePage() {
           ) : sessions.length === 0 ? (
             <p className="text-sm text-muted-foreground">Aucune conversation ouverte. <Link to="/chat" className="text-primary hover:underline">Démarrer une discussion</Link></p>
           ) : (
-            <ul className="flex flex-col gap-2">
-              {sessions.map((s) => <LigneSession key={s.id} s={s} agir={agir} />)}
-            </ul>
+            <>
+              <ul className="flex flex-col gap-2">
+                {pageSessions.visibles.map((s) => <LigneSession key={s.id} s={s} agir={agir} />)}
+              </ul>
+              <Pagination etat={pageSessions} libelle="Pages des conversations en cours" />
+            </>
           )}
         </Panneau>
 
         <Panneau titre="Fil d'activité" action={<Link to="/sessions" className="text-xs text-primary hover:underline">Tout voir</Link>}>
           <ul className="flex flex-col gap-2">
-            {activite.conversations.map((c) => (
+            {pageActivite.visibles.map((c) => (
               <li key={c.id} className="text-[13px]">
                 <span className="text-foreground">{c.title || "Conversation sans titre"}</span>
                 <span className="block text-xs text-muted-foreground">
@@ -307,6 +315,7 @@ export default function ControlePage() {
             ))}
             {activite.conversations.length === 0 && <li className="text-sm text-muted-foreground">Rien pour l'instant.</li>}
           </ul>
+          <Pagination etat={pageActivite} libelle="Pages du fil d'activité" />
         </Panneau>
       </div>
     </div>
