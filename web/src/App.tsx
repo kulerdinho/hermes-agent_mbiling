@@ -23,6 +23,7 @@ import { useProfileScope } from "@/contexts/useProfileScope";
 import { ProfileScopeBanner } from "@/components/ProfileScopeBanner";
 import { MemoryPressureBanner } from "@/components/MemoryPressureBanner";
 import { BandeauAbonnement } from "@/components/mbiling/BandeauAbonnement";
+import { PropositionExtensions } from "@/components/mbiling/PropositionExtensions";
 import { RappelAgent } from "@/components/mbiling/RappelAgent";
 import { MultiplexStandaloneBanner } from "@/components/MultiplexStandaloneBanner";
 // Route pages are lazy-loaded so the initial dashboard shell does not pay for
@@ -352,6 +353,9 @@ export default function App() {
 
       {/* Après l'accueil : « complétez votre agent principal », jusqu'à l'ouverture de sa fiche. */}
       <RappelAgent />
+
+      {/* Une fonction demandée a besoin d'une extension absente : « Installer ? ». */}
+      <PropositionExtensions />
 
       <div className="relative z-1 flex min-h-0 min-w-0 flex-1">
         <Rail groupes={groupes} redemarrer={redemarrer} />
