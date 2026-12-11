@@ -6,17 +6,37 @@
  * Speaks the gateway's hosted-room JSON-RPC (groups.list / create / context / log / send /
  * state) over /api/ws, like the Desktop's bot rooms; the thread is refreshed by polling the
  * room log from the last seen sequence number.
+ * The composer has the same voice tools as the Discussion page: dictation, and a voice call in
+ * which each agent's answer is read aloud as it comes, in that agent's voice.
  */
-import { Archive, ArrowLeft, ArrowUp, Check, Copy, Loader2, Plus, Reply, Share2, Square, UsersRound, Volume2, X } from "lucide-react";
+import {
+  Archive,
+  ArrowLeft,
+  ArrowUp,
+  AudioLines,
+  Check,
+  Copy,
+  Loader2,
+  Plus,
+  Reply,
+  Share2,
+  Square,
+  UsersRound,
+  Volume2,
+  X,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Markdown } from "@/components/Markdown";
+import { AppelVocal, type Reponse as ReponseAppel } from "@/components/mbiling/AppelVocal";
+import { BoutonDictee } from "@/components/mbiling/BoutonDictee";
 import { MenuElement } from "@/components/mbiling/MenuElement";
 import { RechercheListe, correspond } from "@/components/mbiling/RechercheListe";
 import { api } from "@/lib/api";
 import type { ProfileInfo } from "@/lib/api";
 import { GatewayClient } from "@/lib/gatewayClient";
 import { ilYa } from "@/lib/mbiling-activite";
+import { voixDisponible } from "@/lib/mbiling-voix";
 import { cn } from "@/lib/utils";
 
 interface Membre {
@@ -42,6 +62,9 @@ interface Evenement {
   payload: Record<string, unknown>;
   created_at: number;
 }
+
+/** The user's own voice settings (speech recognition, listening thresholds): the main agent's. */
+const PROFIL_VOIX = "default";
 
 const COULEURS = ["#e3ad6a", "#60a5fa", "#34d399", "#c084fc", "#f472b6", "#2dd4bf", "#fb923c"];
 const INTERVALLE_MS = 1500;
@@ -306,6 +329,9 @@ export default function GroupesPage() {
   // The list shows the archived groups instead of the current ones.
   const [vueArchives, setVueArchives] = useState(false);
   const [reponse, setReponse] = useState<Reponse | null>(null);
+  // Voice call in progress: the composer is replaced by the call bar.
+  const [appel, setAppel] = useState(false);
+  const voix = useMemo(voixDisponible, []);
   const saisieRef = useRef<HTMLTextAreaElement>(null);
   const curseur = useRef(0);
   const finRef = useRef<HTMLDivElement>(null);
@@ -358,6 +384,7 @@ export default function GroupesPage() {
     setActivite([]);
     setReponse(null);
     setSujet("");
+    setAppel(false);
     requete<{ context?: { purpose?: string } | null }>("groups.state", { room_id: choisi })
       .then((s) => vivant && setSujet(s.context?.purpose ?? ""))
       .catch(() => undefined);
@@ -445,10 +472,9 @@ export default function GroupesPage() {
     },
   });
 
-  const envoyer = async () => {
-    const texte = saisie.trim();
-    if (!texte || !choisi) return;
-    setSaisie("");
+  /** Post one user message to the open group; false when it could not be sent. */
+  const envoyerTexte = async (texte: string): Promise<boolean> => {
+    if (!texte || !choisi) return false;
     const id = uuid();
     // A reply continues the answered message's thread; the @handle in the text targets the agent.
     const fil = reponse?.fil ?? id;
@@ -466,12 +492,58 @@ export default function GroupesPage() {
     try {
       await requete("groups.send", { room_id: choisi, event_id: id, payload: { text: texte, thread_id: fil } });
       lireMaintenant.current();
+      return true;
     } catch (e) {
       setEvenements((anciens) => anciens.filter((a) => a.seq !== echo.seq));
-      setSaisie(texte);
       setErreur(`Le message n'a pas pu être envoyé : ${e instanceof Error ? e.message : String(e)}`);
+      return false;
     }
   };
+
+  const envoyer = async () => {
+    const texte = saisie.trim();
+    if (!texte || !choisi) return;
+    setSaisie("");
+    if (!(await envoyerTexte(texte))) setSaisie(texte);
+  };
+
+  const ajouterDictee = (texte: string) => {
+    setSaisie((s) => (s.trim() ? `${s.trimEnd()} ${texte}` : texte));
+    saisieRef.current?.focus();
+  };
+
+  const arreterGroupe = () => {
+    if (!choisi) return;
+    requete("groups.stop", { room_id: choisi }).catch((e: unknown) =>
+      setErreur(`Le groupe n'a pas pu être arrêté : ${e instanceof Error ? e.message : String(e)}`),
+    );
+  };
+
+  // The agents are on the latest user message until the room marks its discussion settled or
+  // bounded (room.activity), or a stop is requested after it; a message still being sent counts.
+  const discussionEnCours = useMemo(() => {
+    if (evenements.some((e) => e.seq < 0)) return true;
+    const derniere = [...evenements].reverse().find((e) => e.kind === "message.user");
+    if (!derniere) return false;
+    return !evenements.some(
+      (e) =>
+        (e.kind === "room.activity" && e.payload?.discussion_event_id === derniere.event_id) ||
+        (e.kind === "room.stop_requested" && e.seq > derniere.seq),
+    );
+  }, [evenements]);
+  const occupe = discussionEnCours || enCours.length > 0;
+
+  // What the call reads aloud: each agent message, introduced by its author, in its author's voice.
+  const reponsesAppel = useMemo<ReponseAppel[]>(
+    () =>
+      evenements
+        .filter((e) => e.seq > 0 && e.kind === "message.member" && texteEvenement(e) && texteEvenement(e).trim() !== "(pass)")
+        .map((e) => {
+          const nom = e.actor.display_name || nomAgent(e.actor.profile || e.actor.id, agents);
+          return { cle: e.event_id, texte: `${nom}. ${texteEvenement(e)}`, profil: e.actor.profile || undefined, nom };
+        }),
+    [evenements, agents],
+  );
 
   const salon = salons.find((s) => s.room_id === choisi);
 
@@ -731,6 +803,18 @@ export default function GroupesPage() {
                 </>
               )}
             </div>
+            {appel ? (
+              <AppelVocal
+                profil={PROFIL_VOIX}
+                envoyer={async (texte) => void (await envoyerTexte(texte))}
+                occupe={occupe}
+                reponses={reponsesAppel}
+                lireAuFil
+                libelleAttente="Les agents réfléchissent…"
+                interrompreAgent={arreterGroupe}
+                raccrocher={() => setAppel(false)}
+              />
+            ) : (
             <div className="relative rounded-2xl border border-border bg-card shadow-sm focus-within:border-[var(--mb-accent)]">
               {/* « @… » suggestions: pick the agent to address. */}
               {suggestions.length > 0 && (
@@ -808,17 +892,38 @@ export default function GroupesPage() {
                 placeholder="Écrivez au groupe… (@ pour viser un agent, Entrée pour envoyer)"
                 className="min-w-0 flex-1 resize-none border-0 bg-transparent p-1 text-[14px] text-foreground shadow-none outline-none focus-visible:shadow-none"
               />
-              <button
-                type="button"
-                onClick={() => void envoyer()}
-                disabled={!saisie.trim()}
-                aria-label="Envoyer au groupe"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--mb-accent)] text-[var(--mb-accent-fg)] transition-opacity disabled:opacity-40"
-              >
-                <ArrowUp className="h-4 w-4" strokeWidth={2.4} />
-              </button>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {voix && (
+                  <>
+                    <BoutonDictee profil={PROFIL_VOIX} desactive={!connecte} ajouter={ajouterDictee} signalerErreur={setErreur} />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErreur(null);
+                        setAppel(true);
+                      }}
+                      disabled={!connecte}
+                      aria-label="Appel vocal avec le groupe"
+                      title="Appel vocal avec le groupe"
+                      className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-raised hover:text-foreground disabled:opacity-40"
+                    >
+                      <AudioLines className="h-[18px] w-[18px]" />
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void envoyer()}
+                  disabled={!saisie.trim()}
+                  aria-label="Envoyer au groupe"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--mb-accent)] text-[var(--mb-accent-fg)] transition-opacity disabled:opacity-40"
+                >
+                  <ArrowUp className="h-4 w-4" strokeWidth={2.4} />
+                </button>
+              </div>
               </div>
             </div>
+            )}
           </div>
         )}
       </section>

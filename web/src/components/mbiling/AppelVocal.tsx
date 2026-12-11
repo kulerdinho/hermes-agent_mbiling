@@ -2,7 +2,8 @@
  * Voice call with the agent, in place of the composer: the mic listens, a pause ends the
  * user's sentence, the transcript goes to the agent as a normal message (it shows in the
  * conversation), the answer is read aloud, then the mic listens again. Talking over the answer
- * cuts it short when `voice.barge_in` is on.
+ * cuts it short when `voice.barge_in` is on. In a group several agents answer one message: each
+ * answer is read as soon as it is written (`lireAuFil`), in its own agent's voice.
  */
 import { Loader2, Mic, MicOff, PhoneOff, RotateCcw, Square } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -24,6 +25,10 @@ type Phase = "connexion" | "ecoute" | "transcription" | "attente" | "parole" | "
 export interface Reponse {
   cle: string;
   texte: string;
+  /** Profile whose voice reads it (a group's agent); the call's profile otherwise. */
+  profil?: string;
+  /** Who wrote it, shown while it is read (a group's agent). */
+  nom?: string;
 }
 
 interface Props {
@@ -32,8 +37,12 @@ interface Props {
   envoyer: (texte: string) => Promise<void>;
   /** The agent is working on a turn. */
   occupe: boolean;
-  /** The latest finished answer of the agent in this conversation. */
-  derniereReponse: Reponse | null;
+  /** The finished answers in this conversation, oldest first. */
+  reponses: Reponse[];
+  /** Read each new answer as soon as it is finished, without waiting for the turn to end. */
+  lireAuFil?: boolean;
+  /** Shown while waiting for the answer, in place of « L'agent réfléchit… ». */
+  libelleAttente?: string;
   /** Stop the agent's current turn. */
   interrompreAgent: () => void;
   raccrocher: () => void;
@@ -49,8 +58,9 @@ const LIBELLES: Record<Phase, [string, string]> = {
   erreur: ["L'appel est interrompu", ""],
 };
 
-export function AppelVocal({ profil, envoyer, occupe, derniereReponse, interrompreAgent, raccrocher }: Props) {
+export function AppelVocal({ profil, envoyer, occupe, reponses, lireAuFil = false, libelleAttente, interrompreAgent, raccrocher }: Props) {
   const [phase, setPhase] = useState<Phase>("connexion");
+  const [orateur, setOrateur] = useState<string | undefined>();
   const [erreur, setErreur] = useState<string | null>(null);
   const [niveau, setNiveau] = useState(0);
   const phaseRef = useRef<Phase>("connexion");
@@ -60,14 +70,22 @@ export function AppelVocal({ profil, envoyer, occupe, derniereReponse, interromp
   const vivantRef = useRef(true);
   const muetRef = useRef(false);
   const aVuOccupeRef = useRef(false);
-  const reponseAvantRef = useRef<string | null>(null);
+  // Answers already read, or already there when the user's message was sent.
+  const luesRef = useRef<Set<string>>(new Set());
+  // The answer being read was cut short (talked over, or the stop button).
+  const coupeeRef = useRef(false);
   // The parent's latest values, read from async steps that outlive a render.
   const envoyerRef = useRef(envoyer);
   envoyerRef.current = envoyer;
   const occupeRef = useRef(occupe);
   occupeRef.current = occupe;
-  const reponseRef = useRef(derniereReponse);
-  reponseRef.current = derniereReponse;
+  const reponsesRef = useRef(reponses);
+  reponsesRef.current = reponses;
+  const lireAuFilRef = useRef(lireAuFil);
+  lireAuFilRef.current = lireAuFil;
+  const prochaine = (): Reponse | undefined => reponsesRef.current.find((r) => !luesRef.current.has(r.cle) && r.texte);
+  // After an answer is read: the next one, else wait for the turn to end, else listen again.
+  const suiteRef = useRef<() => void>(() => undefined);
 
   // Read through a call: TypeScript would otherwise keep a narrowing across the awaits.
   const phaseActuelle = (): Phase => phaseRef.current;
@@ -108,7 +126,7 @@ export function AppelVocal({ profil, envoyer, occupe, derniereReponse, interromp
     if (!vivantRef.current || phaseActuelle() !== "transcription") return;
     if (!texte) return void ecouter();
 
-    reponseAvantRef.current = reponseRef.current?.cle ?? null;
+    luesRef.current = new Set(reponsesRef.current.map((r) => r.cle));
     aVuOccupeRef.current = false;
     changerPhase("attente");
     await envoyerRef.current(texte);
@@ -117,29 +135,46 @@ export function AppelVocal({ profil, envoyer, occupe, derniereReponse, interromp
   }, [profil, changerPhase, echouer]);
 
   const parler = useCallback(
-    (texte: string) => {
+    (reponse: Reponse) => {
+      luesRef.current.add(reponse.cle);
       const micro = microRef.current;
       const reglages = reglagesRef.current;
-      const propre = texteAPrononcer(texte);
-      if (!micro || !reglages || !propre) return void ecouter();
+      const propre = texteAPrononcer(reponse.texte);
+      if (!micro || !reglages || !propre) return suiteRef.current();
+      setOrateur(reponse.nom);
       changerPhase("parole");
-      const lecture = prononcer(propre, profil);
+      coupeeRef.current = false;
+      const lecture = prononcer(propre, reponse.profil ?? profil);
       lectureRef.current = lecture;
       const debut = performance.now();
       const surveillance = reglages.interruption
         ? window.setInterval(() => {
             if (performance.now() - debut < reglages.graceInterruption * 1000 || muetRef.current) return;
-            if (micro.niveau() > reglages.seuilSilence * reglages.multiplicateurInterruption) lecture.couper();
+            if (micro.niveau() > reglages.seuilSilence * reglages.multiplicateurInterruption) {
+              coupeeRef.current = true;
+              lecture.couper();
+            }
           }, 100)
         : null;
       void lecture.fin.then(() => {
         if (surveillance !== null) window.clearInterval(surveillance);
         if (lectureRef.current === lecture) lectureRef.current = null;
-        if (vivantRef.current && phaseRef.current === "parole") void ecouter();
+        if (!vivantRef.current || phaseRef.current !== "parole") return;
+        if (!coupeeRef.current) return suiteRef.current();
+        // Cut short: the user takes the floor, the answers not yet read are skipped.
+        for (const r of reponsesRef.current) luesRef.current.add(r.cle);
+        void ecouter();
       });
     },
     [profil, changerPhase, ecouter],
   );
+
+  suiteRef.current = () => {
+    const r = prochaine();
+    if (r && (lireAuFilRef.current || !occupeRef.current)) return parler(r);
+    if (occupeRef.current) return changerPhase("attente");
+    void ecouter();
+  };
 
   // Open the mic once for the whole call.
   useEffect(() => {
@@ -165,18 +200,16 @@ export function AppelVocal({ profil, envoyer, occupe, derniereReponse, interromp
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // The agent's turn ends: read its new answer aloud, or listen again if there is none.
+  // A new answer, or the end of the turn: read what is new aloud, or listen again if nothing is.
   useEffect(() => {
     if (phaseRef.current !== "attente") return;
-    if (occupe) {
-      aVuOccupeRef.current = true;
-      return;
-    }
-    if (!aVuOccupeRef.current) return;
-    const r = derniereReponse;
-    if (r && r.cle !== reponseAvantRef.current && r.texte) parler(r.texte);
-    else void ecouter();
-  }, [occupe, derniereReponse, parler, ecouter]);
+    if (occupe) aVuOccupeRef.current = true;
+    if (!aVuOccupeRef.current || (occupe && !lireAuFil)) return;
+    const r = prochaine();
+    if (r) parler(r);
+    else if (!occupe) void ecouter();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [occupe, reponses, lireAuFil, parler, ecouter]);
 
   // Mic level, for the pulsing circle.
   useEffect(() => {
@@ -203,7 +236,10 @@ export function AppelVocal({ profil, envoyer, occupe, derniereReponse, interromp
   };
 
   const interrompre = () => {
-    if (phaseRef.current === "parole") lectureRef.current?.couper();
+    if (phaseRef.current === "parole") {
+      coupeeRef.current = true;
+      lectureRef.current?.couper();
+    }
     else if (phaseRef.current === "attente") interrompreAgent();
   };
 
@@ -213,7 +249,9 @@ export function AppelVocal({ profil, envoyer, occupe, derniereReponse, interromp
     else raccrocher();
   };
 
-  const [titre, sousTitre] = LIBELLES[phase];
+  const [libelle, sousTitre] = LIBELLES[phase];
+  const titre =
+    phase === "parole" && orateur ? `${orateur} répond` : phase === "attente" && libelleAttente ? libelleAttente : libelle;
   const detail =
     phase === "erreur"
       ? erreur

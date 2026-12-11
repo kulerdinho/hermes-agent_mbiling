@@ -413,12 +413,13 @@ export default function ConversationPage() {
     },
   });
 
-  const derniereReponse = useMemo<Reponse | null>(() => {
+  // The call reads the agent's latest finished answer once its turn ends.
+  const derniereReponse = useMemo<Reponse[]>(() => {
     for (let i = bulles.length - 1; i >= 0; i--) {
       const b = bulles[i];
-      if (b.role === "assistant" && !b.enCours) return { cle: b.cle, texte: b.texte };
+      if (b.role === "assistant" && !b.enCours) return [{ cle: b.cle, texte: b.texte }];
     }
-    return null;
+    return [];
   }, [bulles]);
 
   const ajouterDictee = (texte: string) => {
@@ -549,7 +550,7 @@ export default function ConversationPage() {
               profil={profile}
               envoyer={envoyer}
               occupe={occupe}
-              derniereReponse={derniereReponse}
+              reponses={derniereReponse}
               interrompreAgent={arreter}
               raccrocher={() => setAppel(false)}
             />
