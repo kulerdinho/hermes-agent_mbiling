@@ -120,6 +120,16 @@ export const pt: Record<CleTexte, string> = {
   'question.votreReponse': 'A sua resposta…',
   'question.passer': 'Ignorar',
 
+  'pieces.joindre': 'Anexar uma foto ou um ficheiro',
+  'pieces.photos': 'Fotos',
+  'pieces.camera': 'Câmara',
+  'pieces.documents': 'Documentos',
+  'pieces.retirer': 'Remover',
+  'pieces.tropDePieces': 'No máximo 10 anexos por mensagem.',
+  'pieces.tropGrosse': 'Demasiado grande (25 MB no máximo):',
+  'pieces.cameraRefusee': 'A câmara foi recusada: autorize-a para o Mbiling nas definições do telefone.',
+  'pieces.echec': 'Não foi possível ler este ficheiro.',
+
   'approbation.titre': 'É necessária a sua aprovação',
   'approbation.once': 'Permitir uma vez',
   'approbation.session': 'Para esta sessão',

@@ -120,6 +120,16 @@ export const en: Record<CleTexte, string> = {
   'question.votreReponse': 'Your answer…',
   'question.passer': 'Skip',
 
+  'pieces.joindre': 'Attach a photo or a file',
+  'pieces.photos': 'Photos',
+  'pieces.camera': 'Camera',
+  'pieces.documents': 'Documents',
+  'pieces.retirer': 'Remove',
+  'pieces.tropDePieces': 'At most 10 attachments per message.',
+  'pieces.tropGrosse': 'Too large (25 MB max):',
+  'pieces.cameraRefusee': 'Camera access is denied: allow it for Mbiling in the phone settings.',
+  'pieces.echec': 'This file could not be read.',
+
   'approbation.titre': 'Your approval is needed',
   'approbation.once': 'Allow once',
   'approbation.session': 'For this session',

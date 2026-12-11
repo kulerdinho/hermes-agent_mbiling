@@ -1,6 +1,7 @@
 import type { Transcription } from '@/discussion/transcription';
 import { suiteAgent } from '@/voix/appel';
 import { AppelVocal } from '@/voix/appelVocal';
+import { naturePiece, tailleLisible } from '@/discussion/pieces';
 import {
   avecProfil,
   demanderVoix,
@@ -251,5 +252,16 @@ describe('déroulé d’un appel vocal', () => {
     await attendre();
     expect(journal.some((l) => l.startsWith('envoi:'))).toBe(false);
     expect(appel.lireEtat().phase).toBe('pause');
+  });
+});
+
+describe('pièces : fonctions pures', () => {
+  it('reconnaît une image et lit les tailles', () => {
+    expect(naturePiece('image/png', 'a.png')).toBe('image');
+    expect(naturePiece('application/pdf', 'a.pdf')).toBe('fichier');
+    expect(naturePiece('', 'photo.JPG')).toBe('image');
+    expect(naturePiece('image/heic', 'x.heic')).toBe('fichier');
+    expect(tailleLisible(2048)).toBe('2 Ko');
+    expect(tailleLisible(3.4 * 1024 * 1024)).toBe('3,4 Mo');
   });
 });

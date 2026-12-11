@@ -9,8 +9,11 @@ import { useDiscussion } from '@/cloud/CanalContexte';
 import { AvatarAgent } from '@/composants/AvatarAgent';
 import { BulleDiscussion } from '@/composants/BulleDiscussion';
 import { ChoixModele } from '@/composants/ChoixModele';
-import { IconeMicro, IconeTelephone } from '@/composants/Icones';
+import { IconeMicro, IconeTelephone, IconeTrombone } from '@/composants/Icones';
+import { BandePieces, MenuPieces } from '@/composants/PiecesJointes';
 import { ModeAppel } from '@/composants/ModeAppel';
+import { choisirDocuments, choisirPhotos, prendrePhoto, type Choix } from '@/discussion/choixPieces';
+import { PIECES_MAX, type PieceEnvoi } from '@/discussion/pieces';
 import { t } from '@/i18n';
 import { usePalette } from '@/theme/theme';
 import { famille } from '@/theme/typographie';
@@ -28,6 +31,9 @@ export default function EcranDiscussion() {
   const { discussion, etat } = useDiscussion(profil, idStocke);
   const [brouillon, setBrouillon] = useState('');
   const [appelOuvert, setAppelOuvert] = useState(false);
+  const [pieces, setPieces] = useState<PieceEnvoi[]>([]);
+  const [menuPieces, setMenuPieces] = useState(false);
+  const [erreurPieces, setErreurPieces] = useState('');
   const ajouterDicte = useCallback((texte: string) => setBrouillon((b) => (b.trim() ? `${b.trimEnd()} ${texte}` : texte)), []);
   const dictee = useDictee(profil, ajouterDicte);
   const { bulles, enCours } = etat.transcription;
@@ -41,13 +47,37 @@ export default function EcranDiscussion() {
           ? t('discussion.travaille')
           : t('discussion.disponible');
 
+  const pret = !!brouillon.trim() || pieces.length > 0;
   const envoyer = () => {
-    if (!brouillon.trim()) return;
-    discussion.envoyer(brouillon);
+    if (!pret) return;
+    discussion.envoyer(brouillon, pieces);
     setBrouillon('');
+    setPieces([]);
+    setMenuPieces(false);
   };
-  const montrerStop = enCours && !brouillon.trim();
-  const montrerMicro = !montrerStop && (!brouillon.trim() || dictee.etat !== 'repos');
+  const montrerStop = enCours && !pret;
+  const montrerMicro = !montrerStop && (!pret || dictee.etat !== 'repos');
+
+  const ajouterPieces = async (source: 'photos' | 'camera' | 'documents') => {
+    setMenuPieces(false);
+    setErreurPieces('');
+    const restantes = PIECES_MAX - pieces.length;
+    if (restantes <= 0) {
+      setErreurPieces(t('pieces.tropDePieces'));
+      return;
+    }
+    let choix: Choix;
+    try {
+      choix = source === 'photos' ? await choisirPhotos(restantes) : source === 'camera' ? await prendrePhoto() : await choisirDocuments();
+    } catch {
+      setErreurPieces(t('pieces.echec'));
+      return;
+    }
+    if (choix.refus === 'camera') setErreurPieces(t('pieces.cameraRefusee'));
+    else if (choix.tropGrosses.length) setErreurPieces(`${t('pieces.tropGrosse')} ${choix.tropGrosses.join(', ')}`);
+    if (choix.pieces.length) setPieces((l) => [...l, ...choix.pieces].slice(0, PIECES_MAX));
+  };
+  const erreurAffichee = dictee.erreur || erreurPieces;
 
   return (
     <KeyboardAvoidingView style={[styles.racine, { backgroundColor: c.fond }]} behavior="padding">
@@ -109,13 +139,36 @@ export default function EcranDiscussion() {
         />
       )}
 
-      {dictee.erreur ? (
-        <Pressable accessibilityRole="button" onPress={dictee.effacerErreur} style={[styles.erreurVoix, { backgroundColor: c.surface, borderTopColor: c.barreBordure }]}>
-          <Text style={[styles.aide, { color: c.danger }]}>{dictee.erreur}</Text>
+      {erreurAffichee ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            dictee.effacerErreur();
+            setErreurPieces('');
+          }}
+          style={[styles.erreurVoix, { backgroundColor: c.surface, borderTopColor: c.barreBordure }]}
+        >
+          <Text style={[styles.aide, { color: c.danger }]}>{erreurAffichee}</Text>
         </Pressable>
       ) : null}
 
+      {menuPieces ? <MenuPieces onChoisir={(source) => void ajouterPieces(source)} /> : null}
+      {pieces.length ? (
+        <View style={{ backgroundColor: c.barre }}>
+          <BandePieces pieces={pieces} onRetirer={(cle) => setPieces((l) => l.filter((p) => p.cle !== cle))} />
+        </View>
+      ) : null}
+
       <View style={[styles.composeur, { paddingBottom: marges.bottom + 10, backgroundColor: c.barre, borderTopColor: c.barreBordure }]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('pieces.joindre')}
+          accessibilityState={{ expanded: menuPieces }}
+          onPress={() => setMenuPieces((m) => !m)}
+          style={[styles.boutonTrombone, { backgroundColor: menuPieces ? c.surface : 'transparent' }]}
+        >
+          <IconeTrombone couleur={menuPieces ? c.accent : c.texteDiscret} taille={22} />
+        </Pressable>
         <TextInput
           value={brouillon}
           onChangeText={setBrouillon}
@@ -166,10 +219,10 @@ export default function EcranDiscussion() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('discussion.envoyer')}
-            accessibilityState={{ disabled: !brouillon.trim() }}
-            disabled={!brouillon.trim()}
+            accessibilityState={{ disabled: !pret }}
+            disabled={!pret}
             onPress={envoyer}
-            style={[styles.bouton, { backgroundColor: c.accent, opacity: brouillon.trim() ? 1 : 0.45 }]}
+            style={[styles.bouton, { backgroundColor: c.accent, opacity: pret ? 1 : 0.45 }]}
           >
             <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={c.surAccent} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
               <Path d="M12 19V5M5 12l7-7 7 7" />
@@ -202,6 +255,7 @@ const styles = StyleSheet.create({
   liste: { paddingHorizontal: 14, paddingVertical: 14, gap: 10 },
   composeur: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, paddingHorizontal: 12, paddingTop: 10, borderTopWidth: 1 },
   saisie: { flex: 1, minHeight: 48, maxHeight: 130, borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingTop: 13, paddingBottom: 13, fontFamily: famille.texte, fontSize: 15 },
+  boutonTrombone: { width: 40, height: 48, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   erreurVoix: { paddingHorizontal: 16, paddingVertical: 10, borderTopWidth: 1 },
   bouton: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
 });

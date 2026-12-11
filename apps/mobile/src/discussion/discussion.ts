@@ -11,6 +11,7 @@ import {
   type SessionOuverte,
 } from '@/cloud/dialecte';
 
+import { joindrePieces, texteAvecPieces, type PieceEnvoi } from './pieces';
 import { confirmationDemandee, lireModeles, parametresChoix, type ChoixModele, type Modeles } from './modeles';
 
 import {
@@ -46,7 +47,7 @@ export type EtatDiscussion = {
   idStocke: string | null;
 };
 
-type EnvoiEnAttente = { cle: string; texte: string; idEnvoi: string };
+type EnvoiEnAttente = { cle: string; texte: string; idEnvoi: string; pieces: PieceEnvoi[] };
 
 /**
  * Une conversation avec un agent : chargement de l'historique, envois, arrêt, approbations.
@@ -68,6 +69,8 @@ export class Discussion {
   /** Questions de l'agent (dialecte ancien) : une demande du serveur peut en porter plusieurs. */
   private lotsQuestions = new Map<string, { qids: string[]; reponses: Record<string, string | string[] | null>; repondre: (r: unknown) => void }>();
   private abonnes = new Set<() => void>();
+  /** Pièces des messages pas encore partis, pour « Renvoyer ». */
+  private piecesParCle = new Map<string, PieceEnvoi[]>();
   private desabonnements: (() => void)[] = [];
   private compteur = 0;
 
@@ -140,10 +143,10 @@ export class Discussion {
       );
       for (const b of this.etat.transcription.bulles) {
         if (b.type === 'utilisateur' && (b.etat === 'incertain' || b.etat === 'echec') && !recus.has(b.texte)) {
-          transcription = ajouterEnvoi(transcription, b.cle, b.texte, 'echec');
+          transcription = ajouterEnvoi(transcription, b.cle, b.texte, 'echec', b.pieces);
         }
       }
-      for (const envoi of this.file) transcription = ajouterEnvoi(transcription, envoi.cle, envoi.texte, 'envoi');
+      for (const envoi of this.file) transcription = ajouterEnvoi(transcription, envoi.cle, envoi.texte, 'envoi', apercus(envoi.pieces));
       this.changer({
         transcription: { ...transcription, enCours: session.enCours },
         chargement: false,
@@ -254,12 +257,14 @@ export class Discussion {
 
   // --- Actions de l'utilisateur --------------------------------------------------------------
 
-  envoyer(texte: string): void {
+  /** Envoie un message, avec ses pièces jointes (photos, fichiers) s'il y en a. */
+  envoyer(texte: string, pieces: PieceEnvoi[] = []): void {
     const propre = texte.trim();
-    if (!propre) return;
-    const envoi = { cle: `u-${this.genererId()}`, texte: propre, idEnvoi: this.genererId() };
+    if (!propre && !pieces.length) return;
+    const envoi = { cle: `u-${this.genererId()}`, texte: propre, idEnvoi: this.genererId(), pieces };
+    if (pieces.length) this.piecesParCle.set(envoi.cle, pieces);
     this.file.push(envoi);
-    this.transcrire((t) => ajouterEnvoi(t, envoi.cle, envoi.texte, 'envoi'));
+    this.transcrire((t) => ajouterEnvoi(t, envoi.cle, envoi.texte, 'envoi', apercus(pieces)));
     void this.viderFile();
   }
 
@@ -267,7 +272,7 @@ export class Discussion {
   renvoyer(cle: string): void {
     const bulle = this.etat.transcription.bulles.find((b) => b.cle === cle);
     if (!bulle || bulle.type !== 'utilisateur' || (bulle.etat !== 'incertain' && bulle.etat !== 'echec')) return;
-    this.file.push({ cle, texte: bulle.texte, idEnvoi: this.genererId() });
+    this.file.push({ cle, texte: bulle.texte, idEnvoi: this.genererId(), pieces: this.piecesParCle.get(cle) ?? [] });
     this.transcrire((t) => changerEnvoi(t, cle, 'envoi'));
     void this.viderFile();
   }
@@ -285,11 +290,15 @@ export class Discussion {
           return; // nouvel essai à la prochaine ouverture du canal
         }
         try {
+          const refs = envoi.pieces.length
+            ? await joindrePieces((m, p) => this.canal.requete(m, p), session.id, this.profil, envoi.pieces)
+            : [];
           await this.canal.requete(
             'prompt.submit',
-            parametresEnvoi(this.dialecte, session, this.profil, envoi.texte, envoi.idEnvoi),
+            parametresEnvoi(this.dialecte, session, this.profil, texteAvecPieces(envoi.texte, envoi.pieces, refs), envoi.idEnvoi),
           );
           this.file.shift();
+          this.piecesParCle.delete(envoi.cle);
           this.transcrire((t) => ({ ...changerEnvoi(t, envoi.cle, 'envoye'), enCours: true }));
         } catch (e) {
           if (e instanceof ErreurCanal && !e.envoye) return; // pas parti : il attend le réseau
@@ -362,4 +371,9 @@ export class Discussion {
       this.transcrire((t) => marquerApprobation(t, idQuestion, () => ''));
     }
   }
+}
+
+/** Ce que la bulle montre d'une pièce (sans son contenu). */
+function apercus(pieces: PieceEnvoi[]) {
+  return pieces.map(({ cle, nom, nature, uri, taille }) => ({ cle, nom, nature, uri, taille }));
 }

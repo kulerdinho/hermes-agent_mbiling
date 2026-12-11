@@ -120,6 +120,16 @@ export const de: Record<CleTexte, string> = {
   'question.votreReponse': 'Ihre Antwort…',
   'question.passer': 'Überspringen',
 
+  'pieces.joindre': 'Foto oder Datei anhängen',
+  'pieces.photos': 'Fotos',
+  'pieces.camera': 'Kamera',
+  'pieces.documents': 'Dokumente',
+  'pieces.retirer': 'Entfernen',
+  'pieces.tropDePieces': 'Höchstens 10 Anhänge pro Nachricht.',
+  'pieces.tropGrosse': 'Zu groß (max. 25 MB):',
+  'pieces.cameraRefusee': 'Kamera verweigert: Erlauben Sie sie für Mbiling in den Telefoneinstellungen.',
+  'pieces.echec': 'Diese Datei konnte nicht gelesen werden.',
+
   'approbation.titre': 'Ihre Freigabe ist nötig',
   'approbation.once': 'Einmal erlauben',
   'approbation.session': 'Für diese Sitzung',

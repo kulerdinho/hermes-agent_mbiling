@@ -4,6 +4,7 @@ import Svg, { Path } from 'react-native-svg';
 import { libelleChoix, libelleOutil, libelleReponse, morceauxTexte } from '@/discussion/libelles';
 import type { Bulle } from '@/discussion/transcription';
 import { CarteQuestion } from './CarteQuestion';
+import { PiecesBulle } from './PiecesJointes';
 import { t } from '@/i18n';
 import { usePalette } from '@/theme/theme';
 import { famille } from '@/theme/typographie';
@@ -47,9 +48,12 @@ export function BulleDiscussion({ bulle, onRenvoyer, onRepondre, onRepondreQuest
       return (
         <View style={styles.droite}>
           <View style={[styles.bulleUtilisateur, { backgroundColor: c.bulleUtilisateur, borderColor: c.bulleUtilisateurBordure }]}>
-            <Text selectable style={[styles.texte, { color: c.texte }]}>
-              {bulle.texte}
-            </Text>
+            {bulle.pieces?.length ? <PiecesBulle pieces={bulle.pieces} /> : null}
+            {bulle.texte ? (
+              <Text selectable style={[styles.texte, { color: c.texte }]}>
+                {bulle.texte}
+              </Text>
+            ) : null}
           </View>
           {statut ? (
             <View style={styles.ligneStatut}>

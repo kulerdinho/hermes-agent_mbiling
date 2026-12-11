@@ -122,6 +122,16 @@ export const fr = {
   'question.votreReponse': 'Votre réponse…',
   'question.passer': 'Passer',
 
+  'pieces.joindre': 'Joindre une photo ou un fichier',
+  'pieces.photos': 'Photos',
+  'pieces.camera': 'Appareil photo',
+  'pieces.documents': 'Documents',
+  'pieces.retirer': 'Retirer',
+  'pieces.tropDePieces': '10 pièces au plus par message.',
+  'pieces.tropGrosse': 'Trop lourd (25 Mo au plus) :',
+  'pieces.cameraRefusee': 'L’appareil photo est refusé : autorisez-le pour Mbiling dans les réglages du téléphone.',
+  'pieces.echec': 'Impossible de lire ce fichier.',
+
   'approbation.titre': 'Votre accord est demandé',
   'approbation.once': 'Autoriser une fois',
   'approbation.session': 'Pour cette session',

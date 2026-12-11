@@ -4,10 +4,12 @@
  */
 import type { MessageHistorique } from '@/cloud/dialecte';
 
+import type { ApercuPiece } from './pieces';
+
 export type EtatEnvoi = 'envoi' | 'envoye' | 'incertain' | 'echec';
 
 export type Bulle =
-  | { cle: string; type: 'utilisateur'; texte: string; etat: EtatEnvoi }
+  | { cle: string; type: 'utilisateur'; texte: string; etat: EtatEnvoi; pieces?: ApercuPiece[] }
   | { cle: string; type: 'agent'; texte: string; enCours: boolean }
   | { cle: string; type: 'outil'; idOutil: string; nom: string; contexte: string; resume: string; enCours: boolean }
   | { cle: string; type: 'erreur'; texte: string }
@@ -249,8 +251,8 @@ export function marquerApprobation(
 
 // --- Envois de l'utilisateur ---------------------------------------------------------------------
 
-export function ajouterEnvoi(t: Transcription, cle: string, texteEnvoi: string, etat: EtatEnvoi): Transcription {
-  return { ...t, bulles: [...t.bulles, { cle, type: 'utilisateur', texte: texteEnvoi, etat }] };
+export function ajouterEnvoi(t: Transcription, cle: string, texteEnvoi: string, etat: EtatEnvoi, pieces?: ApercuPiece[]): Transcription {
+  return { ...t, bulles: [...t.bulles, { cle, type: 'utilisateur', texte: texteEnvoi, etat, ...(pieces?.length ? { pieces } : {}) }] };
 }
 
 export function changerEnvoi(t: Transcription, cle: string, etat: EtatEnvoi): Transcription {

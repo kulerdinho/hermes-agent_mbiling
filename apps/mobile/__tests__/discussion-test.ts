@@ -1,5 +1,6 @@
 import { ErreurCanal, type DemandeServeur, type EtatCanal, type Evenement, type Pret } from '@/cloud/canal';
 import { Discussion, type CanalDiscussion } from '@/discussion/discussion';
+import type { PieceEnvoi } from '@/discussion/pieces';
 import type { Bulle } from '@/discussion/transcription';
 
 /**
@@ -41,6 +42,8 @@ class FauxCanal implements CanalDiscussion {
     if (this.etat !== 'ouvert') throw new ErreurCanal('fermé', false);
     this.requetes.push({ methode, params });
     if (methode === 'session.create') return { session_id: 'run-1', stored_session_id: 'st-1', messages: [] } as T;
+    if (methode === 'file.attach') return { attached: true, ref_text: `@file:uploads/${String(params.name)}` } as T;
+    if (methode === 'image.attach_bytes') return { attached: true } as T;
     if (methode === 'session.resume') return { session_id: 'run-1', stored_session_id: 'st-1', messages: this.historique } as T;
     if (methode === 'prompt.submit') {
       const issue = this.prochainEnvoi;
@@ -374,5 +377,59 @@ describe('questions de l’agent', () => {
     });
     canal.pousser('clarify.settled', { prompt_id: 'c1' });
     expect(resume(d.lireEtat().transcription.bulles).at(-1)).toBe('question:Quel client ?:Afrinum');
+  });
+});
+
+describe('pièces jointes', () => {
+  const photo: PieceEnvoi = { cle: 'p1', nom: 'facture.jpg', nature: 'image', mime: 'image/jpeg', uri: 'file:///f.jpg', taille: 3, base64: 'QUJD' };
+  const pdf: PieceEnvoi = { cle: 'p2', nom: 'devis.pdf', nature: 'fichier', mime: 'application/pdf', uri: 'file:///d.pdf', taille: 3, base64: 'JVBE' };
+
+  it('joint les pièces à la conversation, puis envoie le message avec les références', async () => {
+    const canal = new FauxCanal();
+    const d = new Discussion(canal, 'comptable', null, id);
+    d.demarrer();
+    await attendre();
+    d.envoyer('Range ces pièces', [photo, pdf]);
+    await attendre();
+
+    expect(canal.requetes.map((r) => r.methode)).toEqual(['session.create', 'image.attach_bytes', 'file.attach', 'prompt.submit']);
+    expect(canal.requetes[1].params).toEqual({ session_id: 'run-1', profile: 'comptable', content_base64: 'QUJD', filename: 'facture.jpg' });
+    expect(canal.requetes[2].params).toMatchObject({ name: 'devis.pdf', data_url: 'data:application/pdf;base64,JVBE' });
+    expect(canal.envois()).toEqual(['Range ces pièces\n@file:uploads/devis.pdf']);
+    const bulle = d.lireEtat().transcription.bulles[0];
+    expect(bulle).toMatchObject({ type: 'utilisateur', etat: 'envoye', pieces: [{ nom: 'facture.jpg' }, { nom: 'devis.pdf' }] });
+    expect(JSON.stringify(bulle)).not.toContain('QUJD');
+  });
+
+  it('des pièces sans texte partent avec une ligne qui les nomme', async () => {
+    const canal = new FauxCanal();
+    const d = new Discussion(canal, 'comptable', null, id);
+    d.demarrer();
+    await attendre();
+    d.envoyer('   ', [photo]);
+    await attendre();
+    expect(canal.envois()).toEqual(['Fichiers joints : facture.jpg']);
+  });
+
+  it('une pièce refusée met le message en échec, et « Renvoyer » renvoie aussi les pièces', async () => {
+    const canal = new FauxCanal();
+    const requete = canal.requete.bind(canal);
+    let refus = true;
+    canal.requete = async <T,>(m: string, p: Record<string, unknown>) =>
+      (m === 'image.attach_bytes' && refus ? ({ attached: false, message: 'trop grand' } as T) : requete<T>(m, p));
+    const d = new Discussion(canal, 'comptable', null, id);
+    d.demarrer();
+    await attendre();
+    d.envoyer('Voici', [photo]);
+    await attendre();
+    const cle = d.lireEtat().transcription.bulles[0].cle;
+    expect(d.lireEtat().transcription.bulles[0]).toMatchObject({ etat: 'echec' });
+    expect(canal.envois()).toEqual([]);
+
+    refus = false;
+    d.renvoyer(cle);
+    await attendre();
+    expect(canal.envois()).toEqual(['Voici']);
+    expect(d.lireEtat().transcription.bulles[0]).toMatchObject({ etat: 'envoye' });
   });
 });
