@@ -94,6 +94,23 @@ ils reçoivent une nouvelle organisation à leur prochaine requête, selon l'aff
     <input name="cpu" inputmode="decimal" required value="{{ reglages.cpu }}" {% if not modifiable %}disabled{% endif %}>
     <span class="aide">Mémoire et CPU s'appliquent aux cellules créées ensuite.</span>
   </label>
+  <label>Espace disque d'une cellule (ex. 10g)
+    <input name="disque" required value="{{ reglages.disque }}" {% if not modifiable %}disabled{% endif %}>
+    <span class="aide">Montré aux utilisateurs dans la page Système de leur espace (place occupée sur ce total). Il est mesuré, pas encore imposé.</span>
+  </label>
+  <label>Agents créés dans une nouvelle cellule
+    <input name="agents_depart" value="{{ (reglages.agents_depart or []) | join(' ') }}" placeholder="vide : aucun" {% if not modifiable %}disabled{% endif %}>
+    <span class="aide">Noms séparés par des espaces (minuscules, chiffres, - ou _), en plus de l'agent de base. Laissez vide : l'utilisateur crée ses propres agents.</span>
+  </label>
+  <label>Messageries masquées aux utilisateurs
+    <input name="messageries_masquees" value="{{ (reglages.messageries_masquees or []) | join(' ') }}" {% if not modifiable %}disabled{% endif %}>
+    <span class="aide">Canaux du système que la page Messageries d'un espace ne montre pas (identifiants du moteur, ex. api_server webhook). S'applique aux cellules créées ensuite.</span>
+  </label>
+  <label class="case">
+    <input type="checkbox" name="demarrer_passerelle" value="oui" {% if reglages.demarrer_passerelle %}checked{% endif %} {% if not modifiable %}disabled{% endif %}>
+    Démarrer la passerelle dès la création d'une cellule
+    <span class="aide">Sans elle, les messageries et les tâches planifiées de la nouvelle cellule restent en pause jusqu'à ce que l'utilisateur la démarre.</span>
+  </label>
   {% if modifiable %}<button type="submit">Enregistrer</button>{% endif %}
 </form>
 {% endblock %}

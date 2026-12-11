@@ -33,6 +33,22 @@
       "defaut": null
     },
     {
+      "cle": "mains.ecran_flottant",
+      "libelle": "Fenêtre flottante du navigateur du PC",
+      "aide": "Dès qu'un agent se sert du navigateur du PC, une petite vue en direct s'ouvre sur toutes les pages de Mbiling Web, Desktop et mobile. Non : la vue reste dans sa page (Centre de contrôle, Navigateur du PC).",
+      "type": "booleen",
+      "defaut": null
+    },
+    {
+      "cle": "mains.ecran_actif_secondes",
+      "libelle": "Fenêtre flottante : secondes après la dernière action",
+      "aide": "Temps pendant lequel la fenêtre reste ouverte après la dernière action de l'agent dans le navigateur. Vide : 120 secondes.",
+      "type": "entier",
+      "min": 10,
+      "max": 3600,
+      "defaut": null
+    },
+    {
       "cle": "approvals.cron_mode",
       "libelle": "Tâches planifiées : commandes à risque",
       "aide": "Personne n'est là pour confirmer pendant une tâche planifiée.",

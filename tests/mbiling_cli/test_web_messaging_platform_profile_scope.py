@@ -121,3 +121,14 @@ def test_a_platform_installed_only_in_the_target_profile_is_editable_there(clien
     assert resp.status_code == 404 and "Unknown messaging platform" in resp.text
     assert client.post("/api/messaging/platforms/workchat/test").status_code == 404
     assert "WORKCHAT_TOKEN" not in (root / ".env").read_text(encoding="utf-8")
+
+
+def test_system_channels_hidden_from_the_messaging_page_in_a_cloud_cell(client, homes, monkeypatch):
+    """MBILING_MESSAGERIES_MASQUEES (set by the orchestrator from Management) hides the system's own
+    channels from the user's messaging list; without it, every platform is listed as before."""
+    ids = {p["id"] for p in client.get("/api/messaging/platforms").json()["platforms"]}
+    assert {"api_server", "webhook", "telegram"} <= ids
+    monkeypatch.setenv("MBILING_MESSAGERIES_MASQUEES", "api_server, webhook")
+    hidden = {p["id"] for p in client.get("/api/messaging/platforms").json()["platforms"]}
+    assert "api_server" not in hidden and "webhook" not in hidden and "telegram" in hidden
+    assert hidden == ids - {"api_server", "webhook"}

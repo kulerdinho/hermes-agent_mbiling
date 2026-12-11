@@ -159,7 +159,7 @@ def orch(tmp_path):
             image="mbiling-moteur:test", reseau="mbiling_interne", domaine="exemple.test",
             donnees_hote="/srv/donnees", cellules_locales=cellules, depot_hote="/srv/depot", modele=modele,
             sauvegardes=tmp_path / "archives", env_communs={"MBILING_DASHBOARD_OIDC_ISSUER": EMETTEUR},
-            profils=["assistant"], ia={"modele": "gpt-test", "url": "https://ia.exemple/v1"},
+            ia={"modele": "gpt-test", "url": "https://ia.exemple/v1"},
             cle_ia=("OPENAI_API_KEY", "cle-de-test"), relais_jeton="jeton-relais"))
     app = creer_app(config, transport_comptes=httpx.MockTransport(comptes), transport_docker=httpx.MockTransport(docker),
                     transport_cellules=httpx.MockTransport(reseau_cellules))
@@ -170,8 +170,9 @@ def aiguiller(client, uri="/api/status", **entetes):
     return client.get("/aiguiller", headers={"X-Forwarded-Uri": uri, **entetes})
 
 
-def mettre_en_personnel(client):
-    rep = client.put("/interne/reglages", json={"affectation": "personnelle"}, headers={"Authorization": f"Bearer {JETON}"})
+def mettre_en_personnel(client, **autres):
+    rep = client.put("/interne/reglages", json={"affectation": "personnelle", **autres},
+                     headers={"Authorization": f"Bearer {JETON}"})
     assert rep.status_code == 200
 
 
@@ -191,7 +192,7 @@ def test_par_defaut_un_compte_rejoint_l_organisation_de_test(orch):
 
 def test_en_mode_personnel_un_compte_recoit_sa_cellule(orch):
     client, comptes, docker, _, app = orch
-    mettre_en_personnel(client)
+    mettre_en_personnel(client, agents_depart=["assistant"])
     rep = aiguiller(client, Authorization=f"Bearer {comptes.jeton('u-paul')}")
     alias = app.state.stockage.organisation_de("u-paul")
     assert alias.startswith("org-") and alias != "org-test"
@@ -214,11 +215,43 @@ def test_en_mode_personnel_un_compte_recoit_sa_cellule(orch):
     assert (donnees / "profiles" / "assistant" / "skins" / "mbiling.yaml").exists()
     assert ["mbiling", "profile", "create", "assistant", "--clone"] in docker.commandes
     assert ["mbiling", "-p", "assistant", "config", "set", "display.language", "fr"] in docker.commandes
+    # La passerelle (messageries, tâches planifiées) démarre d'office, pour l'agent de base et chaque agent.
+    assert ["mbiling", "gateway", "start"] in docker.commandes
+    assert ["mbiling", "-p", "assistant", "gateway", "start"] in docker.commandes
+    assert env["MBILING_CELLULE_DISQUE"] == "10g"
     assert app.state.stockage.organisation(alias)["prete"] == 1
     # La fois suivante, la cellule est prête : rien n'est recréé.
     avant = len(docker.commandes)
     assert aiguiller(client, Authorization=f"Bearer {comptes.jeton('u-paul')}").headers["X-Mbiling-Cellule"].endswith(alias)
     assert len(docker.commandes) == avant
+
+
+def test_une_nouvelle_cellule_part_vide_sans_agent_de_depart(orch):
+    """Par défaut (réglage « agents de départ » vide dans Management), seul l'agent de base existe."""
+    client, comptes, docker, _, app = orch
+    mettre_en_personnel(client)
+    aiguiller(client, Authorization=f"Bearer {comptes.jeton('u-ines')}")
+    alias = app.state.stockage.organisation_de("u-ines")
+    assert not [c for c in docker.commandes if c[1:3] == ["profile", "create"]]
+    assert not (app.state.parc.dossier(alias) / "profiles").exists() or not any((app.state.parc.dossier(alias) / "profiles").iterdir())
+    assert ["mbiling", "gateway", "start"] in docker.commandes
+    assert app.state.stockage.organisation(alias)["prete"] == 1
+
+
+def test_sans_demarrer_passerelle_elle_reste_arretee(orch):
+    client, comptes, docker, _, app = orch
+    mettre_en_personnel(client, demarrer_passerelle=False)
+    aiguiller(client, Authorization=f"Bearer {comptes.jeton('u-ines')}")
+    assert not [c for c in docker.commandes if "gateway" in c]
+
+
+@pytest.mark.parametrize("corps", [{"agents_depart": "assistant"}, {"agents_depart": ["Assistant"]},
+                                   {"agents_depart": ["default"]}, {"agents_depart": ["a", "a"]},
+                                   {"demarrer_passerelle": "oui"}, {"disque": "10t"}, {"disque": "1k"}])
+def test_reglages_des_cellules_invalides_refuses(orch, corps):
+    client, *_ = orch
+    rep = client.put("/interne/reglages", json=corps, headers={"Authorization": f"Bearer {JETON}"})
+    assert rep.status_code == 400
 
 
 def test_un_jeton_expire_aiguille_encore_mais_un_faux_jeton_non(orch):

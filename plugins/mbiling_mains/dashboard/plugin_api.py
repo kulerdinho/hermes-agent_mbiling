@@ -84,6 +84,17 @@ class Geste(BaseModel):
     touche: str = ""
 
 
+@router.get("/ecran/activite")
+async def ecran_activite(request: Request) -> dict[str, Any]:
+    """L'agent se sert-il du navigateur du PC ? Lu toutes les quelques secondes par Mbiling Web, Desktop
+    et mobile pour ouvrir la fenêtre flottante sur toutes leurs pages. Jamais 403 : une vue coupée
+    répond simplement ``actif: false``."""
+    from plugins.mbiling_mains import ecran
+    if getattr(request.state, "session", None) is None and not getattr(request.state, "token_authenticated", False):
+        raise HTTPException(status_code=401, detail="connexion requise")
+    return await asyncio.to_thread(ecran.activite)
+
+
 @router.get("/ecran/onglets")
 async def ecran_onglets(request: Request) -> dict[str, Any]:
     from plugins.mbiling_mains import ecran
@@ -104,6 +115,21 @@ async def ecran_capture(onglet: str, request: Request) -> Response:
     except (MainsIndisponibles, OSError, asyncio.TimeoutError) as exc:
         raise HTTPException(status_code=503, detail=str(exc) or "navigateur du PC injoignable") from exc
     return Response(content=image, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+@router.get("/ecran/{onglet}/image")
+async def ecran_image(onglet: str, request: Request) -> dict[str, Any]:
+    """La même capture, en JSON (base64) : pour les clients dont la porte REST ne lit que du JSON
+    (Mbiling Desktop par ``ctx.rest``, l'application mobile)."""
+    import base64
+
+    from plugins.mbiling_mains import ecran
+    _exiger_vue(request)
+    try:
+        image = await ecran.capture(onglet)
+    except (MainsIndisponibles, OSError, asyncio.TimeoutError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc) or "navigateur du PC injoignable") from exc
+    return {"type": "image/jpeg", "image": base64.b64encode(image).decode("ascii")}
 
 
 @router.post("/ecran/{onglet}/geste")

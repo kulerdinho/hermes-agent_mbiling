@@ -693,6 +693,21 @@ def get_system_stats():  # sync: FastAPI runs it on a worker (psutil.cpu_percent
         except (OSError, AttributeError):
             pass
 
+    # Mbiling cloud cell: the organisation's own capacity and use, never the server's or other
+    # organisations' (no host name, kernel, load or machine uptime).
+    from mbiling_cli.cellule_ressources import ressources_cellule
+
+    try:
+        cellule = ressources_cellule(get_process_mbiling_home())
+    except Exception:  # health: allow BLE001 -- keep the page alive on an odd cgroup
+        _log.debug("cell resources unavailable", exc_info=True)
+        cellule = None
+    if cellule:
+        for host_only in ("hostname", "load_avg", "os", "os_release", "os_version", "platform", "arch",
+                          "python_version", "python_impl", "process"):
+            info.pop(host_only, None)
+        info.update(cellule)
+
     return info
 
 

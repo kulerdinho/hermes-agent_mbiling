@@ -914,27 +914,35 @@ export default function SystemPage() {
       {/* ── Host / system stats ───────────────────────────────────── */}
       <section className="flex flex-col gap-3">
         <H2 variant="sm" className="flex items-center gap-2 text-muted-foreground">
-          <Server className="h-4 w-4" /> Machine
+          <Server className="h-4 w-4" /> {stats?.cellule ? "Votre espace" : "Machine"}
         </H2>
         <Card>
           <CardContent className="py-4">
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-y-3 gap-x-6 text-sm">
-              <div>
-                <div className="text-xs uppercase tracking-wider text-muted-foreground">Système</div>
-                <div>{stats?.os} {stats?.os_release}</div>
-              </div>
-              <div>
-                <div className="text-xs uppercase tracking-wider text-muted-foreground">Architecture</div>
-                <div>{stats?.arch}</div>
-              </div>
-              <div>
-                <div className="text-xs uppercase tracking-wider text-muted-foreground">Nom d&apos;hôte</div>
-                <div className="truncate">{stats?.hostname}</div>
-              </div>
-              <div>
-                <div className="text-xs uppercase tracking-wider text-muted-foreground">Python</div>
-                <div>{stats?.python_impl} {stats?.python_version}</div>
-              </div>
+              {!stats?.cellule && (
+                <div>
+                  <div className="text-xs uppercase tracking-wider text-muted-foreground">Système</div>
+                  <div>{stats?.os} {stats?.os_release}</div>
+                </div>
+              )}
+              {!stats?.cellule && (
+                <div>
+                  <div className="text-xs uppercase tracking-wider text-muted-foreground">Architecture</div>
+                  <div>{stats?.arch}</div>
+                </div>
+              )}
+              {!stats?.cellule && (
+                <div>
+                  <div className="text-xs uppercase tracking-wider text-muted-foreground">Nom d&apos;hôte</div>
+                  <div className="truncate">{stats?.hostname}</div>
+                </div>
+              )}
+              {!stats?.cellule && (
+                <div>
+                  <div className="text-xs uppercase tracking-wider text-muted-foreground">Python</div>
+                  <div>{stats?.python_impl} {stats?.python_version}</div>
+                </div>
+              )}
               <div>
                 <div className="text-xs uppercase tracking-wider text-muted-foreground">Mbiling</div>
                 <div className="flex items-center gap-2">
@@ -955,7 +963,7 @@ export default function SystemPage() {
                   <Cpu className="h-3 w-3" /> CPU
                 </div>
                 <div>
-                  {stats?.cpu_count ?? "—"} cœurs
+                  {stats?.cpu_count ?? "—"} {stats?.cellule ? "processeur(s) alloué(s)" : "cœurs"}
                   {typeof stats?.cpu_percent === "number"
                     ? ` · ${stats.cpu_percent.toFixed(0)}%`
                     : ""}
@@ -975,7 +983,9 @@ export default function SystemPage() {
                     <HardDrive className="h-3 w-3" /> Disque
                   </div>
                   <div>
-                    {formatBytes(stats.disk.used)} / {formatBytes(stats.disk.total)} ({stats.disk.percent}%)
+                    {stats.disk.total
+                      ? `${formatBytes(stats.disk.used)} / ${formatBytes(stats.disk.total)} (${stats.disk.percent}%)`
+                      : `${formatBytes(stats.disk.used)} occupés`}
                   </div>
                 </div>
               )}
@@ -1043,52 +1053,54 @@ export default function SystemPage() {
         </Card>
       </section>
 
-      {/* ── Portal ────────────────────────────────────────────────── */}
-      <section className="flex flex-col gap-3">
-        <H2 variant="sm" className="flex items-center gap-2 text-muted-foreground">
-          <Globe className="h-4 w-4" /> Nous Portal
-        </H2>
-        <Card>
-          <CardContent className="flex flex-col gap-3 py-4">
-            <div className="flex items-center gap-3">
-              <Badge tone={portal?.logged_in ? "success" : "secondary"}>
-                {portal?.logged_in ? "connecté" : "non connecté"}
-              </Badge>
-              {portal?.provider && (
-                <span className="text-sm text-muted-foreground">
-                  fournisseur d&apos;inférence : {portal.provider}
-                </span>
-              )}
-              <a
-                href={portal?.subscription_url || "https://portal.nousresearch.com/manage-subscription"}
-                target="_blank"
-                rel="noreferrer"
-                className="ml-auto text-xs text-primary underline"
-              >
-                Gérer l&apos;abonnement
-              </a>
-            </div>
-            {portal?.features && portal.features.length > 0 && (
-              <div className="flex flex-col gap-1 border-t border-border pt-3">
-                <span className="text-xs uppercase tracking-wider text-muted-foreground">
-                  Routage par la passerelle d&apos;outils
-                </span>
-                {portal.features.map((f) => (
-                  <div key={f.label} className="flex items-center justify-between text-sm">
-                    <span>{f.label}</span>
-                    <span className="text-muted-foreground">{f.state}</span>
-                  </div>
-                ))}
+      {/* ── Portal ────────────────────────────────────────────────── Mbiling : jamais dans une cellule */}
+      {!stats?.cellule && (
+        <section className="flex flex-col gap-3">
+          <H2 variant="sm" className="flex items-center gap-2 text-muted-foreground">
+            <Globe className="h-4 w-4" /> Nous Portal
+          </H2>
+          <Card>
+            <CardContent className="flex flex-col gap-3 py-4">
+              <div className="flex items-center gap-3">
+                <Badge tone={portal?.logged_in ? "success" : "secondary"}>
+                  {portal?.logged_in ? "connecté" : "non connecté"}
+                </Badge>
+                {portal?.provider && (
+                  <span className="text-sm text-muted-foreground">
+                    fournisseur d&apos;inférence : {portal.provider}
+                  </span>
+                )}
+                <a
+                  href={portal?.subscription_url || "https://portal.nousresearch.com/manage-subscription"}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="ml-auto text-xs text-primary underline"
+                >
+                  Gérer l&apos;abonnement
+                </a>
               </div>
-            )}
-            {!portal?.logged_in && (
-              <p className="text-xs text-muted-foreground">
-                Connectez-vous avec <span className="font-mono">mbiling portal</span>.
-              </p>
-            )}
-          </CardContent>
-        </Card>
-      </section>
+              {portal?.features && portal.features.length > 0 && (
+                <div className="flex flex-col gap-1 border-t border-border pt-3">
+                  <span className="text-xs uppercase tracking-wider text-muted-foreground">
+                    Routage par la passerelle d&apos;outils
+                  </span>
+                  {portal.features.map((f) => (
+                    <div key={f.label} className="flex items-center justify-between text-sm">
+                      <span>{f.label}</span>
+                      <span className="text-muted-foreground">{f.state}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {!portal?.logged_in && (
+                <p className="text-xs text-muted-foreground">
+                  Connectez-vous avec <span className="font-mono">mbiling portal</span>.
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        </section>
+      )}
 
       {/* ── Curator ───────────────────────────────────────────────── */}
       <section className="flex flex-col gap-3">

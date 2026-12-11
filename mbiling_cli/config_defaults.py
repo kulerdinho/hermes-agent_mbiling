@@ -992,11 +992,11 @@ DEFAULT_CONFIG = {
         "turn_isolation": False,
         "compute_host_heartbeat_secs": 15,
         "compute_host_respawn_max": 3,
-        # Token/cost analytics surfaces are hidden by default: the numbers are a local LOWER-BOUND
-        # estimate, not billing — only successful main-agent responses with a response.usage count;
-        # auxiliary calls, retries, fallbacks and cache writes are missed, so the total can be
-        # 10x-100x under the provider bill.
+        # Token/cost analytics hidden by default: a local LOWER-BOUND estimate, 10x-100x under bills.
         "show_token_analytics": False,
+        # Off-loop import warm-up of what the last run loaded (web_server_preload.py); save period s.
+        "preload_imports": True,
+        "preload_record_seconds": 300,
         # IPs / bounded CIDRs of reverse proxies trusted to supply X-Forwarded-Proto/-For. Loopback
         # always trusted; wildcards and /0 rejected (spoofing guard).
         "trusted_proxies": [],
@@ -2349,6 +2349,12 @@ DEFAULT_CONFIG = {
     "updates": {
         # Passive version/banner checks only; explicit `mbiling update --check` remains enabled.
         "check": True,
+        # A supervised gateway / dashboard (s6, systemd, launchd) restarts itself between turns once
+        # an install (extra, lazy package, plugin requirements) publishes a new dependency
+        # generation, so the package works without a manual restart. False = restart by hand.
+        "restart_after_install": True,
+        # How often (seconds) a running process checks for such an install.
+        "restart_after_install_poll_seconds": 30,
         # Pre-update backup. quick = snapshot small critical state (pairing JSONs, cron jobs,
         # config.yaml, .env, auth.json, profile DBs) into <MBILING_HOME>/state-snapshots/, skipping
         # files >1 GiB; restore via ``/snapshot``. full = quick PLUS a ``mbiling backup`` zip in

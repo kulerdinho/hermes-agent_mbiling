@@ -47,7 +47,6 @@ class ConfigCellules:
     modele: Path                 # serveur/cellule (modèle de configuration et thèmes), monté en lecture
     sauvegardes: Path            # archives des cellules supprimées
     env_communs: dict[str, str]  # connexion (OIDC / basique), Relais, terminal imposé…
-    profils: list[str] = field(default_factory=list)
     ia: dict[str, str] = field(default_factory=dict)       # modele, url, secours, vision
     cle_ia: tuple[str, str] | None = None                  # (variable, valeur)
     relais_jeton: str = ""
@@ -260,7 +259,9 @@ class Parc:
         jeton = self.stockage.jeton(alias) or ""
         env = {**self.config.env_communs, "MBILING_ORGANISATION": alias, "MBILING_DASHBOARD": "1",
                "MBILING_DASHBOARD_SESSION_TOKEN": jeton, "MBILING_DASHBOARD_PUBLIC_URL": f"https://{self.config.domaine}",
-               "MBILING_MANAGED_DIR": DOSSIER_GERE}
+               "MBILING_MANAGED_DIR": DOSSIER_GERE,
+               "MBILING_CELLULE_DISQUE": str(r.get("disque", "")),
+               "MBILING_MESSAGERIES_MASQUEES": ",".join(r.get("messageries_masquees") or [])}
         return {
             "Image": self.config.image, "Cmd": ["sleep", "infinity"],
             "Env": [f"{k}={v}" for k, v in env.items()],
@@ -401,9 +402,13 @@ class Parc:
             self._ecrire(fichier, "\n".join(lignes) + "\n", 0o600)
 
     def _installer(self, alias: str, conteneur: str) -> None:
-        """Premier démarrage, comme installer.sh : profils, secrets des profils, thème et langue."""
+        """Premier démarrage, comme installer.sh : agents de départ (réglage « agents_depart » de
+        Management, vide par défaut), secrets, thème et langue, puis la passerelle si
+        « demarrer_passerelle » (sans elle, messageries et tâches planifiées restent en pause)."""
         moteur = dict(utilisateur="mbiling", env=["HOME=/opt/data"])
-        for profil in self.config.profils:
+        r = self.reglages()
+        agents = [str(a) for a in r.get("agents_depart") or []]
+        for profil in agents:
             if not (self.dossier(alias) / "profiles" / profil).exists():
                 self._exiger(conteneur, ["mbiling", "profile", "create", profil, "--clone"], **moteur)
         self._ecrire_secrets(alias)
@@ -413,12 +418,17 @@ class Parc:
                 cible = dest / "skins" / theme.name
                 self._ecrire(cible, theme.read_text(encoding="utf-8"), 0o644)
                 _chown(cible.parent)
-        for profil in [""] + self.config.profils:
+        for profil in [""] + agents:
             option = ["-p", profil] if profil else []
             for reglage, valeur in (("display.skin", "mbiling"), ("display.language", "fr")):
                 self._exiger(conteneur, ["mbiling", *option, "config", "set", reglage, valeur], **moteur)
         if self.config.env_communs.get("MBILING_DASHBOARD_OIDC_ISSUER"):
             self._exiger(conteneur, ["mbiling", "config", "set", "dashboard.oauth.idp_hint.param", "kc_idp_hint"], **moteur)
+        if r.get("demarrer_passerelle", True):
+            # L'état voulu (« running ») est gardé dans les données : la passerelle repart aux réveils.
+            for profil in [""] + agents:
+                option = ["-p", profil] if profil else []
+                self._exiger(conteneur, ["mbiling", *option, "gateway", "start"], **moteur)
 
     def _exiger(self, conteneur: str, commande: list[str], *, utilisateur: str, env: list[str]) -> None:
         code, sortie = self.docker.executer(conteneur, commande, utilisateur=utilisateur, env=env)

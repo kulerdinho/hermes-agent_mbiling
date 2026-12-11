@@ -1245,6 +1245,17 @@ def _on_server_started(
         from mbiling_cli.web_server_skew_exit import start_code_skew_watchdog
 
         start_code_skew_watchdog(server)
+    # A supervised dashboard (the container's s6 service) reloads newly installed dependencies by
+    # restarting itself between turns; its supervisor brings it straight back.
+    from mbiling_cli.web_server_dependency_exit import arm_dependency_restart
+
+    _best_effort("dependency restart watchdog", lambda: arm_dependency_restart(server))
+    # Import off the loop what the first page views would otherwise import on it (a cold start on
+    # a swapping host stalled every request for minutes).
+    from mbiling_cli.web_server_preload import arm_preload
+    from mbiling_constants import get_mbiling_home
+
+    _best_effort("dashboard import preload", lambda: arm_preload(Path(get_mbiling_home())))
     if getattr(app.state, "ssh_isolated_clients", None) is not None and ssh_lock_path and _SSH_OWNER_NONCE:
         # A reconnect that cannot prove this pid is its own drops the lock without signalling us
         # and spawns a new nonce (#132034); retire (between turns) once the lock names that spawn.

@@ -6,16 +6,23 @@
  * Speaks the gateway's hosted-room JSON-RPC (groups.list / create / context / log / send /
  * state) over /api/ws, like the Desktop's bot rooms; the thread is refreshed by polling the
  * room log from the last seen sequence number.
+ * The composer has the same voice tools as the Discussion page: dictation, and a voice call in
+ * which each agent's answer is read aloud as it comes, in that agent's voice.
  */
-import { ArrowUp, Check, Copy, Loader2, Plus, Reply, Share2, Square, UsersRound, Volume2, X } from "lucide-react";
+import { Archive, ArrowLeft, ArrowUp, AudioLines, Loader2, Plus, Reply, UsersRound, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Markdown } from "@/components/Markdown";
+import { ActionsMessage, citationDe } from "@/components/mbiling/ActionsMessage";
+import { AppelVocal, type Reponse as ReponseAppel } from "@/components/mbiling/AppelVocal";
+import { BoutonDictee } from "@/components/mbiling/BoutonDictee";
+import { MenuElement } from "@/components/mbiling/MenuElement";
 import { RechercheListe, correspond } from "@/components/mbiling/RechercheListe";
 import { api } from "@/lib/api";
 import type { ProfileInfo } from "@/lib/api";
 import { GatewayClient } from "@/lib/gatewayClient";
 import { ilYa } from "@/lib/mbiling-activite";
+import { voixDisponible } from "@/lib/mbiling-voix";
 import { cn } from "@/lib/utils";
 
 interface Membre {
@@ -30,6 +37,7 @@ interface Salon {
   name: string;
   members: Membre[];
   updated_at: number;
+  archived_at?: number | null;
 }
 
 interface Evenement {
@@ -40,6 +48,9 @@ interface Evenement {
   payload: Record<string, unknown>;
   created_at: number;
 }
+
+/** The user's own voice settings (speech recognition, listening thresholds): the main agent's. */
+const PROFIL_VOIX = "default";
 
 const COULEURS = ["#e3ad6a", "#60a5fa", "#34d399", "#c084fc", "#f472b6", "#2dd4bf", "#fb923c"];
 const INTERVALLE_MS = 1500;
@@ -91,88 +102,6 @@ interface Reponse {
   nom: string;
   citation: string;
   fil?: string;
-}
-
-/** Plain text for copying / reading aloud (Markdown marks removed). */
-function textePlat(md: string): string {
-  return md
-    .replace(/```[\s\S]*?```/g, " ")
-    .replace(/[*_`#>~]/g, "")
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-    .trim();
-}
-
-/** First non-empty line, shortened: the quote of a reply. */
-const citationDe = (texte: string) => {
-  const l = textePlat(texte).split("\n").map((x) => x.trim()).find(Boolean) ?? "";
-  return l.length > 140 ? `${l.slice(0, 140)}…` : l;
-};
-
-/** Hover actions under a message: reply (agents only), copy, listen, share. */
-function ActionsMessage({ texte, repondre }: { texte: string; repondre?: () => void }) {
-  const [copie, setCopie] = useState(false);
-  const [lecture, setLecture] = useState(false);
-  const peutLire = typeof window !== "undefined" && "speechSynthesis" in window;
-  const bouton =
-    "flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-raised hover:text-foreground";
-
-  const copier = async () => {
-    try {
-      await navigator.clipboard.writeText(textePlat(texte));
-      setCopie(true);
-      window.setTimeout(() => setCopie(false), 1500);
-    } catch {
-      /* clipboard refused by the browser */
-    }
-  };
-  const ecouter = () => {
-    if (lecture) {
-      window.speechSynthesis.cancel();
-      setLecture(false);
-      return;
-    }
-    const u = new SpeechSynthesisUtterance(textePlat(texte));
-    u.lang = "fr-FR";
-    u.onend = () => setLecture(false);
-    u.onerror = () => setLecture(false);
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(u);
-    setLecture(true);
-  };
-  const partager = async () => {
-    if (typeof navigator.share === "function") {
-      await navigator.share({ text: textePlat(texte) }).catch(() => undefined);
-      return;
-    }
-    await copier();
-  };
-
-  return (
-    <div className="mt-1 flex items-center gap-0.5 opacity-0 transition-opacity group-hover/message:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
-      {repondre && (
-        <button type="button" className={bouton} onClick={repondre} title="Répondre" aria-label="Répondre">
-          <Reply className="h-3.5 w-3.5" />
-        </button>
-      )}
-      <button type="button" className={bouton} onClick={() => void copier()} title={copie ? "Copié" : "Copier"} aria-label="Copier">
-        {copie ? <Check className="h-3.5 w-3.5" style={{ color: "var(--mb-ok)" }} /> : <Copy className="h-3.5 w-3.5" />}
-      </button>
-      {peutLire && (
-        <button
-          type="button"
-          className={bouton}
-          onClick={ecouter}
-          title={lecture ? "Arrêter la lecture" : "Écouter"}
-          aria-label={lecture ? "Arrêter la lecture" : "Écouter"}
-        >
-          {lecture ? <Square className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
-        </button>
-      )}
-      <button type="button" className={bouton} onClick={() => void partager()} title="Partager" aria-label="Partager">
-        <Share2 className="h-3.5 w-3.5" />
-      </button>
-    </div>
-  );
 }
 
 const estHumain = (e: Evenement) => ["user", "human", "viewer", "owner"].includes(e.actor?.kind);
@@ -301,7 +230,12 @@ export default function GroupesPage() {
   const [saisie, setSaisie] = useState("");
   const [creation, setCreation] = useState(false);
   const [filtre, setFiltre] = useState("");
+  // The list shows the archived groups instead of the current ones.
+  const [vueArchives, setVueArchives] = useState(false);
   const [reponse, setReponse] = useState<Reponse | null>(null);
+  // Voice call in progress: the composer is replaced by the call bar.
+  const [appel, setAppel] = useState(false);
+  const voix = useMemo(voixDisponible, []);
   const saisieRef = useRef<HTMLTextAreaElement>(null);
   const curseur = useRef(0);
   const finRef = useRef<HTMLDivElement>(null);
@@ -316,12 +250,12 @@ export default function GroupesPage() {
 
   const chargerSalons = useCallback(async () => {
     try {
-      const r = await requete<{ rooms: Salon[] }>("groups.list", { limit: 100 });
+      const r = await requete<{ rooms: Salon[] }>("groups.list", { limit: 100, archived: vueArchives ? "only" : "exclude" });
       setSalons(r.rooms ?? []);
     } catch (e) {
       setErreur(`Les groupes n'ont pas pu être chargés : ${e instanceof Error ? e.message : String(e)}`);
     }
-  }, [requete]);
+  }, [requete, vueArchives]);
 
   useEffect(() => {
     const gw = new GatewayClient();
@@ -354,6 +288,7 @@ export default function GroupesPage() {
     setActivite([]);
     setReponse(null);
     setSujet("");
+    setAppel(false);
     requete<{ context?: { purpose?: string } | null }>("groups.state", { room_id: choisi })
       .then((s) => vivant && setSujet(s.context?.purpose ?? ""))
       .catch(() => undefined);
@@ -423,10 +358,27 @@ export default function GroupesPage() {
     setChoisi(r.room.room_id);
   };
 
-  const envoyer = async () => {
-    const texte = saisie.trim();
-    if (!texte || !choisi) return;
-    setSaisie("");
+  // The « … » menu of a row. Archiving or deleting the open group closes it (it leaves this list).
+  const actionsSalon = (s: Salon) => ({
+    renommer: async (nom: string) => {
+      await requete("groups.rename", { room_id: s.room_id, event_id: uuid(), name: nom });
+      await chargerSalons();
+    },
+    archiver: async (archive: boolean) => {
+      await requete("groups.archive", { room_id: s.room_id, archived: archive });
+      if (choisi === s.room_id) setChoisi(null);
+      await chargerSalons();
+    },
+    supprimer: async () => {
+      await requete("groups.disband", { room_id: s.room_id });
+      if (choisi === s.room_id) setChoisi(null);
+      await chargerSalons();
+    },
+  });
+
+  /** Post one user message to the open group; false when it could not be sent. */
+  const envoyerTexte = async (texte: string): Promise<boolean> => {
+    if (!texte || !choisi) return false;
     const id = uuid();
     // A reply continues the answered message's thread; the @handle in the text targets the agent.
     const fil = reponse?.fil ?? id;
@@ -444,12 +396,58 @@ export default function GroupesPage() {
     try {
       await requete("groups.send", { room_id: choisi, event_id: id, payload: { text: texte, thread_id: fil } });
       lireMaintenant.current();
+      return true;
     } catch (e) {
       setEvenements((anciens) => anciens.filter((a) => a.seq !== echo.seq));
-      setSaisie(texte);
       setErreur(`Le message n'a pas pu être envoyé : ${e instanceof Error ? e.message : String(e)}`);
+      return false;
     }
   };
+
+  const envoyer = async () => {
+    const texte = saisie.trim();
+    if (!texte || !choisi) return;
+    setSaisie("");
+    if (!(await envoyerTexte(texte))) setSaisie(texte);
+  };
+
+  const ajouterDictee = (texte: string) => {
+    setSaisie((s) => (s.trim() ? `${s.trimEnd()} ${texte}` : texte));
+    saisieRef.current?.focus();
+  };
+
+  const arreterGroupe = () => {
+    if (!choisi) return;
+    requete("groups.stop", { room_id: choisi }).catch((e: unknown) =>
+      setErreur(`Le groupe n'a pas pu être arrêté : ${e instanceof Error ? e.message : String(e)}`),
+    );
+  };
+
+  // The agents are on the latest user message until the room marks its discussion settled or
+  // bounded (room.activity), or a stop is requested after it; a message still being sent counts.
+  const discussionEnCours = useMemo(() => {
+    if (evenements.some((e) => e.seq < 0)) return true;
+    const derniere = [...evenements].reverse().find((e) => e.kind === "message.user");
+    if (!derniere) return false;
+    return !evenements.some(
+      (e) =>
+        (e.kind === "room.activity" && e.payload?.discussion_event_id === derniere.event_id) ||
+        (e.kind === "room.stop_requested" && e.seq > derniere.seq),
+    );
+  }, [evenements]);
+  const occupe = discussionEnCours || enCours.length > 0;
+
+  // What the call reads aloud: each agent message, introduced by its author, in its author's voice.
+  const reponsesAppel = useMemo<ReponseAppel[]>(
+    () =>
+      evenements
+        .filter((e) => e.seq > 0 && e.kind === "message.member" && texteEvenement(e) && texteEvenement(e).trim() !== "(pass)")
+        .map((e) => {
+          const nom = e.actor.display_name || nomAgent(e.actor.profile || e.actor.id, agents);
+          return { cle: e.event_id, texte: `${nom}. ${texteEvenement(e)}`, profil: e.actor.profile || undefined, nom };
+        }),
+    [evenements, agents],
+  );
 
   const salon = salons.find((s) => s.room_id === choisi);
 
@@ -507,7 +505,7 @@ export default function GroupesPage() {
       {/* Groupes */}
       <aside className="mb-card hidden w-72 shrink-0 flex-col p-3 lg:flex">
         <div className="mb-2 flex items-center justify-between px-1">
-          <span className="text-[13.5px] font-semibold">Groupes</span>
+          <span className="text-[13.5px] font-semibold">{vueArchives ? "Groupes archivés" : "Groupes"}</span>
           <button
             type="button"
             onClick={() => setCreation(true)}
@@ -524,29 +522,48 @@ export default function GroupesPage() {
           {salons
             .filter((s) => correspond(`${s.name} ${s.members.map((m) => m.display_name || nomAgent(m.profile, agents)).join(" ")}`, filtre))
             .map((s) => (
-            <li key={s.room_id}>
-              <button
-                type="button"
-                onClick={() => setChoisi(s.room_id)}
-                className={cn(
-                  "flex w-full flex-col rounded-lg px-2 py-2 text-left transition-colors hover:bg-raised",
-                  choisi === s.room_id && "bg-raised",
-                )}
-              >
+            <li
+              key={s.room_id}
+              className={cn(
+                "group/ligne flex items-center gap-1 rounded-lg pr-1 transition-colors hover:bg-raised",
+                choisi === s.room_id && "bg-raised",
+              )}
+            >
+              <button type="button" onClick={() => setChoisi(s.room_id)} className="flex min-w-0 flex-1 flex-col px-2 py-2 text-left">
                 <span className="truncate text-[13px] text-foreground">{s.name}</span>
                 <span className="text-[11.5px] text-muted-foreground">
                   {s.members.length} agents · {ilYa(s.updated_at)}
                 </span>
               </button>
+              <MenuElement
+                nature="groupe"
+                nom={s.name}
+                archive={vueArchives}
+                className="opacity-0 group-hover/ligne:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100"
+                {...actionsSalon(s)}
+              />
             </li>
           ))}
           {filtre && salons.length > 0 && !salons.some((s) => correspond(`${s.name} ${s.members.map((m) => m.display_name || nomAgent(m.profile, agents)).join(" ")}`, filtre)) && (
             <li className="px-2 py-3 text-sm text-muted-foreground">Aucun groupe ne correspond.</li>
           )}
           {connecte && salons.length === 0 && (
-            <li className="px-2 py-3 text-sm text-muted-foreground">Aucun groupe. Créez-en un avec le bouton « + ».</li>
+            <li className="px-2 py-3 text-sm text-muted-foreground">
+              {vueArchives ? "Aucun groupe archivé." : "Aucun groupe. Créez-en un avec le bouton « + »."}
+            </li>
           )}
         </ul>
+        <button
+          type="button"
+          onClick={() => {
+            setVueArchives((v) => !v);
+            setChoisi(null);
+          }}
+          className="mt-2 flex items-center gap-2 rounded-lg px-2 py-2 text-[12.5px] text-muted-foreground transition-colors hover:bg-raised hover:text-foreground"
+        >
+          {vueArchives ? <ArrowLeft className="h-3.5 w-3.5" /> : <Archive className="h-3.5 w-3.5" />}
+          {vueArchives ? "Retour aux groupes" : "Groupes archivés"}
+        </button>
       </aside>
 
       {/* Fil du groupe */}
@@ -690,6 +707,18 @@ export default function GroupesPage() {
                 </>
               )}
             </div>
+            {appel ? (
+              <AppelVocal
+                profil={PROFIL_VOIX}
+                envoyer={async (texte) => void (await envoyerTexte(texte))}
+                occupe={occupe}
+                reponses={reponsesAppel}
+                lireAuFil
+                libelleAttente="Les agents réfléchissent…"
+                interrompreAgent={arreterGroupe}
+                raccrocher={() => setAppel(false)}
+              />
+            ) : (
             <div className="relative rounded-2xl border border-border bg-card shadow-sm focus-within:border-[var(--mb-accent)]">
               {/* « @… » suggestions: pick the agent to address. */}
               {suggestions.length > 0 && (
@@ -767,17 +796,38 @@ export default function GroupesPage() {
                 placeholder="Écrivez au groupe… (@ pour viser un agent, Entrée pour envoyer)"
                 className="min-w-0 flex-1 resize-none border-0 bg-transparent p-1 text-[14px] text-foreground shadow-none outline-none focus-visible:shadow-none"
               />
-              <button
-                type="button"
-                onClick={() => void envoyer()}
-                disabled={!saisie.trim()}
-                aria-label="Envoyer au groupe"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--mb-accent)] text-[var(--mb-accent-fg)] transition-opacity disabled:opacity-40"
-              >
-                <ArrowUp className="h-4 w-4" strokeWidth={2.4} />
-              </button>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {voix && (
+                  <>
+                    <BoutonDictee profil={PROFIL_VOIX} desactive={!connecte} ajouter={ajouterDictee} signalerErreur={setErreur} />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErreur(null);
+                        setAppel(true);
+                      }}
+                      disabled={!connecte}
+                      aria-label="Appel vocal avec le groupe"
+                      title="Appel vocal avec le groupe"
+                      className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-raised hover:text-foreground disabled:opacity-40"
+                    >
+                      <AudioLines className="h-[18px] w-[18px]" />
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void envoyer()}
+                  disabled={!saisie.trim()}
+                  aria-label="Envoyer au groupe"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--mb-accent)] text-[var(--mb-accent-fg)] transition-opacity disabled:opacity-40"
+                >
+                  <ArrowUp className="h-4 w-4" strokeWidth={2.4} />
+                </button>
+              </div>
               </div>
             </div>
+            )}
           </div>
         )}
       </section>

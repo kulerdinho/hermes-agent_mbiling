@@ -76,6 +76,25 @@
       a.appendChild(img); a.appendChild(b); marque.appendChild(a);
     }
 
+    // Emblème Mbiling au-dessus de la question, et une ligne d'accueil en dessous (page de connexion).
+    var titre = document.getElementById("kc-page-title");
+    if (titre && script) {
+      var embleme = document.createElement("div");
+      embleme.className = "mbiling-embleme"; embleme.setAttribute("aria-hidden", "true");
+      var anneau = document.createElement("span"); anneau.className = "anneau";
+      var disque = document.createElement("span"); disque.className = "disque";
+      var image = document.createElement("img");
+      image.src = script.replace(/\/js\/mbiling\.js.*$/, "/img/mbiling-80.png"); image.alt = ""; image.width = 44; image.height = 44;
+      disque.appendChild(image); embleme.appendChild(anneau); embleme.appendChild(disque);
+      titre.parentNode.insertBefore(embleme, titre);
+      if (document.getElementById("kc-form-login")) {
+        var accueil = document.createElement("p");
+        accueil.className = "mbiling-accueil";
+        accueil.textContent = racine.getAttribute("data-mbiling-accueil") || "Vos agents Mbiling vous attendent.";
+        titre.parentNode.insertBefore(accueil, titre.nextSibling);
+      }
+    }
+
     // Google et les autres fournisseurs : toujours en pleine page.
     var sociaux = document.querySelectorAll("#kc-social-providers a");
     for (var i = 0; i < sociaux.length; i++) sociaux[i].target = "_top";

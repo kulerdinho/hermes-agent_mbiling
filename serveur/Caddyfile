@@ -24,6 +24,11 @@
 		not header_regexp session Cookie (^|;\s*)(__Host-|__Secure-)?mbiling_session_at=
 	}
 	handle @visiteur {
+		# « / » change selon le cookie (accueil du site ou Mbiling Web) : le navigateur doit la
+		# redemander à chaque fois. Sans cela il réaffichait l'accueil en cache juste après la
+		# connexion, au lieu d'ouvrir Mbiling Web.
+		header Cache-Control "no-cache"
+		header Vary Cookie
 		root * /srv/site
 		rewrite * /index.html
 		file_server

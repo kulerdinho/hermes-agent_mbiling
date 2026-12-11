@@ -120,9 +120,19 @@ def test_reveiller_et_regler_s_inscrivent_au_journal(ecran):
     assert refus.status_code == 400 and "entre 5 et 1440" in refus.text
     ok = client.post("/management/cellules/reglages", data={"csrf": jeton, "veille_minutes": "15", "cellules_actives_max": "3",
                                                             "demarrage_secondes": "40", "memoire": "768m", "cpu": "1",
-                                                            "affectation": "personnelle", "organisation_defaut": "org-test"})
+                                                            "affectation": "personnelle", "organisation_defaut": "org-test",
+                                                            "disque": "20g", "agents_depart": "assistant, veille",
+                                                            "demarrer_passerelle": "oui"})
     assert ok.status_code == 200 and orch.reglages["affectation"] == "personnelle"
-    assert journal(base)[-2:] == ["cellule réveillée", "réglages des cellules modifiés"]
+    assert orch.reglages["agents_depart"] == ["assistant", "veille"] and orch.reglages["demarrer_passerelle"] is True
+    assert orch.reglages["disque"] == "20g"
+    # Case décochée et champ vidé : aucun agent de départ, passerelle laissée à l'utilisateur.
+    client.post("/management/cellules/reglages", data={"csrf": jeton, "veille_minutes": "15", "cellules_actives_max": "3",
+                                                      "demarrage_secondes": "40", "memoire": "768m", "cpu": "1", "disque": "20g",
+                                                      "affectation": "personnelle", "organisation_defaut": "org-test",
+                                                      "agents_depart": ""})
+    assert orch.reglages["agents_depart"] == [] and orch.reglages["demarrer_passerelle"] is False
+    assert journal(base)[-3:] == ["cellule réveillée", "réglages des cellules modifiés", "réglages des cellules modifiés"]
 
 
 def test_supprimer_demande_le_nom_de_la_cellule(ecran):

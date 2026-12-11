@@ -108,3 +108,95 @@ def test_gestes_refuses():
 def test_vue_coupee_par_la_console():
     assert ecran.vue_permise({}) is True
     assert ecran.vue_permise({"mains": {"vue_navigateur": False}}) is False
+
+
+def test_image_en_json_pour_desktop_et_mobile(monkeypatch):
+    """La route /ecran/{onglet}/image rend la capture en base64 ; sans connexion, 401 ;
+    vue coupée par l'organisation, 403."""
+    from types import SimpleNamespace
+
+    from fastapi import HTTPException
+
+    from plugins.mbiling_mains.dashboard import plugin_api
+
+    async def fausse_capture(onglet):
+        assert onglet == "P1"
+        return b"JPEG"
+
+    monkeypatch.setattr(ecran, "capture", fausse_capture)
+    monkeypatch.setattr(ecran, "vue_permise", lambda config=None: True)
+    connecte = SimpleNamespace(state=SimpleNamespace(session=object()))
+    corps = asyncio.run(plugin_api.ecran_image("P1", connecte))
+    assert corps == {"type": "image/jpeg", "image": base64.b64encode(b"JPEG").decode()}
+
+    anonyme = SimpleNamespace(state=SimpleNamespace())
+    with pytest.raises(HTTPException) as refus:
+        asyncio.run(plugin_api.ecran_image("P1", anonyme))
+    assert refus.value.status_code == 401
+
+    monkeypatch.setattr(ecran, "vue_permise", lambda config=None: False)
+    with pytest.raises(HTTPException) as coupee:
+        asyncio.run(plugin_api.ecran_image("P1", connecte))
+    assert coupee.value.status_code == 403
+
+
+def test_activite_du_navigateur_pour_la_fenetre_flottante(tmp_path):
+    """Chaque outil browser_* note l'heure ; la fenêtre reste ouverte le délai réglé dans la Console, et
+    une pause plus longue ouvre une nouvelle série (une fenêtre fermée se rouvre alors)."""
+    fichier = tmp_path / "activite.json"
+    assert ecran.activite(chemin=fichier, config={})["actif"] is False
+
+    ecran.noter_activite("browser_navigate", maintenant=1000.0, chemin=fichier, config={})
+    ecran.noter_activite("browser_click", maintenant=1030.0, chemin=fichier, config={})
+    etat = ecran.activite(maintenant=1100.0, chemin=fichier, config={})
+    assert etat == {"actif": True, "vue": True, "flottant": True, "debut": 1000.0, "derniere": 1030.0,
+                    "outil": "browser_click"}
+    assert ecran.activite(maintenant=1030.0 + ecran.ACTIF_SECONDES_DEFAUT + 1, chemin=fichier, config={})["actif"] is False
+
+    ecran.noter_activite("browser_type", maintenant=2000.0, chemin=fichier, config={})
+    assert ecran.activite(maintenant=2001.0, chemin=fichier, config={})["debut"] == 2000.0
+
+    courte = {"mains": {"ecran_actif_secondes": 30}}
+    assert ecran.activite(maintenant=2040.0, chemin=fichier, config=courte)["actif"] is False
+    assert ecran.actif_secondes({"mains": {"ecran_actif_secondes": 5}}) == ecran.ACTIF_SECONDES_BORNES[0]
+    assert ecran.actif_secondes({"mains": {"ecran_actif_secondes": True}}) == ecran.ACTIF_SECONDES_DEFAUT
+
+    coupee = ecran.activite(maintenant=2001.0, chemin=fichier, config={"mains": {"vue_navigateur": False}})
+    assert coupee["actif"] is False and coupee["vue"] is False and coupee["debut"] is None
+    sans_fenetre = ecran.activite(maintenant=2001.0, chemin=fichier, config={"mains": {"ecran_flottant": False}})
+    assert sans_fenetre["actif"] is True and sans_fenetre["flottant"] is False
+
+    fichier.write_text("pas du json", encoding="utf-8")
+    assert ecran.activite(chemin=fichier, config={})["actif"] is False
+
+
+def test_crochet_des_outils_du_navigateur(monkeypatch):
+    """Le crochet ne note que les outils browser_*, et ne bloque jamais l'outil même si le disque refuse."""
+    notes: list[str] = []
+    monkeypatch.setattr(ecran, "noter_activite", lambda outil, **_: notes.append(outil))
+    assert ecran.avant_outil_navigateur(tool_name="terminal", args={}) is None
+    assert ecran.avant_outil_navigateur(tool_name="browser_navigate", args={"url": "https://exemple.fr"}) is None
+    assert notes == ["browser_navigate"]
+
+    def refus(outil, **_):
+        raise OSError("disque plein")
+
+    monkeypatch.setattr(ecran, "noter_activite", refus)
+    assert ecran.avant_outil_navigateur(tool_name="browser_click") is None
+
+
+def test_route_activite(monkeypatch):
+    """/ecran/activite : 401 sans connexion, sinon l'état de la cellule (jamais 403)."""
+    from types import SimpleNamespace
+
+    from fastapi import HTTPException
+
+    from plugins.mbiling_mains.dashboard import plugin_api
+
+    monkeypatch.setattr(ecran, "activite", lambda: {"actif": False, "vue": False, "flottant": True,
+                                                    "debut": None, "derniere": None, "outil": ""})
+    connecte = SimpleNamespace(state=SimpleNamespace(session=object()))
+    assert asyncio.run(plugin_api.ecran_activite(connecte))["vue"] is False
+    with pytest.raises(HTTPException) as refus:
+        asyncio.run(plugin_api.ecran_activite(SimpleNamespace(state=SimpleNamespace())))
+    assert refus.value.status_code == 401
