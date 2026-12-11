@@ -992,11 +992,11 @@ DEFAULT_CONFIG = {
         "turn_isolation": False,
         "compute_host_heartbeat_secs": 15,
         "compute_host_respawn_max": 3,
-        # Token/cost analytics surfaces are hidden by default: the numbers are a local LOWER-BOUND
-        # estimate, not billing — only successful main-agent responses with a response.usage count;
-        # auxiliary calls, retries, fallbacks and cache writes are missed, so the total can be
-        # 10x-100x under the provider bill.
+        # Token/cost analytics hidden by default: a local LOWER-BOUND estimate, 10x-100x under bills.
         "show_token_analytics": False,
+        # Off-loop import warm-up of what the last run loaded (web_server_preload.py); save period s.
+        "preload_imports": True,
+        "preload_record_seconds": 300,
         # IPs / bounded CIDRs of reverse proxies trusted to supply X-Forwarded-Proto/-For. Loopback
         # always trusted; wildcards and /0 rejected (spoofing guard).
         "trusted_proxies": [],
