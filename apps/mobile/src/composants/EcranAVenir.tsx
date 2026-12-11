@@ -13,10 +13,12 @@ type Props = {
   titreTexte?: string;
   /** Élément affiché à droite du titre (ex. bouton des réglages). */
   action?: ReactNode;
+  /** Contenu déjà disponible, affiché au-dessus de la carte « Bientôt disponible ». */
+  contenu?: ReactNode;
 };
 
 /** Écran d'onglet encore vide : titre, phrase d'explication, pastille « Bientôt disponible ». */
-export function EcranAVenir({ titre, description, titreTexte, action }: Props) {
+export function EcranAVenir({ titre, description, titreTexte, action, contenu }: Props) {
   const c = usePalette();
   const marges = useSafeAreaInsets();
   return (
@@ -27,6 +29,7 @@ export function EcranAVenir({ titre, description, titreTexte, action }: Props) {
         </Text>
         {action}
       </View>
+      {contenu}
       <View style={[styles.carte, { backgroundColor: c.surface, borderColor: c.bordure }]}>
         <Text style={[styles.description, { color: c.texteDoux }]}>{t(description)}</Text>
         <View style={[styles.pastille, { borderColor: c.bordure }]}>

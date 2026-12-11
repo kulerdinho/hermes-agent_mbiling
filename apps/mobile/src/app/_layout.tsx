@@ -67,6 +67,7 @@ function Navigation() {
           <Stack.Screen name="(onglets)" />
           <Stack.Screen name="reglages" options={{ presentation: 'modal' }} />
           <Stack.Screen name="discussion/[profil]/[session]" />
+          <Stack.Screen name="navigateur" />
         </Stack.Protected>
         <Stack.Protected guard={!connecte}>
           <Stack.Screen name="connexion" />
