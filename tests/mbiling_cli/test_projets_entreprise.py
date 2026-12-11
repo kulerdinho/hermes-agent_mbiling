@@ -218,3 +218,22 @@ def test_le_script_planifie_pilote_les_projets_en_cours(conn, cat, room_db, tmp_
     assert capsys.readouterr().out == ""  # rien à signaler : exécution silencieuse
     assert stockage.projet(conn, projet_id)["sante"] == "en_danger"
     assert context.room_context(room_db, room_id=ROOM_ID)["project_id"] == projet_id
+
+
+# ------------------------------------------------------------------------------------------ documents
+
+def test_un_agent_lit_un_document_par_morceaux_et_un_gros_fichier_est_refuse(conn, cat):
+    from mbiling_cli.projets import documents
+
+    projet_id = _projet(conn, cat)
+    texte = "ligne de contrat\n" * 3000
+    doc = documents.ajouter(conn, cat, projet_id, nom="../../contrat.txt", donnees=texte.encode(), auteur="kule")
+    assert doc["nom"] == "contrat.txt" and documents.chemin(conn, doc["id"]).is_file()
+    premier = documents.lire(conn, doc["id"], longueur=1000)
+    assert len(premier["texte"]) == 1000 and premier["suite"] == 1000
+    dernier = documents.lire(conn, doc["id"], debut=premier["total"] - 10)
+    assert dernier["suite"] is None
+
+    petit = construire({"documents": {"taille_max_mo": 0}})
+    with pytest.raises(ProjetError, match="trop gros"):
+        documents.ajouter(conn, petit, projet_id, nom="gros.txt", donnees=b"x", auteur="kule")

@@ -17,7 +17,7 @@ import sqlite3
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from mbiling_cli.projets import garde_fous, registre, stockage
+from mbiling_cli.projets import documents, garde_fous, registre, stockage
 from mbiling_cli.projets.catalogue import Catalogue, CatalogueError
 
 _LIMITE_EXIGENCES = 60
@@ -74,6 +74,7 @@ def carnet(conn: sqlite3.Connection, projet_id: str) -> str:
             "SELECT id, statut FROM amendements WHERE projet_id=? AND statut IN ('soumis','analyse')", (projet_id,))]:
         lignes.append("Amendements en attente : " + ", ".join(f"{a['id']} ({a['statut']})" for a in attente))
     lignes += registre.resume(conn, projet_id)
+    lignes += documents.lignes_carnet(conn, projet_id)
     if lecons := stockage.lecons(conn, p["gabarit_id"], limite=5):
         lignes.append("Leçons des projets précédents du même type :")
         lignes += [f"  - {lecon['texte'][:300]}" for lecon in lecons]

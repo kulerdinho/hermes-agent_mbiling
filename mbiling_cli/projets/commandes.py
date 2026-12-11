@@ -179,6 +179,28 @@ def executer(args: argparse.Namespace) -> int:
                 return _sortie(pilote.cycle(conn, catalogue, args.projet, aujourdhui=jour, room_db_path=_room_db(),
                                             publier_point=not args.sans_point))
             return _sortie(pilote.cycle_tous(conn, catalogue, aujourdhui=jour, room_db_path=_room_db()))
+        if action == "document":
+            from mbiling_cli.projets import documents
+
+            if args.operation == "ajouter":
+                fichier = Path(args.fichier or "")
+                if not fichier.is_file():
+                    raise stockage.ProjetError("--fichier : chemin d'un fichier existant")
+                return _sortie(documents.ajouter(conn, catalogue, args.cible, nom=fichier.name,
+                                                 donnees=fichier.read_bytes(), auteur=args.par or "cli",
+                                                 categorie=args.categorie, description=args.description))
+            if args.operation == "liste":
+                return _sortie(documents.lister(conn, args.cible, tous=args.tous))
+            if args.operation == "lire":
+                lu = documents.lire(conn, args.cible, debut=args.debut)
+                if args.json:
+                    return _sortie(lu)
+                print(lu["texte"])
+                if lu["suite"] is not None:
+                    print(f"\n[… suite : mbiling projets document lire {lu['id']} --debut {lu['suite']}]")
+                return 0
+            documents.retirer(conn, args.cible, auteur=args.par or "cli")
+            return _sortie({"retire": args.cible})
         if action == "planifier":
             from mbiling_cli.projets import planification
 
@@ -281,6 +303,14 @@ def ajouter_commandes(subparsers: argparse._SubParsersAction) -> argparse.Argume
     c = cmd("pilote", "cycle du pilote automatique (un projet, ou tous les projets en cours)", par=False)
     c.add_argument("projet", nargs="?"); c.add_argument("--jour", default="")
     c.add_argument("--sans-point", action="store_true", help="ne pas publier le point d'avancement")
+    c = cmd("document", "bibliothèque de documents : ajouter, liste, lire, retirer", par=False)
+    c.add_argument("operation", choices=("ajouter", "liste", "lire", "retirer"))
+    c.add_argument("cible", help="projet (ajouter, liste) ou document (lire, retirer)")
+    c.add_argument("--fichier", default=""); c.add_argument("--categorie", default="")
+    c.add_argument("--description", default=""); c.add_argument("--par", default="")
+    c.add_argument("--debut", type=int, default=0, help="lire : reprendre à ce caractère")
+    c.add_argument("--tous", action="store_true", help="liste : versions remplacées et retraits compris")
+    c.add_argument("--json", action="store_true", help="lire : sortie JSON (texte, suite, total)")
     c = cmd("planifier", "installer (ou arrêter) le pilote automatique planifié de la cellule", par=False)
     c.add_argument("--horaire", default="", help="horaire cron ; par défaut celui du catalogue (pilote_auto)")
     c.add_argument("--arreter", action="store_true")

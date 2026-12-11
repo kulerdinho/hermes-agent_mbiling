@@ -9,7 +9,7 @@ import { AlertTriangle, CheckCircle2, CircleDot, FolderKanban, Loader2, Play, Pl
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 
-import { fetchJSON } from "@/lib/api";
+import { authedFetch, fetchJSON } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 // ------------------------------------------------------------------------------------------- types
@@ -89,6 +89,19 @@ interface FicheProjet extends Omit<ResumeProjet, "membres" | "sante_calculee" | 
   registre: EntreeRegistre[];
   sante_detail: { sante: string; raisons: string[]; jours_restants: number | null };
   carnet: string;
+  documents: DocumentProjet[];
+  categories_documents: string[];
+}
+interface DocumentProjet {
+  id: string;
+  nom: string;
+  categorie: string;
+  description: string;
+  version: number;
+  taille: number;
+  lecture: string;
+  apercu: string;
+  ajoute_par: string;
 }
 interface GroupeDisponible {
   room_id: string;
@@ -348,7 +361,7 @@ function Portefeuille({
 
 // ----------------------------------------------------------------------------------------- fiche
 
-const ONGLETS = ["Vue d'ensemble", "Équipe", "Cahier des charges", "Amendements", "Groupes", "Carnet"] as const;
+const ONGLETS = ["Vue d'ensemble", "Équipe", "Cahier des charges", "Amendements", "Groupes", "Documents", "Carnet"] as const;
 type Onglet = (typeof ONGLETS)[number];
 
 function FicheProjetVue({
@@ -482,6 +495,7 @@ function FicheProjetVue({
       )}
       {onglet === "Amendements" && <Amendements fiche={fiche} agir={agir} />}
       {onglet === "Groupes" && <Groupes fiche={fiche} catalogue={catalogue} agir={agir} />}
+      {onglet === "Documents" && <Documents fiche={fiche} agir={agir} />}
       {onglet === "Carnet" && (
         <Panneau titre="Carnet du projet (ce que lisent les agents)">
           <pre className="whitespace-pre-wrap font-sans text-[13px] text-foreground">{fiche.carnet}</pre>
@@ -908,6 +922,101 @@ function Groupes({ fiche, catalogue, agir }: { fiche: FicheProjet; catalogue: Ca
             }
           >
             Rattacher et publier la charte
+          </button>
+        </div>
+      </Panneau>
+    </div>
+  );
+}
+
+const LECTURES: Record<string, string> = {
+  texte: "lu par les agents",
+  image: "image",
+  non_lu: "format non lu",
+  erreur: "texte non extrait",
+};
+
+function taille(octets: number): string {
+  if (octets < 1024) return `${octets} o`;
+  if (octets < 1024 * 1024) return `${Math.round(octets / 1024)} Ko`;
+  return `${(octets / 1024 / 1024).toFixed(1)} Mo`;
+}
+
+async function telecharger(d: DocumentProjet) {
+  const reponse = await authedFetch(`/api/projets/documents/${encodeURIComponent(d.id)}/fichier`);
+  if (!reponse.ok) return;
+  const adresse = URL.createObjectURL(await reponse.blob());
+  const lien = document.createElement("a");
+  lien.href = adresse;
+  lien.download = d.nom;
+  lien.click();
+  setTimeout(() => URL.revokeObjectURL(adresse), 10_000);
+}
+
+function Documents({ fiche, agir }: { fiche: FicheProjet; agir: (fn: () => Promise<unknown>) => void }) {
+  const [fichiers, setFichiers] = useState<File[]>([]);
+  const [categorie, setCategorie] = useState("");
+  const [description, setDescription] = useState("");
+  const [saisie, setSaisie] = useState(0);
+
+  const deposer = () =>
+    agir(async () => {
+      for (const f of fichiers) {
+        const corps = new FormData();
+        corps.append("fichier", f);
+        corps.append("categorie", categorie);
+        corps.append("description", description);
+        await fetchJSON(`/api/projets/${encodeURIComponent(fiche.id)}/documents`, { method: "POST", body: corps });
+      }
+      setFichiers([]);
+      setDescription("");
+      setSaisie((n) => n + 1);
+    });
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Panneau titre={`Bibliothèque (${fiche.documents.length})`}>
+        {fiche.documents.length === 0 && <p className="text-muted-foreground">Aucun document. Déposez le cahier des charges, les maquettes, les pièces du client…</p>}
+        <ul className="flex flex-col divide-y divide-border">
+          {fiche.documents.map((d) => (
+            <li key={d.id} className="flex items-start justify-between gap-3 py-2">
+              <div className="min-w-0">
+                <button type="button" className="font-medium text-foreground hover:underline" onClick={() => telecharger(d)}>
+                  {d.nom}
+                </button>
+                {d.version > 1 && <span className="ml-1.5 text-xs text-muted-foreground">v{d.version}</span>}
+                <p className="text-xs text-muted-foreground">
+                  {[d.categorie, taille(d.taille), LECTURES[d.lecture] ?? d.lecture, d.ajoute_par && `par ${d.ajoute_par}`].filter(Boolean).join(" · ")}
+                </p>
+                {d.description && <p className="text-xs text-muted-foreground">{d.description}</p>}
+                {d.apercu && <p className="truncate text-xs text-muted-foreground/80">{d.apercu}</p>}
+              </div>
+              <button type="button" className="mb-btn-ghost text-xs" onClick={() => agir(() => envoyer(`/api/projets/documents/${encodeURIComponent(d.id)}`, "DELETE"))}>
+                Retirer
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Panneau>
+      <Panneau titre="Déposer des documents">
+        <p className="mb-2 text-xs text-muted-foreground">
+          Les agents du projet voient la liste dans leur carnet et lisent le texte des fichiers (texte, Word, Excel ; PDF quand le lecteur est installé) pour citer leurs sources. Déposer un fichier du même nom crée une nouvelle version sans effacer l'ancienne.
+        </p>
+        <div className="flex flex-col gap-3">
+          <input key={saisie} type="file" multiple className="text-[13px]" onChange={(e) => setFichiers(Array.from(e.target.files ?? []))} />
+          <Champ libelle="Catégorie">
+            <input className={SAISIE} list="projets-categories" value={categorie} onChange={(e) => setCategorie(e.target.value)} />
+            <datalist id="projets-categories">
+              {fiche.categories_documents.map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
+          </Champ>
+          <Champ libelle="Description (facultatif)">
+            <input className={SAISIE} value={description} onChange={(e) => setDescription(e.target.value)} />
+          </Champ>
+          <button type="button" className="mb-btn-accent self-start" disabled={fichiers.length === 0} onClick={deposer}>
+            <Plus className="h-4 w-4" /> Déposer {fichiers.length > 1 ? `${fichiers.length} fichiers` : ""}
           </button>
         </div>
       </Panneau>

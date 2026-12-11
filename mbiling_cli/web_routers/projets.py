@@ -13,10 +13,11 @@ from contextlib import contextmanager
 from datetime import date
 from typing import Any, Iterator, Optional
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from mbiling_cli.projets import amendements, charte, pilote, planification, stockage
+from mbiling_cli.projets import amendements, charte, documents, pilote, planification, stockage
 from mbiling_cli.projets.catalogue import CatalogueError, charger_catalogue
 
 router = APIRouter()
@@ -119,7 +120,7 @@ def groupes_disponibles() -> dict:
 def voir(projet_id: str, request: Request) -> dict:
     with _magasin() as conn:
         p = _visible(conn, projet_id, _acteur(request))
-        p.pop("gabarit", None)
+        gabarit = p.pop("gabarit", None) or {}
         return {
             **p,
             "membres": stockage.membres(conn, projet_id),
@@ -134,6 +135,8 @@ def voir(projet_id: str, request: Request) -> dict:
             "registre": stockage.registre(conn, projet_id),
             "sante_detail": pilote.evaluer_sante(conn, charger_catalogue(), projet_id, aujourdhui=date.today()),
             "carnet": charte.carnet(conn, projet_id),
+            "documents": documents.lister(conn, projet_id),
+            "categories_documents": list(gabarit.get("documents_types") or []),
         }
 
 
@@ -343,4 +346,51 @@ def clore(projet_id: str, entree_id: int, request: Request) -> dict:
     with _magasin() as conn:
         _visible(conn, projet_id, _acteur(request))
         stockage.clore_entree(conn, projet_id, entree_id, _acteur(request))
+        return {"ok": True}
+
+
+# ------------------------------------------------------------------------------------- documents
+
+@router.post("/api/projets/{projet_id}/documents")
+async def deposer_document(projet_id: str, request: Request, fichier: UploadFile = File(...),
+                           categorie: str = Form(""), description: str = Form("")) -> dict:
+    cat = charger_catalogue()
+    limite = documents.reglages(cat)["taille_max_mo"] * 1024 * 1024
+    donnees = await fichier.read(limite + 1)
+    with _magasin() as conn:
+        _visible(conn, projet_id, _acteur(request))
+        if len(donnees) > limite:
+            raise stockage.ProjetError(f"document trop gros : {limite // (1024 * 1024)} Mo au plus")
+        return documents.ajouter(conn, cat, projet_id, nom=fichier.filename or "document", donnees=donnees,
+                                 auteur=_acteur(request), categorie=categorie, description=description)
+
+
+def _document_visible(conn, document_id: str, request: Request) -> dict[str, Any]:
+    fiche = documents.document(conn, document_id)
+    _visible(conn, fiche["projet_id"], _acteur(request))
+    return fiche
+
+
+@router.get("/api/projets/documents/{document_id}/fichier")
+def telecharger_document(document_id: str, request: Request):
+    with _magasin() as conn:
+        fiche = _document_visible(conn, document_id, request)
+        chemin = documents.chemin(conn, document_id)
+    if not chemin.is_file():
+        raise HTTPException(status_code=404, detail="fichier introuvable")
+    return FileResponse(chemin, filename=fiche["nom"])
+
+
+@router.get("/api/projets/documents/{document_id}/texte")
+def lire_document(document_id: str, request: Request, debut: int = 0) -> dict:
+    with _magasin() as conn:
+        _document_visible(conn, document_id, request)
+        return documents.lire(conn, document_id, debut=debut)
+
+
+@router.delete("/api/projets/documents/{document_id}")
+def retirer_document(document_id: str, request: Request) -> dict:
+    with _magasin() as conn:
+        _document_visible(conn, document_id, request)
+        documents.retirer(conn, document_id, auteur=_acteur(request))
         return {"ok": True}

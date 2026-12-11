@@ -1,5 +1,5 @@
 {
-  "_note": "Valeurs de départ de Mbiling Projets. Rien ici n'est figé : la clé « projets.catalogue » de config.yaml (réglage géré poussé par Management, ou réglage de l'organisation) complète ou remplace chaque élément par son identifiant ; un élément {\"id\": ..., \"retire\": true} le retire. Les textes sont donnés tels quels aux agents. « pilotage » : seuils du pilote automatique (un gabarit peut avoir les siens) ; « revue_obligatoire » d'un gabarit : pas de livrable validé sans revue croisée conforme. « pilote_auto » : le pilote planifié de la cellule (horaire cron, actif ou non).",
+  "_note": "Valeurs de départ de Mbiling Projets. Rien ici n'est figé : la clé « projets.catalogue » de config.yaml (réglage géré poussé par Management, ou réglage de l'organisation) complète ou remplace chaque élément par son identifiant ; un élément {\"id\": ..., \"retire\": true} le retire. Les textes sont donnés tels quels aux agents. « pilotage » : seuils du pilote automatique (un gabarit peut avoir les siens) ; « revue_obligatoire » d'un gabarit : pas de livrable validé sans revue croisée conforme. « pilote_auto » : le pilote planifié de la cellule (horaire cron, actif ou non). « documents » : limites de la bibliothèque de documents (taille d'un fichier, texte gardé pour les agents).",
   "version": 1,
   "pilotage": {
     "jours_alerte_fin": 14,
@@ -10,6 +10,11 @@
   "pilote_auto": {
     "actif": true,
     "horaire": "0 7 * * *"
+  },
+  "documents": {
+    "taille_max_mo": 50,
+    "texte_max_caracteres": 200000,
+    "apercu_caracteres": 160
   },
   "niveaux_action": [
     {

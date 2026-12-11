@@ -163,6 +163,26 @@ CREATE TABLE IF NOT EXISTS lecons (
     cree_le      REAL NOT NULL,
     UNIQUE (gabarit_id, texte)
 );
+-- Bibliothèque de documents du projet (cahier, maquettes, plaintes, relevés…) : le fichier est rangé à côté de
+-- la base ; son texte extrait permet aux agents de le lire et de le citer. Une nouvelle version d'un même nom
+-- remplace l'ancienne sans l'effacer.
+CREATE TABLE IF NOT EXISTS documents (
+    id           TEXT PRIMARY KEY,
+    projet_id    TEXT NOT NULL,
+    nom          TEXT NOT NULL,
+    categorie    TEXT NOT NULL DEFAULT '',
+    description  TEXT NOT NULL DEFAULT '',
+    version      INTEGER NOT NULL DEFAULT 1,
+    fichier      TEXT NOT NULL,
+    taille       INTEGER NOT NULL,
+    sha256       TEXT NOT NULL,
+    texte        TEXT NOT NULL DEFAULT '',
+    lecture      TEXT NOT NULL DEFAULT '',
+    etat         TEXT NOT NULL DEFAULT 'actuel',
+    ajoute_par   TEXT NOT NULL,
+    ajoute_le    REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_documents_projet ON documents(projet_id, etat);
 CREATE INDEX IF NOT EXISTS idx_membres_membre ON membres(membre_id);
 CREATE INDEX IF NOT EXISTS idx_registre_projet ON registre(projet_id, statut);
 CREATE INDEX IF NOT EXISTS idx_journal_projet ON journal(projet_id, id);

@@ -80,3 +80,38 @@ def test_un_projet_confidentiel_reste_cache_aux_autres_comptes(client):
     client.qui["compte"] = "autre"
     assert client.get("/api/projets").json()["projets"] == []
     assert client.get(f"/api/projets/{projet_id}").status_code == 404
+
+
+def test_bibliotheque_de_documents(client, tmp_path):
+    projet_id = client.post("/api/projets", json={"nom": "Portail Atlas", "gabarit_id": "dev_logiciel"}).json()["id"]
+    envoi = client.post(f"/api/projets/{projet_id}/documents",
+                        files={"fichier": ("cahier.md", b"# Cahier\nE1 : connexion par mot de passe\n", "text/markdown")},
+                        data={"categorie": "cahier des charges", "description": "version du client"})
+    assert envoi.status_code == 200, envoi.text
+    doc = envoi.json()
+    assert doc["version"] == 1 and doc["lecture"] == "texte" and "connexion" in doc["apercu"]
+
+    nouvelle = client.post(f"/api/projets/{projet_id}/documents",
+                           files={"fichier": ("cahier.md", b"# Cahier v2\nE1 : connexion par SMS\n", "text/markdown")}).json()
+    assert nouvelle["version"] == 2
+    fiche = client.get(f"/api/projets/{projet_id}").json()
+    assert [d["id"] for d in fiche["documents"]] == [nouvelle["id"]]
+    assert "cahier des charges" in fiche["categories_documents"]
+    assert nouvelle["id"] in fiche["carnet"] and "mbiling projets document lire" in fiche["carnet"]
+
+    assert "SMS" in client.get(f"/api/projets/documents/{nouvelle['id']}/texte").json()["texte"]
+    assert client.get(f"/api/projets/documents/{nouvelle['id']}/fichier").content.startswith(b"# Cahier v2")
+
+    image = client.post(f"/api/projets/{projet_id}/documents",
+                        files={"fichier": ("maquette.png", b"\x89PNG\r\n", "image/png")}).json()
+    assert image["lecture"] == "image"
+
+    assert client.delete(f"/api/projets/documents/{image['id']}").status_code == 200
+    assert [d["nom"] for d in client.get(f"/api/projets/{projet_id}").json()["documents"]] == ["cahier.md"]
+
+    client.qui["compte"] = "autre"
+    confidentiel = client.post("/api/projets", json={"nom": "Dossier", "gabarit_id": "cabinet_avocats"}).json()["id"]
+    piece = client.post(f"/api/projets/{confidentiel}/documents",
+                        files={"fichier": ("plainte.txt", b"Plainte de M. X", "text/plain")}).json()
+    client.qui["compte"] = "kule"
+    assert client.get(f"/api/projets/documents/{piece['id']}/texte").status_code == 404
