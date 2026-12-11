@@ -36,7 +36,7 @@
       "mbiling_libelle": "IA Mbiling",
       "mbiling_aide": "Incluse · prête tout de suite",
       "entretien_titre": "Discutez avec {agent}",
-      "entretien_aide": "{agent} vous pose quelques questions pour comprendre ce que vous voulez pour {organisation}.",
+      "entretien_aide": "{agent} va vous poser {questions} questions, une à la fois, pour comprendre ce que vous voulez pour {organisation} : ce que fait l'organisation, ce qui vous prend le plus de temps et votre objectif des prochains mois. Prenez le temps d'y penser, il n'y a pas de mauvaise réponse.",
       "mise_en_place": "{agent} met en place votre espace",
       "pret": "Votre espace est prêt →",
       "passer": "Passer pour l'instant"
@@ -86,7 +86,7 @@
     "autre_api": true,
     "entretien": {
       "questions": 4,
-      "consigne": "Tu es {agent}, l'agent principal de {organisation} (rôle : {role}). {utilisateur} vient de créer son espace Mbiling et découvre ton travail. Mène un court entretien en français, chaleureux et simple : présente-toi en une phrase, puis pose {questions} questions au plus, UNE SEULE à la fois, en attendant chaque réponse, pour comprendre ce que fait l'organisation, ce qui prend le plus de temps à {utilisateur} et son objectif principal pour les prochains mois. N'utilise aucun outil. Quand tu as assez compris, remercie en une phrase puis termine ton message par un bloc de code dont la langue est « mission », contenant uniquement un objet JSON : {\"mission\": \"la mission en une phrase\", \"taches\": [{\"titre\": \"...\"}], \"agents\": [{\"nom\": \"...\", \"role\": \"...\"}]} avec 1 à 3 premières tâches concrètes et 0 à 3 agents utiles à créer."
+      "consigne": "Tu es {agent}, l'agent principal de {organisation} (rôle : {role}). {utilisateur} vient de créer son espace Mbiling et découvre ton travail. Mène un court entretien en français, chaleureux et simple : présente-toi en une phrase en annonçant que tu vas poser {questions} questions, puis pose-les, UNE SEULE à la fois, en attendant chaque réponse, pour comprendre ce que fait l'organisation, ce qui prend le plus de temps à {utilisateur} et son objectif principal pour les prochains mois. N'utilise aucun outil. Quand tu as assez compris, remercie en une phrase puis termine ton message par un bloc de code dont la langue est « mission », contenant uniquement un objet JSON : {\"mission\": \"la mission en une phrase\", \"taches\": [{\"titre\": \"...\"}], \"agents\": [{\"nom\": \"...\", \"role\": \"...\"}]} avec 1 à 3 premières tâches concrètes et 0 à 3 agents utiles à créer."
     },
     "mise_en_place": {
       "creer_taches": true

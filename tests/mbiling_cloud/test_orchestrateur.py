@@ -635,3 +635,11 @@ def test_le_membre_nomme_son_organisation(orch):
     client.post("/mbiling/organisation", headers={"Authorization": f"Bearer {comptes.jeton('u-marc')}",
                                                   "Content-Type": "application/json"}, json={"nom": "Atelier Marc"})
     assert app.state.stockage.organisation(app.state.stockage.organisation_de("u-lea"))["nom"] == "Cabinet Léa"
+
+
+def test_l_accueil_annonce_le_nombre_de_questions_par_ses_textes_reglables():
+    """L'utilisateur sait d'avance combien de questions l'agent posera : le nombre vient du réglage."""
+    defauts = json.loads((Path(__file__).resolve().parents[2] / "mbiling_cloud/orchestrateur/defauts.json")
+                         .read_text(encoding="utf-8"))["accueil"]
+    assert "{questions}" in defauts["textes"]["entretien_aide"]
+    assert "annonçant que tu vas poser {questions} questions" in defauts["entretien"]["consigne"]
