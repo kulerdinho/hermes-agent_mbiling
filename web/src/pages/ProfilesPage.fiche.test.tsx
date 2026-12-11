@@ -9,10 +9,11 @@ const alter = {
   name: "default", path: "/opt/data", is_default: true, model: null, provider: null, has_env: true,
   skill_count: 0, gateway_running: true, description: "CEO", display_name: "Alter", has_alias: false,
 };
+const liste = vi.hoisted(() => ({ profils: [] as unknown[] }));
 const suivi = { ...alter, name: "suivi", is_default: false, description: "Suivi client", display_name: "FollowUp" };
 vi.mock("@/lib/api", () => ({
   api: {
-    getProfiles: () => Promise.resolve({ profiles: [alter, suivi] }),
+    getProfiles: () => Promise.resolve({ profiles: liste.profils }),
     getActiveProfile: () => Promise.resolve({ active: "default", current: "default" }),
   },
   fetchJSON: appels.fetchJSON,
@@ -61,6 +62,7 @@ beforeEach(() => {
     return Promise.resolve({});
   });
   stockage.clear();
+  liste.profils = [alter, suivi];
   conteneur = document.createElement("div");
   document.body.append(conteneur);
   root = createRoot(conteneur);
@@ -102,6 +104,14 @@ it("deux agents : l'organigramme s'affiche, un clic sur une carte ouvre la page 
     [...conteneur.querySelectorAll<HTMLButtonElement>(".eq-carte")].find((b) => b.textContent?.includes("FollowUp"))!.click();
   });
   expect(conteneur.querySelector("[data-ici]")?.textContent).toBe("/profiles/suivi");
+});
+
+it("un seul agent : l'organigramme s'affiche quand même, avec les agents proposés", async () => {
+  liste.profils = [alter];
+  await rendre("/profiles");
+  expect(conteneur.querySelector(".eq-orga")).not.toBeNull();
+  expect(conteneur.textContent).toContain("+ Prospero");
+  expect(conteneur.textContent).toContain("Ajouter dans l'équipe");
 });
 
 it("la bascule « Liste » garde la liste de cartes et le choix est retenu", async () => {
