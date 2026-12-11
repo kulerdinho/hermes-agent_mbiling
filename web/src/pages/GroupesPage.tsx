@@ -8,6 +8,9 @@
  * room log from the last seen sequence number.
  * The composer has the same voice tools as the Discussion page: dictation, and a voice call in
  * which each agent's answer is read aloud as it comes, in that agent's voice.
+ * Files (photo, image, PDF, Excel, video, audio…) are joined with the paperclip, a paste or a
+ * drop: each one is uploaded to the room at once (groups.attachment.upload) and leaves with the
+ * message; the agents receive them, and anyone in the room can download them back.
  */
 import { Archive, ArrowLeft, ArrowUp, AudioLines, Loader2, Plus, Reply, UsersRound, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -17,11 +20,13 @@ import { ActionsMessage, citationDe } from "@/components/mbiling/ActionsMessage"
 import { AppelVocal, type Reponse as ReponseAppel } from "@/components/mbiling/AppelVocal";
 import { BoutonDictee } from "@/components/mbiling/BoutonDictee";
 import { MenuElement } from "@/components/mbiling/MenuElement";
+import { BoutonJoindre, PucePiece, fichiersDe } from "@/components/mbiling/PiecesJointes";
 import { RechercheListe, correspond } from "@/components/mbiling/RechercheListe";
 import { api } from "@/lib/api";
 import type { ProfileInfo } from "@/lib/api";
 import { GatewayClient } from "@/lib/gatewayClient";
 import { ilYa } from "@/lib/mbiling-activite";
+import { enregistrer, lireBase64, naturePiece, versBlob, type NaturePiece } from "@/lib/mbiling-pieces-jointes";
 import { voixDisponible } from "@/lib/mbiling-voix";
 import { cn } from "@/lib/utils";
 
@@ -75,6 +80,35 @@ function texteEvenement(e: Evenement): string {
   }
   return "";
 }
+
+/** A file of a room message, as the room records it. */
+interface Joint {
+  attachment_id: string;
+  kind: NaturePiece;
+  name: string;
+  mime: string;
+  size: number;
+}
+
+/** A file joined in the composer: uploading, ready (its room record), or refused. */
+interface PieceGroupe {
+  cle: string;
+  nom: string;
+  nature: NaturePiece;
+  mime: string;
+  taille: number;
+  apercu?: string;
+  joint?: Joint;
+  erreur?: string;
+}
+
+function jointsDe(e: Evenement): Joint[] {
+  const a = e.payload?.attachments;
+  return Array.isArray(a) ? (a as Joint[]).filter((x) => x && typeof x.attachment_id === "string") : [];
+}
+
+/** Same message (a local echo and its room event): same text and same files. */
+const signature = (e: Evenement) => `${texteEvenement(e)}\u0000${jointsDe(e).map((j) => j.attachment_id).join(",")}`;
 
 interface Activite {
   member_id: string;
@@ -236,6 +270,12 @@ export default function GroupesPage() {
   // Voice call in progress: the composer is replaced by the call bar.
   const [appel, setAppel] = useState(false);
   const voix = useMemo(voixDisponible, []);
+  // Files joined to the message being written (uploaded to the room as soon as they are chosen).
+  const [pieces, setPieces] = useState<PieceGroupe[]>([]);
+  const [depot, setDepot] = useState(false);
+  // Thumbnails of the room's images, by file id (loaded once, kept while the page lives).
+  const [apercus, setApercus] = useState<Record<string, string>>({});
+  const apercusDemandes = useRef(new Set<string>());
   const saisieRef = useRef<HTMLTextAreaElement>(null);
   const curseur = useRef(0);
   const finRef = useRef<HTMLDivElement>(null);
@@ -289,6 +329,7 @@ export default function GroupesPage() {
     setReponse(null);
     setSujet("");
     setAppel(false);
+    setPieces([]);
     requete<{ context?: { purpose?: string } | null }>("groups.state", { room_id: choisi })
       .then((s) => vivant && setSujet(s.context?.purpose ?? ""))
       .catch(() => undefined);
@@ -316,7 +357,7 @@ export default function GroupesPage() {
               const nouveaux = r.events.filter((e) => !anciens.some((a) => a.seq === e.seq));
               // A real event replaces its local echo (same text, sent from here).
               const restants = anciens.filter(
-                (a) => a.seq > 0 || !nouveaux.some((n) => estHumain(n) && texteEvenement(n) === texteEvenement(a)),
+                (a) => a.seq > 0 || !nouveaux.some((n) => estHumain(n) && signature(n) === signature(a)),
               );
               return [...restants, ...nouveaux];
             });
@@ -377,8 +418,8 @@ export default function GroupesPage() {
   });
 
   /** Post one user message to the open group; false when it could not be sent. */
-  const envoyerTexte = async (texte: string): Promise<boolean> => {
-    if (!texte || !choisi) return false;
+  const envoyerTexte = async (texte: string, joints: Joint[] = []): Promise<boolean> => {
+    if ((!texte && joints.length === 0) || !choisi) return false;
     const id = uuid();
     // A reply continues the answered message's thread; the @handle in the text targets the agent.
     const fil = reponse?.fil ?? id;
@@ -389,12 +430,16 @@ export default function GroupesPage() {
       event_id: `local:${id}`,
       kind: "message.user",
       actor: { kind: "user", id: "local" },
-      payload: { text: texte, thread_id: fil },
+      payload: { text: texte, thread_id: fil, ...(joints.length ? { attachments: joints } : {}) },
       created_at: Date.now() / 1000,
     };
     setEvenements((anciens) => [...anciens, echo]);
     try {
-      await requete("groups.send", { room_id: choisi, event_id: id, payload: { text: texte, thread_id: fil } });
+      await requete("groups.send", {
+        room_id: choisi,
+        event_id: id,
+        payload: { text: texte, thread_id: fil, ...(joints.length ? { attachments: joints } : {}) },
+      });
       lireMaintenant.current();
       return true;
     } catch (e) {
@@ -404,11 +449,87 @@ export default function GroupesPage() {
     }
   };
 
+  const envoiPieces = pieces.some((p) => !p.joint && !p.erreur);
+  const prets = pieces.filter((p) => p.joint);
+
   const envoyer = async () => {
     const texte = saisie.trim();
-    if (!texte || !choisi) return;
+    if ((!texte && prets.length === 0) || !choisi || envoiPieces) return;
+    const joints = prets.map((p) => p.joint!);
+    const gardees = pieces;
     setSaisie("");
-    if (!(await envoyerTexte(texte))) setSaisie(texte);
+    setPieces([]);
+    if (!(await envoyerTexte(texte, joints))) {
+      setSaisie(texte);
+      setPieces(gardees);
+    }
+  };
+
+  /** Uploads each chosen file to the open room; it can leave with the message once uploaded. */
+  const ajouterPieces = (fichiers: File[]) => {
+    const salonId = choisi;
+    if (!salonId || fichiers.length === 0) return;
+    const nouvelles = fichiers.map((f, i): PieceGroupe & { fichier: File } => {
+      const nature = naturePiece(f);
+      return {
+        cle: `pj${Date.now()}-${i}`,
+        nom: f.name,
+        nature,
+        mime: f.type || "application/octet-stream",
+        taille: f.size,
+        apercu: nature === "image" ? URL.createObjectURL(f) : undefined,
+        fichier: f,
+      };
+    });
+    setPieces((p) => [...p, ...nouvelles.map(({ fichier: _f, ...piece }) => piece)]);
+    window.setTimeout(() => saisieRef.current?.focus(), 0);
+    void (async () => {
+      for (const n of nouvelles) {
+        try {
+          const r = await requete<Joint>("groups.attachment.upload", {
+            room_id: salonId,
+            upload_id: uuid(),
+            kind: n.nature,
+            name: n.nom,
+            mime: n.mime,
+            data_base64: await lireBase64(n.fichier),
+          });
+          // The receipt has storage details; the message carries only the file's record.
+          const joint: Joint = { attachment_id: r.attachment_id, kind: r.kind, name: r.name, mime: r.mime, size: r.size };
+          if (n.apercu) {
+            apercusDemandes.current.add(joint.attachment_id);
+            setApercus((a) => ({ ...a, [joint.attachment_id]: n.apercu! }));
+          }
+          setPieces((p) => p.map((x) => (x.cle === n.cle ? { ...x, joint } : x)));
+        } catch (e) {
+          const message = e instanceof Error ? e.message : String(e);
+          setPieces((p) => p.map((x) => (x.cle === n.cle ? { ...x, erreur: message } : x)));
+          setErreur(`Le fichier « ${n.nom} » n'a pas pu être joint : ${message}`);
+        }
+      }
+    })();
+  };
+
+  /** Reads one file of a room message back from the room. */
+  const lireJoint = useCallback(
+    async (e: Evenement, j: Joint) => {
+      if (!choisi) throw new Error("aucun groupe");
+      const r = await requete<{ data_base64: string; name?: string; mime?: string }>("groups.attachment.download", {
+        room_id: choisi,
+        event_id: e.event_id,
+        attachment_id: j.attachment_id,
+      });
+      return { base64: r.data_base64, nom: r.name || j.name, mime: r.mime || j.mime };
+    },
+    [choisi, requete],
+  );
+
+  const telecharger = (e: Evenement, j: Joint) => {
+    lireJoint(e, j)
+      .then((f) => enregistrer(f.base64, f.nom, f.mime))
+      .catch((err: unknown) =>
+        setErreur(`« ${j.name} » n'a pas pu être téléchargé : ${err instanceof Error ? err.message : String(err)}`),
+      );
   };
 
   const ajouterDictee = (texte: string) => {
@@ -498,7 +619,51 @@ export default function GroupesPage() {
     (salon?.members ?? []).forEach((mb, i) => m.set(mb.profile || mb.member_id || String(i), COULEURS[i % COULEURS.length]));
     return m;
   }, [salon]);
-  const messages = evenements.filter((e) => texteEvenement(e));
+  const messages = evenements.filter((e) => texteEvenement(e) || jointsDe(e).length > 0);
+
+  // The images of the room's messages show as thumbnails: each one is read once from the room.
+  useEffect(() => {
+    for (const e of evenements) {
+      if (e.seq <= 0) continue;
+      for (const j of jointsDe(e)) {
+        if (j.kind !== "image" || apercusDemandes.current.has(j.attachment_id)) continue;
+        apercusDemandes.current.add(j.attachment_id);
+        lireJoint(e, j)
+          .then((f) => setApercus((a) => ({ ...a, [j.attachment_id]: URL.createObjectURL(versBlob(f.base64, f.mime)) })))
+          .catch(() => apercusDemandes.current.delete(j.attachment_id));
+      }
+    }
+  }, [evenements, lireJoint]);
+
+  /** The files of a message: images as thumbnails, the others as chips; all downloadable. */
+  const fichiersMessage = (e: Evenement, aDroite: boolean) => {
+    const joints = jointsDe(e);
+    if (joints.length === 0) return null;
+    return (
+      <div className={cn("flex max-w-[80%] flex-wrap gap-1.5", aDroite && "justify-end")} aria-label="Fichiers joints">
+        {joints.map((j) => {
+          const apercu = apercus[j.attachment_id];
+          return apercu ? (
+            <button
+              key={j.attachment_id}
+              type="button"
+              onClick={() => e.seq > 0 && telecharger(e, j)}
+              title={`${j.name} — télécharger`}
+              className="overflow-hidden rounded-xl border border-border"
+            >
+              <img src={apercu} alt={j.name} className="max-h-48 max-w-[240px] object-cover" />
+            </button>
+          ) : (
+            <PucePiece
+              key={j.attachment_id}
+              piece={{ nom: j.name, nature: j.kind, mime: j.mime, taille: j.size }}
+              telecharger={e.seq > 0 ? () => telecharger(e, j) : undefined}
+            />
+          );
+        })}
+      </div>
+    );
+  };
 
   return (
     <div className="flex min-h-0 flex-1 gap-4 pb-3">
@@ -608,6 +773,8 @@ export default function GroupesPage() {
                     const noms = vus.map((id) => nomAgent(salon.members.find((m) => m.member_id === id)?.profile ?? id, agents));
                     return (
                       <div key={e.seq} className="group/message flex flex-col items-end gap-1">
+                        {fichiersMessage(e, true)}
+                        {texteEvenement(e) && (
                         <div
                           className={cn(
                             "max-w-[80%] rounded-2xl rounded-br-md bg-raised px-4 py-2.5 text-[14px] whitespace-pre-wrap text-foreground",
@@ -625,7 +792,8 @@ export default function GroupesPage() {
                           })()}
                           {texteEvenement(e)}
                         </div>
-                        {e.seq > 0 && <ActionsMessage texte={texteEvenement(e)} />}
+                        )}
+                        {e.seq > 0 && texteEvenement(e) && <ActionsMessage texte={texteEvenement(e)} />}
                         {e.seq < 0 ? (
                           <span className="text-[11px] text-muted-foreground">Envoi…</span>
                         ) : vus.length > 0 ? (
@@ -674,6 +842,7 @@ export default function GroupesPage() {
                         <div className="mt-1 text-[14px]">
                           <Markdown content={texteEvenement(e)} />
                         </div>
+                        {fichiersMessage(e, false)}
                         <ActionsMessage texte={texteEvenement(e)} repondre={() => repondreA(e)} />
                       </div>
                     </div>
@@ -719,7 +888,28 @@ export default function GroupesPage() {
                 raccrocher={() => setAppel(false)}
               />
             ) : (
-            <div className="relative rounded-2xl border border-border bg-card shadow-sm focus-within:border-[var(--mb-accent)]">
+            <div
+              className={cn(
+                "relative rounded-2xl border border-border bg-card shadow-sm focus-within:border-[var(--mb-accent)]",
+                depot && "border-[var(--mb-accent)] bg-[var(--mb-accent-soft)]",
+              )}
+              // Files dropped on the composer are joined to the message.
+              onDragOver={(ev) => {
+                if (!connecte || !Array.from(ev.dataTransfer.types).includes("Files")) return;
+                ev.preventDefault();
+                setDepot(true);
+              }}
+              onDragLeave={(ev) => {
+                if (!ev.currentTarget.contains(ev.relatedTarget as Node | null)) setDepot(false);
+              }}
+              onDrop={(ev) => {
+                setDepot(false);
+                const fichiers = fichiersDe(ev.dataTransfer);
+                if (!connecte || fichiers.length === 0) return;
+                ev.preventDefault();
+                ajouterPieces(fichiers);
+              }}
+            >
               {/* « @… » suggestions: pick the agent to address. */}
               {suggestions.length > 0 && (
                 <div className="absolute bottom-full left-3 z-20 mb-2 w-64 rounded-xl border border-border bg-popover p-1.5 shadow-xl" role="listbox" aria-label="Agents du groupe">
@@ -772,11 +962,32 @@ export default function GroupesPage() {
                   </button>
                 </div>
               )}
+              {/* Files joined to the message: uploaded to the room, removable until it leaves. */}
+              {pieces.length > 0 && (
+                <div className="mx-3 mt-3 flex flex-wrap gap-1.5" aria-label="Fichiers joints">
+                  {pieces.map((p) => (
+                    <PucePiece
+                      key={p.cle}
+                      piece={{ nom: p.nom, nature: p.nature, mime: p.mime, taille: p.taille, apercu: p.apercu }}
+                      envoi={!p.joint && !p.erreur}
+                      erreur={p.erreur}
+                      retirer={() => setPieces((liste) => liste.filter((x) => x.cle !== p.cle))}
+                    />
+                  ))}
+                </div>
+              )}
               <div className="flex items-end gap-2 p-3">
               <textarea
                 ref={saisieRef}
                 value={saisie}
                 onChange={(e) => setSaisie(e.target.value)}
+                onPaste={(e) => {
+                  // A copied screenshot or file is joined instead of pasted as text.
+                  const fichiers = fichiersDe(e.clipboardData);
+                  if (fichiers.length === 0) return;
+                  e.preventDefault();
+                  ajouterPieces(fichiers);
+                }}
                 onKeyDown={(e) => {
                   if (suggestions.length > 0 && (e.key === "Enter" || e.key === "Tab")) {
                     e.preventDefault();
@@ -797,6 +1008,7 @@ export default function GroupesPage() {
                 className="min-w-0 flex-1 resize-none border-0 bg-transparent p-1 text-[14px] text-foreground shadow-none outline-none focus-visible:shadow-none"
               />
               <div className="flex shrink-0 items-center gap-1.5">
+                <BoutonJoindre ajouter={ajouterPieces} desactive={!connecte} />
                 {voix && (
                   <>
                     <BoutonDictee profil={PROFIL_VOIX} desactive={!connecte} ajouter={ajouterDictee} signalerErreur={setErreur} />
@@ -818,8 +1030,9 @@ export default function GroupesPage() {
                 <button
                   type="button"
                   onClick={() => void envoyer()}
-                  disabled={!saisie.trim()}
+                  disabled={(!saisie.trim() && prets.length === 0) || envoiPieces}
                   aria-label="Envoyer au groupe"
+                  title={envoiPieces ? "Envoi des fichiers en cours…" : "Envoyer au groupe"}
                   className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--mb-accent)] text-[var(--mb-accent-fg)] transition-opacity disabled:opacity-40"
                 >
                   <ArrowUp className="h-4 w-4" strokeWidth={2.4} />
