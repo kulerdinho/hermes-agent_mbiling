@@ -130,6 +130,12 @@ export const en: Record<CleTexte, string> = {
   'pieces.cameraRefusee': 'Camera access is denied: allow it for Mbiling in the phone settings.',
   'pieces.echec': 'This file could not be read.',
 
+  'medias.partager': 'Share',
+  'medias.ecouter': 'Play',
+  'medias.pause': 'Pause',
+  'medias.ouvrir': 'Open or share',
+  'medias.indisponible': 'File unavailable',
+
   'approbation.titre': 'Your approval is needed',
   'approbation.once': 'Allow once',
   'approbation.session': 'For this session',

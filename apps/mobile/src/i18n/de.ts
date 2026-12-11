@@ -130,6 +130,12 @@ export const de: Record<CleTexte, string> = {
   'pieces.cameraRefusee': 'Kamera verweigert: Erlauben Sie sie für Mbiling in den Telefoneinstellungen.',
   'pieces.echec': 'Diese Datei konnte nicht gelesen werden.',
 
+  'medias.partager': 'Teilen',
+  'medias.ecouter': 'Anhören',
+  'medias.pause': 'Pause',
+  'medias.ouvrir': 'Öffnen oder teilen',
+  'medias.indisponible': 'Datei nicht verfügbar',
+
   'approbation.titre': 'Ihre Freigabe ist nötig',
   'approbation.once': 'Einmal erlauben',
   'approbation.session': 'Für diese Sitzung',

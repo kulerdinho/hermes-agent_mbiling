@@ -1,9 +1,11 @@
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { extraireMedias } from '@/discussion/medias';
 import { libelleChoix, libelleOutil, libelleReponse, morceauxTexte } from '@/discussion/libelles';
 import type { Bulle } from '@/discussion/transcription';
 import { CarteQuestion } from './CarteQuestion';
+import { MediasAgent } from './MediasAgent';
 import { PiecesBulle } from './PiecesJointes';
 import { t } from '@/i18n';
 import { usePalette } from '@/theme/theme';
@@ -11,6 +13,8 @@ import { famille } from '@/theme/typographie';
 
 type Props = {
   bulle: Bulle;
+  /** L'agent de la conversation : ses fichiers se lisent dans son profil. */
+  profil: string;
   onRenvoyer(cle: string): void;
   onRepondre(idQuestion: string, choix: string): void;
   onRepondreQuestion(idQuestion: string, reponse: string | string[] | null): void;
@@ -37,7 +41,7 @@ function TexteRiche({ texte, couleur, fondCode }: { texte: string; couleur: stri
 }
 
 /** Une bulle de la conversation, selon son type. */
-export function BulleDiscussion({ bulle, onRenvoyer, onRepondre, onRepondreQuestion }: Props) {
+export function BulleDiscussion({ bulle, profil, onRenvoyer, onRepondre, onRepondreQuestion }: Props) {
   const c = usePalette();
 
   switch (bulle.type) {
@@ -69,12 +73,16 @@ export function BulleDiscussion({ bulle, onRenvoyer, onRepondre, onRepondreQuest
       );
     }
 
-    case 'agent':
+    case 'agent': {
+      // Les fichiers annoncés (MEDIA:…) s'affichent sous la réponse, une fois celle-ci finie.
+      const { texte, medias } = extraireMedias(bulle.texte);
       return (
         <View style={[styles.bulleAgent, { backgroundColor: c.surface, borderColor: c.bordure }]}>
-          <TexteRiche texte={bulle.texte} couleur={c.texte} fondCode={c.fond} />
+          {texte ? <TexteRiche texte={texte} couleur={c.texte} fondCode={c.fond} /> : null}
+          {!bulle.enCours && medias.length ? <MediasAgent medias={medias} profil={profil} /> : null}
         </View>
       );
+    }
 
     case 'outil':
       return (

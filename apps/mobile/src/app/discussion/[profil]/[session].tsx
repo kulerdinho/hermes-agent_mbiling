@@ -131,6 +131,7 @@ export default function EcranDiscussion() {
           renderItem={({ item }) => (
             <BulleDiscussion
               bulle={item}
+              profil={profil}
               onRenvoyer={(cle) => discussion.renvoyer(cle)}
               onRepondre={(id, choix) => discussion.repondre(id, choix)}
               onRepondreQuestion={(id, reponse) => void discussion.repondreQuestion(id, reponse)}

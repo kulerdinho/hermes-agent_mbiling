@@ -102,6 +102,8 @@ export const LONGUEUR_MAX_LUE = 1500;
 export function texteADire(markdown: string): string {
   const plat = markdown
     .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/MEDIA:\s*\S+/g, ' ')
+    .replace(/\[\[(audio_as_voice|as_document)\]\]/g, ' ')
     .replace(/`([^`]*)`/g, '$1')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')

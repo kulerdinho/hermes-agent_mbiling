@@ -130,6 +130,12 @@ export const pt: Record<CleTexte, string> = {
   'pieces.cameraRefusee': 'A câmara foi recusada: autorize-a para o Mbiling nas definições do telefone.',
   'pieces.echec': 'Não foi possível ler este ficheiro.',
 
+  'medias.partager': 'Partilhar',
+  'medias.ecouter': 'Ouvir',
+  'medias.pause': 'Pausa',
+  'medias.ouvrir': 'Abrir ou partilhar',
+  'medias.indisponible': 'Ficheiro indisponível',
+
   'approbation.titre': 'É necessária a sua aprovação',
   'approbation.once': 'Permitir uma vez',
   'approbation.session': 'Para esta sessão',

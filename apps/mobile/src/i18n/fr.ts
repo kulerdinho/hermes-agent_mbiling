@@ -132,6 +132,12 @@ export const fr = {
   'pieces.cameraRefusee': 'L’appareil photo est refusé : autorisez-le pour Mbiling dans les réglages du téléphone.',
   'pieces.echec': 'Impossible de lire ce fichier.',
 
+  'medias.partager': 'Partager',
+  'medias.ecouter': 'Écouter',
+  'medias.pause': 'Pause',
+  'medias.ouvrir': 'Ouvrir ou partager',
+  'medias.indisponible': 'Fichier indisponible',
+
   'approbation.titre': 'Votre accord est demandé',
   'approbation.once': 'Autoriser une fois',
   'approbation.session': 'Pour cette session',
