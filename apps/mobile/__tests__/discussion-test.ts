@@ -1,0 +1,310 @@
+import { ErreurCanal, type DemandeServeur, type EtatCanal, type Evenement, type Pret } from '@/cloud/canal';
+import { Discussion, type CanalDiscussion } from '@/discussion/discussion';
+import type { Bulle } from '@/discussion/transcription';
+
+/**
+ * Faux canal qui joue la cellule : il répond aux requêtes et laisse le test pousser des
+ * événements, couper le réseau ou poser une question d'approbation.
+ */
+class FauxCanal implements CanalDiscussion {
+  etat: EtatCanal = 'ouvert';
+  pret: Pret | null = { canonique: false, battement: true };
+  requetes: { methode: string; params: Record<string, unknown> }[] = [];
+  historique: Record<string, unknown>[] = [];
+  /** 'ok' | 'jamais-parti' | 'perdu' | 'refuse' pour le prochain prompt.submit */
+  prochainEnvoi: 'ok' | 'jamais-parti' | 'perdu' | 'refuse' = 'ok';
+  private ev = new Set<(e: Evenement) => void>();
+  private ouv = new Set<(p: Pret) => void>();
+  private et = new Set<(e: EtatCanal) => void>();
+  demande: ((d: DemandeServeur) => Promise<unknown>) | null = null;
+
+  lireEtat = () => this.etat;
+  lirePret = () => this.pret;
+  ouvrir = async () => this.pret!;
+  surEvenement(r: (e: Evenement) => void) {
+    this.ev.add(r);
+    return () => this.ev.delete(r);
+  }
+  surOuverture(r: (p: Pret) => void) {
+    this.ouv.add(r);
+    return () => this.ouv.delete(r);
+  }
+  surEtat(r: (e: EtatCanal) => void) {
+    this.et.add(r);
+    return () => this.et.delete(r);
+  }
+  surDemande(g: ((d: DemandeServeur) => Promise<unknown>) | null) {
+    this.demande = g;
+  }
+
+  async requete<T>(methode: string, params: Record<string, unknown>): Promise<T> {
+    if (this.etat !== 'ouvert') throw new ErreurCanal('fermé', false);
+    this.requetes.push({ methode, params });
+    if (methode === 'session.create') return { session_id: 'run-1', stored_session_id: 'st-1', messages: [] } as T;
+    if (methode === 'session.resume') return { session_id: 'run-1', stored_session_id: 'st-1', messages: this.historique } as T;
+    if (methode === 'prompt.submit') {
+      const issue = this.prochainEnvoi;
+      this.prochainEnvoi = 'ok';
+      if (issue === 'jamais-parti') {
+        this.requetes.pop();
+        throw new ErreurCanal('fermé', false);
+      }
+      if (issue === 'perdu') throw new ErreurCanal('coupé en route', true);
+      if (issue === 'refuse') throw new Error('refusé');
+      return { status: 'streaming' } as T;
+    }
+    return {} as T;
+  }
+
+  pousser(type: string, payload: Record<string, unknown>, sessionId = 'run-1') {
+    for (const r of this.ev) r({ type, sessionId, payload });
+  }
+  couper() {
+    this.etat = 'reconnexion';
+    for (const r of this.et) r('reconnexion');
+  }
+  rouvrir() {
+    this.etat = 'ouvert';
+    for (const r of this.et) r('ouvert');
+    for (const r of this.ouv) r(this.pret!);
+  }
+  envois() {
+    return this.requetes.filter((r) => r.methode === 'prompt.submit').map((r) => r.params.text);
+  }
+}
+
+const attendre = () => new Promise((r) => setTimeout(r, 0));
+let n = 0;
+const id = () => `id-${++n}`;
+
+function resume(bulles: Bulle[]) {
+  return bulles.map((b) => {
+    switch (b.type) {
+      case 'utilisateur':
+        return `moi:${b.texte}:${b.etat}`;
+      case 'agent':
+        return `agent:${b.texte}${b.enCours ? '…' : ''}`;
+      case 'outil':
+        return `outil:${b.nom}:${b.resume}${b.enCours ? '…' : ''}`;
+      case 'erreur':
+        return `erreur:${b.texte}`;
+      case 'info':
+        return `info:${b.code}`;
+      case 'approbation':
+        return `approbation:${b.commande}:${b.reponse ?? '?'}`;
+    }
+  });
+}
+
+describe('discussion avec un agent', () => {
+  it('crée la conversation au premier message, puis affiche la réponse en direct', async () => {
+    const canal = new FauxCanal();
+    const d = new Discussion(canal, 'assistant', null, id);
+    d.demarrer();
+    await attendre();
+
+    d.envoyer('  Crée rapport.txt  ');
+    await attendre();
+    expect(canal.requetes.map((r) => r.methode)).toEqual(['session.create', 'prompt.submit']);
+    expect(canal.requetes[1].params).toEqual({ session_id: 'run-1', text: 'Crée rapport.txt', profile: 'assistant' });
+    expect(d.lireEtat().idStocke).toBe('st-1');
+
+    canal.pousser('message.start', {});
+    canal.pousser('message.delta', { text: 'Je ' });
+    canal.pousser('message.delta', { text: 'regarde.' });
+    canal.pousser('tool.start', { tool_id: 't1', name: 'write_file', context: 'Mbiling-Test/rapport.txt' });
+    expect(resume(d.lireEtat().transcription.bulles)).toEqual([
+      'moi:Crée rapport.txt:envoye',
+      'agent:Je regarde.',
+      'outil:write_file:…',
+    ]);
+    expect(d.lireEtat().transcription.enCours).toBe(true);
+
+    canal.pousser('tool.complete', { tool_id: 't1', name: 'write_file', summary: '1 fichier écrit' });
+    canal.pousser('message.delta', { text: 'C’est fait.' });
+    canal.pousser('message.complete', { text: 'C’est fait.', status: 'complete' });
+    canal.pousser('message.delta', { text: 'autre conversation' }, 'run-9');
+
+    expect(resume(d.lireEtat().transcription.bulles)).toEqual([
+      'moi:Crée rapport.txt:envoye',
+      'agent:Je regarde.',
+      'outil:write_file:1 fichier écrit',
+      'agent:C’est fait.',
+    ]);
+    expect(d.lireEtat().transcription.enCours).toBe(false);
+    d.arreterEcoute();
+  });
+
+  it("reprend l'historique d'une conversation commencée ailleurs", async () => {
+    const canal = new FauxCanal();
+    canal.historique = [
+      { role: 'user', text: 'Bonjour' },
+      { role: 'assistant', content: [{ type: 'text', text: 'Bonjour Josué' }] },
+      { role: 'tool', name: 'terminal', context: 'ls' },
+      { role: 'system', text: 'caché' },
+      { role: 'user', text: 'secret', display_kind: 'hidden' },
+    ];
+    const d = new Discussion(canal, 'assistant', 'st-1', id);
+    expect(d.lireEtat().chargement).toBe(true);
+    d.demarrer();
+    await attendre();
+
+    expect(canal.requetes[0]).toEqual({ methode: 'session.resume', params: { session_id: 'st-1', profile: 'assistant' } });
+    expect(resume(d.lireEtat().transcription.bulles)).toEqual([
+      'moi:Bonjour:envoye',
+      'agent:Bonjour Josué',
+      'outil:terminal:',
+    ]);
+    expect(d.lireEtat().chargement).toBe(false);
+  });
+
+  it('sans réseau, le message attend puis part une seule fois au retour', async () => {
+    const canal = new FauxCanal();
+    const d = new Discussion(canal, 'assistant', null, id);
+    d.demarrer();
+    await attendre();
+
+    canal.couper();
+    d.envoyer('Hors ligne');
+    await attendre();
+    expect(resume(d.lireEtat().transcription.bulles)).toEqual(['moi:Hors ligne:envoi']);
+    expect(canal.envois()).toEqual([]);
+
+    canal.rouvrir();
+    await attendre();
+    await attendre();
+    expect(canal.envois()).toEqual(['Hors ligne']);
+    expect(resume(d.lireEtat().transcription.bulles)).toEqual(['moi:Hors ligne:envoye']);
+
+    canal.rouvrir();
+    await attendre();
+    expect(canal.envois()).toEqual(['Hors ligne']);
+  });
+
+  it("un message perdu en route n'est pas renvoyé d'office ; « Renvoyer » le renvoie", async () => {
+    const canal = new FauxCanal();
+    const d = new Discussion(canal, 'assistant', null, id);
+    d.demarrer();
+    await attendre();
+
+    canal.prochainEnvoi = 'perdu';
+    d.envoyer('Peut-être reçu');
+    await attendre();
+    await attendre();
+    expect(resume(d.lireEtat().transcription.bulles)).toEqual(['moi:Peut-être reçu:incertain']);
+    expect(canal.envois()).toEqual(['Peut-être reçu']);
+
+    // Au retour du réseau, l'historique ne le contient pas : il n'est pas arrivé, il reste à renvoyer.
+    canal.rouvrir();
+    await attendre();
+    expect(canal.envois()).toEqual(['Peut-être reçu']);
+    expect(resume(d.lireEtat().transcription.bulles)).toEqual(['moi:Peut-être reçu:echec']);
+
+    const cle = d.lireEtat().transcription.bulles[0].cle;
+    d.renvoyer(cle);
+    await attendre();
+    expect(canal.envois()).toEqual(['Peut-être reçu', 'Peut-être reçu']);
+  });
+
+  it("un message perdu en route mais reçu par la cellule n'apparaît qu'une fois", async () => {
+    const canal = new FauxCanal();
+    const d = new Discussion(canal, 'assistant', null, id);
+    d.demarrer();
+    await attendre();
+
+    canal.prochainEnvoi = 'perdu';
+    d.envoyer('Bien reçu');
+    await attendre();
+    await attendre();
+
+    canal.historique = [{ role: 'user', text: 'Bien reçu' }];
+    canal.rouvrir();
+    await attendre();
+    expect(resume(d.lireEtat().transcription.bulles)).toEqual(['moi:Bien reçu:envoye']);
+    expect(canal.envois()).toEqual(['Bien reçu']);
+  });
+
+  it("Stop interrompt le tour, et la fin du tour l'indique", async () => {
+    const canal = new FauxCanal();
+    const d = new Discussion(canal, 'assistant', null, id);
+    d.demarrer();
+    await attendre();
+    d.envoyer('Longue tâche');
+    await attendre();
+
+    await d.arreter();
+    expect(canal.requetes.at(-1)).toEqual({ methode: 'session.interrupt', params: { session_id: 'run-1', profile: 'assistant' } });
+    canal.pousser('message.complete', { status: 'interrupted' });
+    expect(resume(d.lireEtat().transcription.bulles).at(-1)).toBe('info:arrete');
+  });
+
+  it("répond à une demande d'approbation du dialecte ancien", async () => {
+    const canal = new FauxCanal();
+    const d = new Discussion(canal, 'assistant', null, id);
+    d.demarrer();
+    await attendre();
+    d.envoyer('Supprime le dossier');
+    await attendre();
+
+    const reponse = canal.demande!({
+      id: 'srq-1',
+      methode: 'approval',
+      params: { session_id: 'run-1', request_id: 'q1', command: 'rm -rf a-supprimer', choices: ['once', 'session', 'always', 'deny'] },
+    });
+    expect(resume(d.lireEtat().transcription.bulles).at(-1)).toBe('approbation:rm -rf a-supprimer:?');
+
+    await d.repondre('q1', 'once');
+    await expect(reponse).resolves.toEqual({ choice: 'once' });
+    expect(resume(d.lireEtat().transcription.bulles).at(-1)).toBe('approbation:rm -rf a-supprimer:once');
+  });
+
+  it('une approbation réglée ailleurs (request.cancel) est marquée « réglée » dans la discussion', async () => {
+    const canal = new FauxCanal();
+    const d = new Discussion(canal, 'assistant', null, id);
+    d.demarrer();
+    await attendre();
+    d.envoyer('Supprime le dossier');
+    await attendre();
+
+    void canal.demande!({ id: 'srq-7', methode: 'approval', params: { session_id: 'run-1', request_id: 'q7', command: 'rm -rf x' } });
+    canal.pousser('request.cancel', { id: 'srq-7', method: 'approval', reason: 'resolved' });
+    expect(resume(d.lireEtat().transcription.bulles).at(-1)).toBe('approbation:rm -rf x:reglee');
+  });
+
+  it('dialecte canonique : identifiants d’envoi, génération et approbation par appel', async () => {
+    const canal = new FauxCanal();
+    canal.pret = { canonique: true, battement: true };
+    const d = new Discussion(canal, 'comptable', null, id);
+    d.demarrer();
+    await attendre();
+    d.envoyer('Bonjour');
+    await attendre();
+
+    const [creation, envoi] = canal.requetes;
+    expect(creation.params).toMatchObject({ source: 'gui', profile: 'comptable' });
+    expect(creation.params.request_id).toEqual(expect.any(String));
+    expect(envoi.params.submission_id).toEqual(expect.any(String));
+
+    canal.pousser('session.info', { running: true, execution_generation: 7 });
+    canal.pousser('approval.request', { prompt_id: 'p1', command: 'pip install openpyxl', choices: ['once', 'deny'] });
+    await d.repondre('p1', 'deny');
+    expect(canal.requetes.at(-1)).toEqual({
+      methode: 'approval.respond',
+      params: { session_id: 'run-1', execution_generation: 7, prompt_id: 'p1', choice: 'deny', profile: 'comptable' },
+    });
+    await d.arreter();
+    expect(canal.requetes.at(-1)?.params).toMatchObject({ execution_generation: 7 });
+  });
+
+  it('une erreur de l’agent apparaît dans la conversation', async () => {
+    const canal = new FauxCanal();
+    const d = new Discussion(canal, 'assistant', null, id);
+    d.demarrer();
+    await attendre();
+    d.envoyer('Test');
+    await attendre();
+    canal.pousser('message.complete', { status: 'error', error: 'Le modèle ne répond pas.' });
+    expect(resume(d.lireEtat().transcription.bulles).at(-1)).toBe('erreur:Le modèle ne répond pas.');
+    expect(d.lireEtat().transcription.enCours).toBe(false);
+  });
+});

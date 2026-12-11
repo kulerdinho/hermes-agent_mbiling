@@ -6,7 +6,7 @@
 @IA@
 
 plugins:
-  enabled: [mbiling-mains]
+  enabled: [mbiling-mains, mbiling-notifications]
   # Le plugin des Mains fournit un environnement de terminal : il doit être chargé dans le moteur.
   isolation: in_process
 

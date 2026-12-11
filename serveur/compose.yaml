@@ -60,6 +60,8 @@ services:
       - ${MBILING_DONNEES}/cellules/${MBILING_ORGANISATION}/gere:/opt/mbiling-gere:ro
       # Le module des Mains suit le dépôt (git pull), sans reconstruire l'image du moteur.
       - ../plugins/mbiling_mains:/opt/mbiling/plugins/mbiling_mains:ro
+      # Notifications du téléphone (Mbiling Mobile) : approbations, fins de tâche, échecs.
+      - ../plugins/mbiling_notifications:/opt/mbiling/plugins/mbiling_notifications:ro
     mem_limit: ${MBILING_CELLULE_MEMOIRE:?voir .env.exemple}
     cpus: ${MBILING_CELLULE_CPU:?voir .env.exemple}
     depends_on:
