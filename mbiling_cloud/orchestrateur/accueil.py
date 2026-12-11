@@ -20,7 +20,10 @@ MODES_POSSIBLES: dict[str, frozenset[str]] = {
     "deepseek": frozenset({"api"}),
 }
 _ID_MODELE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,119}")
-_SECTIONS = ("textes", "agent", "entretien", "mise_en_place", "rappel_agent")
+_SECTIONS = ("textes", "agent", "entretien", "mise_en_place", "rappel_agent", "fichiers_agent")
+# Fichiers d'un agent que Management peut pré-remplir (clés de ``mbiling_cli.equipe.FICHIERS``).
+CLES_FICHIERS = ("identite", "ame", "regles", "outils", "utilisateur", "routine", "demarrage", "premiere_rencontre")
+_PROGRAMME = re.compile(r"(every \d+[mhd]|(\S+ ){4}\S+)")
 
 
 def complet(defaut: dict[str, Any], stocke: Any) -> dict[str, Any]:
@@ -112,6 +115,33 @@ def verifier(accueil: Any) -> list[str]:
     rappel = accueil.get("rappel_agent")
     if not isinstance(rappel, dict) or not isinstance(rappel.get("actif"), bool):
         erreurs.append("« rappeler de compléter l'agent principal » doit être oui ou non.")
+    erreurs += _verifier_fichiers(accueil.get("fichiers_agent"))
+    return erreurs
+
+
+def _verifier_fichiers(bloc: Any) -> list[str]:
+    if not isinstance(bloc, dict):
+        return ["Fichiers des agents : réglage illisible."]
+    erreurs: list[str] = []
+    for cle in ("routine_active", "demarrage_actif"):
+        if not isinstance(bloc.get(cle), bool):
+            erreurs.append(f"Fichiers des agents : « {cle} » doit être oui ou non.")
+    if not (isinstance(bloc.get("routine_frequence"), str) and _PROGRAMME.fullmatch(bloc["routine_frequence"].strip())):
+        erreurs.append("Fréquence de la routine régulière : « every 30m », « every 1h » ou une expression cron.")
+    frequences = bloc.get("frequences")
+    if not isinstance(frequences, list) or not 1 <= len(frequences) <= 10 or not all(
+            isinstance(f, dict) and isinstance(f.get("programme"), str) and _PROGRAMME.fullmatch(f["programme"].strip())
+            and _texte(f.get("libelle"), 1, 30) for f in frequences):
+        erreurs.append("Fréquences proposées : de 1 à 10 lignes « programme | libellé » "
+                       "(programme « every 1h » ou cron, libellé de 30 caractères au plus).")
+    for cle in ("consigne_routine", "consigne_demarrage"):
+        if not (_texte(bloc.get(cle), 10, 2000) and "{contenu}" in bloc[cle]):
+            erreurs.append(f"Consigne « {cle} » : 10 à 2000 caractères, avec {{contenu}}.")
+    for groupe in ("principal", "membre"):
+        modeles = bloc.get(groupe)
+        if not isinstance(modeles, dict) or not set(modeles) <= set(CLES_FICHIERS) or not all(
+                _texte(t, 0, 8000) for t in modeles.values()):
+            erreurs.append(f"Modèles des fichiers ({groupe}) : textes de 8000 caractères au plus.")
     return erreurs
 
 

@@ -59,13 +59,23 @@ def ecran(tmp_path, monkeypatch):
     return ouvrir, orch, tmp_path / "m.db"
 
 
+def _fichiers_agent() -> dict[str, str]:
+    fa = DEFAUTS["fichiers_agent"]
+    champs = {"fa:routine_frequence": fa["routine_frequence"], "fa:consigne_routine": fa["consigne_routine"],
+              "fa:consigne_demarrage": fa["consigne_demarrage"],
+              "fa:frequences": "\n".join(f"{f['programme']} | {f['libelle']}" for f in fa["frequences"])}
+    for groupe in ("principal", "membre"):
+        champs.update({f"fa:{groupe}:{cle}": texte for cle, texte in fa[groupe].items()})
+    return champs
+
+
 def formulaire(jeton: str, **changes: str) -> dict[str, str]:
     donnees = {"csrf": jeton, "actif": "oui", "autre_api": "oui", "agent_nom": "Directeur",
                "agent_role": DEFAUTS["agent"]["role"], "agent_roles": "\n".join(DEFAUTS["agent"]["roles"]),
                "agent_instructions": DEFAUTS["agent"]["instructions"], "modeles_mbiling": "",
                "f:openai:abonnement": "oui", "f:openai:api": "oui", "f:deepseek:api": "oui",
                "questions": "4", "consigne": DEFAUTS["entretien"]["consigne"], "creer_taches": "oui", "rappel_agent": "oui",
-               **{f"t:{cle}": valeur for cle, valeur in DEFAUTS["textes"].items()}}
+               **{f"t:{cle}": valeur for cle, valeur in DEFAUTS["textes"].items()}, **_fichiers_agent()}
     donnees.update(changes)
     return donnees
 
@@ -115,3 +125,21 @@ def test_le_support_voit_sans_modifier(ecran):
     assert page.status_code == 200 and "Enregistrer" not in page.text
     assert client.post("/management/premiers-pas", data=formulaire(csrf(page.text))).status_code == 403
     assert ouvrir(["management-lecteur"]).get("/management/premiers-pas").status_code == 403
+
+
+def test_l_admin_regle_les_modeles_des_fichiers_des_agents(ecran):
+    ouvrir, orch, _base = ecran
+    client = ouvrir(["management-admin"])
+    page = client.get("/management/premiers-pas")
+    assert "Fichiers des agents" in page.text and "HEARTBEAT.md" in page.text
+    rep = client.post("/management/premiers-pas", data=formulaire(
+        csrf(page.text), **{"fa:membre:outils": "Utilise le CRM de {organisation}.", "fa:routine_active": "oui",
+                            "fa:frequences": "every 2h | 2 h\n0 8 * * 1-5 | Les jours ouvrés 8 h"}))
+    assert rep.status_code == 200
+    fa = orch.accueil["fichiers_agent"]
+    assert fa["membre"]["outils"] == "Utilise le CRM de {organisation}." and fa["routine_active"] is True
+    assert fa["frequences"] == [{"programme": "every 2h", "libelle": "2 h"},
+                                {"programme": "0 8 * * 1-5", "libelle": "Les jours ouvrés 8 h"}]
+    # Une consigne sans {contenu} est refusée par l'orchestrateur.
+    rep = client.post("/management/premiers-pas", data=formulaire(csrf(page.text), **{"fa:consigne_routine": "Fais ta routine."}))
+    assert rep.status_code == 400 and "{contenu}" in html.unescape(rep.text)

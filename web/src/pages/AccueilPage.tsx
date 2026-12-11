@@ -186,6 +186,7 @@ export default function AccueilPage() {
             bouton={t.pret ?? "Continuer →"}
             mission={fin.mission}
             passe={fin.passe}
+            organisation={organisation}
             termine={terminer}
           />
         </div>

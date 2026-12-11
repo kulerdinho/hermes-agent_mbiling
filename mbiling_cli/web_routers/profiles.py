@@ -882,6 +882,11 @@ async def create_profile_endpoint(body: ProfileCreate):
             fn=lambda: _spawn_install(ident))}
         for ident in ((i or "").strip() for i in body.hub_skills) if ident]
 
+    # Mbiling : fichiers du nouvel agent (IDENTITY.md, AGENTS.md, …) depuis les modèles de Management.
+    from mbiling_cli.web_routers.equipe import assurer_fichiers_du_nouvel_agent
+    _best_effort("Writing agent files for new profile %s failed", body.name, default=[],
+                 fn=lambda: assurer_fichiers_du_nouvel_agent(body.name))
+
     return {"ok": True, "name": body.name, "path": str(path), "model_set": model_set, "model_error": model_error,
             "mcp_written": mcp_written, "skills_disabled": skills_disabled,
             "hub_installs": hub_installs, "soul_set": body.soul is not None}

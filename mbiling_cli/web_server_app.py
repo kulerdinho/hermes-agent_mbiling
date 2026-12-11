@@ -154,6 +154,13 @@ async def standalone_lifespan(app: "FastAPI"):
 
     threading.Thread(target=_boot_local_runtime, daemon=True, name="local-runtime-boot").start()
 
+    # Mbiling : fichiers des agents depuis les modèles de Management, routines régulières et
+    # « au démarrage » (BOOT.md), dans une cellule Mbiling. Hors du chemin de démarrage, ne lève jamais.
+    if os.environ.get("MBILING_ORGANISATION"):
+        from mbiling_cli.equipe_routines import au_demarrage_de_l_espace
+
+        threading.Thread(target=au_demarrage_de_l_espace, daemon=True, name="mbiling-equipe-boot").start()
+
     # Records who carries inference for setup.status / free_tier.status and broadcasts `setup.ready`
     # (no identity is created at boot). Off-thread; the desktop's first setup.status waits on the
     # record (bounded) instead.
