@@ -108,3 +108,33 @@ def test_gestes_refuses():
 def test_vue_coupee_par_la_console():
     assert ecran.vue_permise({}) is True
     assert ecran.vue_permise({"mains": {"vue_navigateur": False}}) is False
+
+
+def test_image_en_json_pour_desktop_et_mobile(monkeypatch):
+    """La route /ecran/{onglet}/image rend la capture en base64 ; sans connexion, 401 ;
+    vue coupée par l'organisation, 403."""
+    from types import SimpleNamespace
+
+    from fastapi import HTTPException
+
+    from plugins.mbiling_mains.dashboard import plugin_api
+
+    async def fausse_capture(onglet):
+        assert onglet == "P1"
+        return b"JPEG"
+
+    monkeypatch.setattr(ecran, "capture", fausse_capture)
+    monkeypatch.setattr(ecran, "vue_permise", lambda config=None: True)
+    connecte = SimpleNamespace(state=SimpleNamespace(session=object()))
+    corps = asyncio.run(plugin_api.ecran_image("P1", connecte))
+    assert corps == {"type": "image/jpeg", "image": base64.b64encode(b"JPEG").decode()}
+
+    anonyme = SimpleNamespace(state=SimpleNamespace())
+    with pytest.raises(HTTPException) as refus:
+        asyncio.run(plugin_api.ecran_image("P1", anonyme))
+    assert refus.value.status_code == 401
+
+    monkeypatch.setattr(ecran, "vue_permise", lambda config=None: False)
+    with pytest.raises(HTTPException) as coupee:
+        asyncio.run(plugin_api.ecran_image("P1", connecte))
+    assert coupee.value.status_code == 403

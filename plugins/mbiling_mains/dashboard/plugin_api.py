@@ -106,6 +106,21 @@ async def ecran_capture(onglet: str, request: Request) -> Response:
     return Response(content=image, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
 
+@router.get("/ecran/{onglet}/image")
+async def ecran_image(onglet: str, request: Request) -> dict[str, Any]:
+    """La même capture, en JSON (base64) : pour les clients dont la porte REST ne lit que du JSON
+    (Mbiling Desktop par ``ctx.rest``, l'application mobile)."""
+    import base64
+
+    from plugins.mbiling_mains import ecran
+    _exiger_vue(request)
+    try:
+        image = await ecran.capture(onglet)
+    except (MainsIndisponibles, OSError, asyncio.TimeoutError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc) or "navigateur du PC injoignable") from exc
+    return {"type": "image/jpeg", "image": base64.b64encode(image).decode("ascii")}
+
+
 @router.post("/ecran/{onglet}/geste")
 async def ecran_geste(onglet: str, geste: Geste, request: Request) -> dict[str, Any]:
     from plugins.mbiling_mains import ecran
