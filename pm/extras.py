@@ -216,6 +216,11 @@ def ensure_import(extra: str) -> None:
             answer = "n"
         if answer and answer not in {"y", "yes"}:
             raise InstallError("venv", f"installation of extra {extra!r} declined")
+    else:
+        # Cellule Mbiling (cloud) : l'utilisateur décide depuis Mbiling Web, pas d'installation en silence.
+        from pm.extensions_cellule import autoriser
+
+        autoriser(extra)
     from pm.client import sync_venv
 
     sync_venv([extra])

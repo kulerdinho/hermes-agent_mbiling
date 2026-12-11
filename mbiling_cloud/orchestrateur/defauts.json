@@ -162,12 +162,6 @@
         "gratuit": true
       },
       {
-        "id": "neutts",
-        "libelle": "Voix hors ligne (NeuTTS)",
-        "description": "Voix naturelle calculée sur le serveur. Lourde à installer.",
-        "gratuit": true
-      },
-      {
         "id": "google-meet",
         "libelle": "Réunions Google Meet",
         "description": "Votre agent rejoint une réunion Google Meet.",
