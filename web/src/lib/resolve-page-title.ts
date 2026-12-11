@@ -68,6 +68,10 @@ export function resolvePageTitle(
   if (titre) {
     return titre;
   }
+  // Page d'un agent (/profiles/<agent>) : on reste dans « Agents », jamais un chemin technique.
+  if (normalized.startsWith("/profiles/")) {
+    return "Agents";
+  }
   const plugin = pluginTabs.find((p) => p.path === normalized);
   if (plugin) {
     return plugin.label;
