@@ -44,6 +44,16 @@ class FauxCanal implements CanalDiscussion {
     if (methode === 'session.create') return { session_id: 'run-1', stored_session_id: 'st-1', messages: [] } as T;
     if (methode === 'file.attach') return { attached: true, ref_text: `@file:uploads/${String(params.name)}` } as T;
     if (methode === 'image.attach_bytes') return { attached: true } as T;
+    if (methode === 'slash.exec') {
+      if (params.command === 'help') return { output: 'Commandes : /help, /model' } as T;
+      throw new Error('skill command: use command.dispatch');
+    }
+    if (methode === 'command.dispatch') {
+      if (params.name === 'resume-ventes') return { type: 'skill', name: 'resume-ventes', message: 'Charge la compétence et résume les ventes' } as T;
+      if (params.name === 'prompt') return { type: 'prefill', message: 'Rédige un courrier pour ' } as T;
+      throw new Error('not a quick/plugin/skill command');
+    }
+    if (methode === 'complete.slash') return { items: [{ text: '/help', display: '/help', meta: 'Aide', kind: 'command' }] } as T;
     if (methode === 'session.resume') return { session_id: 'run-1', stored_session_id: 'st-1', messages: this.historique } as T;
     if (methode === 'prompt.submit') {
       const issue = this.prochainEnvoi;
@@ -97,6 +107,8 @@ function resume(bulles: Bulle[]) {
         return `approbation:${b.commande}:${b.reponse ?? '?'}`;
       case 'question':
         return `question:${b.question}:${b.reponse ?? '?'}`;
+      case 'sortie':
+        return `sortie:${b.texte}`;
     }
   });
 }
@@ -431,5 +443,41 @@ describe('pièces jointes', () => {
     await attendre();
     expect(canal.envois()).toEqual(['Voici']);
     expect(d.lireEtat().transcription.bulles[0]).toMatchObject({ etat: 'envoye' });
+  });
+});
+
+describe('commandes « / »', () => {
+  it('montre le résultat d’une commande sans le passer à l’agent', async () => {
+    const canal = new FauxCanal();
+    const d = new Discussion(canal, 'assistant', null, id);
+    d.demarrer();
+    await attendre();
+    expect(await d.commande('/help')).toBeNull();
+    expect(canal.requetes.map((r) => r.methode)).toEqual(['session.create', 'slash.exec']);
+    expect(canal.requetes[1].params).toEqual({ session_id: 'run-1', command: 'help' });
+    expect(resume(d.lireEtat().transcription.bulles)).toEqual(['moi:/help:envoye', 'sortie:Commandes : /help, /model']);
+    expect(await d.suggestions('/he')).toEqual([{ commande: '/help', libelle: '/help', description: 'Aide', competence: false }]);
+  });
+
+  it('une compétence part comme un message ; un modèle revient dans la saisie', async () => {
+    const canal = new FauxCanal();
+    const d = new Discussion(canal, 'assistant', null, id);
+    d.demarrer();
+    await attendre();
+    await d.commande('/resume-ventes décembre');
+    await attendre();
+    expect(canal.requetes.find((r) => r.methode === 'command.dispatch')?.params).toEqual({ session_id: 'run-1', name: 'resume-ventes', arg: 'décembre' });
+    expect(canal.envois()).toEqual(['Charge la compétence et résume les ventes']);
+    expect(resume(d.lireEtat().transcription.bulles)).toEqual(['moi:/resume-ventes décembre:envoye']);
+    expect(await d.commande('/prompt')).toBe('Rédige un courrier pour ');
+  });
+
+  it('une commande inconnue dit pourquoi elle a échoué', async () => {
+    const canal = new FauxCanal();
+    const d = new Discussion(canal, 'assistant', null, id);
+    d.demarrer();
+    await attendre();
+    await d.commande('/inconnue');
+    expect(resume(d.lireEtat().transcription.bulles)).toEqual(['moi:/inconnue:echec', 'erreur:skill command: use command.dispatch']);
   });
 });

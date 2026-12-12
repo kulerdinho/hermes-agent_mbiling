@@ -11,6 +11,7 @@ import {
   type SessionOuverte,
 } from '@/cloud/dialecte';
 
+import { executerCommande, lireSuggestions, type Suggestion } from './commandes';
 import { joindrePieces, texteAvecPieces, type PieceEnvoi } from './pieces';
 import { confirmationDemandee, lireModeles, parametresChoix, type ChoixModele, type Modeles } from './modeles';
 
@@ -19,6 +20,7 @@ import {
   ajouterApprobation,
   ajouterEnvoi,
   ajouterQuestion,
+  ajouterSortie,
   appliquerEvenement,
   changerEnvoi,
   depuisHistorique,
@@ -266,6 +268,52 @@ export class Discussion {
     this.file.push(envoi);
     this.transcrire((t) => ajouterEnvoi(t, envoi.cle, envoi.texte, 'envoi', apercus(pieces)));
     void this.viderFile();
+  }
+
+  /**
+   * Exécute une commande « / ». Son résultat s'affiche dans la conversation ; une commande qui
+   * lance l'agent (compétence…) part comme un message. Rend le texte à remettre dans la saisie,
+   * s'il y en a un.
+   */
+  async commande(saisie: string): Promise<string | null> {
+    const commande = saisie.trim();
+    const cle = `u-${this.genererId()}`;
+    this.transcrire((t) => ajouterEnvoi(t, cle, commande, 'envoi'));
+    try {
+      if (this.canal.lireEtat() !== 'ouvert') throw new ErreurCanal('hors ligne');
+      const session = await this.sessionPrete();
+      const issue = await executerCommande((m, p) => this.canal.requete(m, p), session.id, commande);
+      this.transcrire((t) => changerEnvoi(t, cle, 'envoye'));
+      if (issue.type === 'brouillon') return issue.message;
+      if (issue.type === 'envoyer') {
+        // La bulle de la commande tient lieu de message : on envoie sans en ajouter une autre.
+        this.file.push({ cle, texte: issue.message, idEnvoi: this.genererId(), pieces: [] });
+        this.transcrire((t) => changerEnvoi(t, cle, 'envoi'));
+        void this.viderFile();
+        return null;
+      }
+      this.transcrire((t) => ajouterSortie(t, `s-${this.genererId()}`, commande, issue.texte));
+    } catch (e) {
+      // Hors ligne : message générique ; sinon la raison donnée par la cellule.
+      const raison = e instanceof Error && !(e instanceof ErreurCanal) ? e.message : '';
+      const cleErreur = `e-${this.genererId()}`;
+      this.transcrire((t) => {
+        const marquee = changerEnvoi(t, cle, 'echec');
+        return { ...marquee, bulles: [...marquee.bulles, { cle: cleErreur, type: 'erreur', texte: raison }] };
+      });
+    }
+    return null;
+  }
+
+  /** Les commandes proposées pendant la frappe de « /… ». Liste vide si la cellule ne répond pas. */
+  async suggestions(saisie: string): Promise<Suggestion[]> {
+    try {
+      const params: Record<string, unknown> = { text: saisie, profile: this.profil };
+      if (this.session) params.session_id = this.session.id;
+      return lireSuggestions(await this.canal.requete('complete.slash', params));
+    } catch {
+      return [];
+    }
   }
 
   /** Renvoyer à la main un message resté « incertain » ou en échec. */

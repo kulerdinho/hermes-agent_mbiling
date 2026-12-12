@@ -114,6 +114,15 @@ export function BulleDiscussion({ bulle, profil, onRenvoyer, onRepondre, onRepon
         </View>
       );
 
+    case 'sortie':
+      return (
+        <View style={[styles.bulleAgent, { backgroundColor: c.surface, borderColor: c.bordure }]}>
+          <Text selectable style={[styles.code, { color: c.texte, padding: 0 }]}>
+            {bulle.texte.trim() || t('commandes.sansSortie')}
+          </Text>
+        </View>
+      );
+
     case 'info':
       return <Text style={[styles.info, { color: c.texteDiscret }]}>{t('discussion.arrete')}</Text>;
 

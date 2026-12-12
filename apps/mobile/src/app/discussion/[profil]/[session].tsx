@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
@@ -10,7 +10,9 @@ import { AvatarAgent } from '@/composants/AvatarAgent';
 import { BulleDiscussion } from '@/composants/BulleDiscussion';
 import { ChoixModele } from '@/composants/ChoixModele';
 import { IconeMicro, IconeTelephone, IconeTrombone } from '@/composants/Icones';
+import { PaletteCommandes } from '@/composants/PaletteCommandes';
 import { BandePieces, MenuPieces } from '@/composants/PiecesJointes';
+import { enCoursDeCommande, estCommande, type Suggestion } from '@/discussion/commandes';
 import { ModeAppel } from '@/composants/ModeAppel';
 import { choisirDocuments, choisirPhotos, prendrePhoto, type Choix } from '@/discussion/choixPieces';
 import { PIECES_MAX, type PieceEnvoi } from '@/discussion/pieces';
@@ -47,9 +49,35 @@ export default function EcranDiscussion() {
           ? t('discussion.travaille')
           : t('discussion.disponible');
 
+  // Commandes « / » : la liste suit la frappe du nom (la dernière réponse reste affichée en attendant).
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const enCommande = enCoursDeCommande(brouillon);
+  useEffect(() => {
+    if (!enCommande) return;
+    let vivant = true;
+    const minuterie = setTimeout(() => {
+      void discussion.suggestions(brouillon).then((liste) => {
+        if (vivant) setSuggestions(liste);
+      });
+    }, 150);
+    return () => {
+      vivant = false;
+      clearTimeout(minuterie);
+    };
+  }, [brouillon, enCommande, discussion]);
+  const montrerPalette = enCommande && suggestions.length > 0 && !menuPieces;
+
   const pret = !!brouillon.trim() || pieces.length > 0;
   const envoyer = () => {
     if (!pret) return;
+    if (!pieces.length && estCommande(brouillon)) {
+      const saisie = brouillon;
+      setBrouillon('');
+      void discussion.commande(saisie).then((suite) => {
+        if (suite) setBrouillon(suite);
+      });
+      return;
+    }
     discussion.envoyer(brouillon, pieces);
     setBrouillon('');
     setPieces([]);
@@ -153,6 +181,7 @@ export default function EcranDiscussion() {
         </Pressable>
       ) : null}
 
+      {montrerPalette ? <PaletteCommandes suggestions={suggestions} onChoisir={(s) => setBrouillon(`${s.commande} `)} /> : null}
       {menuPieces ? <MenuPieces onChoisir={(source) => void ajouterPieces(source)} /> : null}
       {pieces.length ? (
         <View style={{ backgroundColor: c.barre }}>

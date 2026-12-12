@@ -14,6 +14,8 @@ export type Bulle =
   | { cle: string; type: 'outil'; idOutil: string; nom: string; contexte: string; resume: string; enCours: boolean }
   | { cle: string; type: 'erreur'; texte: string }
   | { cle: string; type: 'info'; code: 'arrete' }
+  /** Résultat d'une commande « / » (aide, état, réglage…). */
+  | { cle: string; type: 'sortie'; commande: string; texte: string }
   | {
       cle: string;
       type: 'approbation';
@@ -253,6 +255,10 @@ export function marquerApprobation(
 
 export function ajouterEnvoi(t: Transcription, cle: string, texteEnvoi: string, etat: EtatEnvoi, pieces?: ApercuPiece[]): Transcription {
   return { ...t, bulles: [...t.bulles, { cle, type: 'utilisateur', texte: texteEnvoi, etat, ...(pieces?.length ? { pieces } : {}) }] };
+}
+
+export function ajouterSortie(t: Transcription, cle: string, commande: string, texteSortie: string): Transcription {
+  return { ...t, bulles: [...t.bulles, { cle, type: 'sortie', commande, texte: texteSortie }] };
 }
 
 export function changerEnvoi(t: Transcription, cle: string, etat: EtatEnvoi): Transcription {

@@ -167,6 +167,9 @@ export const fr = {
   'medias.pause': 'Pause',
   'medias.ouvrir': 'Ouvrir ou partager',
   'medias.indisponible': 'Fichier indisponible',
+  'commandes.titre': 'Commandes',
+  'commandes.competence': 'compétence',
+  'commandes.sansSortie': 'Commande exécutée.',
 
   'approbation.titre': 'Votre accord est demandé',
   'approbation.once': 'Autoriser une fois',

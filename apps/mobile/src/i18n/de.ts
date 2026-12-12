@@ -165,6 +165,9 @@ export const de: Record<CleTexte, string> = {
   'medias.pause': 'Pause',
   'medias.ouvrir': 'Öffnen oder teilen',
   'medias.indisponible': 'Datei nicht verfügbar',
+  'commandes.titre': 'Befehle',
+  'commandes.competence': 'Fähigkeit',
+  'commandes.sansSortie': 'Befehl ausgeführt.',
 
   'approbation.titre': 'Ihre Freigabe ist nötig',
   'approbation.once': 'Einmal erlauben',
