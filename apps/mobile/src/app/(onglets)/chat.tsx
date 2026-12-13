@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Agent } from '@/cloud/agents';
 import { useAgents, useConversations } from '@/cloud/CanalContexte';
 import type { ResumeSession } from '@/cloud/dialecte';
+import { ActionsConversation, type ConversationCiblee } from '@/composants/ActionsConversation';
 import { AvatarAgent } from '@/composants/AvatarAgent';
 import { BoutonPrincipal } from '@/composants/BoutonPrincipal';
 import { dateCourte } from '@/discussion/libelles';
@@ -29,6 +30,8 @@ export default function EcranChat() {
     return liste.find((a) => a.nom === choisi) ?? liste[0] ?? null;
   }, [agents.donnees, choisi]);
   const conversations = useConversations(agent?.nom ?? null);
+  // Appui long sur une conversation : renommer, dupliquer, supprimer.
+  const [ciblee, setCiblee] = useState<ConversationCiblee | null>(null);
 
   const recharger = () => {
     agents.recharger();
@@ -87,38 +90,50 @@ export default function EcranChat() {
   );
 
   return (
-    <FlatList<ResumeSession>
-      style={{ backgroundColor: c.fond }}
-      contentContainerStyle={[styles.contenu, { paddingTop: marges.top + 22 }]}
-      data={agent && conversations.donnees ? conversations.donnees : []}
-      keyExtractor={(s) => s.id}
-      ListHeaderComponent={entete}
-      ListEmptyComponent={
-        agent && conversations.donnees ? (
-          <Text style={[styles.vide, { color: c.texteDiscret }]}>{t('conversations.aucune')}</Text>
-        ) : undefined
-      }
-      refreshControl={<RefreshControl refreshing={false} onRefresh={recharger} tintColor={c.accent} />}
-      renderItem={({ item }) => (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => agent && ouvrir(agent, item.id)}
-          style={({ pressed }) => [styles.ligne, { backgroundColor: c.surface, borderColor: c.bordure, opacity: pressed ? 0.85 : 1 }]}
-        >
-          <View style={styles.ligneTextes}>
-            <Text numberOfLines={1} style={[styles.ligneTitre, { color: c.texte }]}>
-              {item.titre || item.apercu || t('conversations.sansTitre')}
-            </Text>
-            {item.titre && item.apercu ? (
-              <Text numberOfLines={1} style={[styles.ligneApercu, { color: c.texteDiscret }]}>
-                {item.apercu}
+    <>
+      <FlatList<ResumeSession>
+        style={{ backgroundColor: c.fond }}
+        contentContainerStyle={[styles.contenu, { paddingTop: marges.top + 22 }]}
+        data={agent && conversations.donnees ? conversations.donnees : []}
+        keyExtractor={(s) => s.id}
+        ListHeaderComponent={entete}
+        ListEmptyComponent={
+          agent && conversations.donnees ? (
+            <Text style={[styles.vide, { color: c.texteDiscret }]}>{t('conversations.aucune')}</Text>
+          ) : undefined
+        }
+        refreshControl={<RefreshControl refreshing={false} onRefresh={recharger} tintColor={c.accent} />}
+        renderItem={({ item }) => (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => agent && ouvrir(agent, item.id)}
+            onLongPress={() => agent && setCiblee({ id: item.id, titre: item.titre || item.apercu || '', profil: agent.nom })}
+            accessibilityHint={t('conversation.aide')}
+            style={({ pressed }) => [styles.ligne, { backgroundColor: c.surface, borderColor: c.bordure, opacity: pressed ? 0.85 : 1 }]}
+          >
+            <View style={styles.ligneTextes}>
+              <Text numberOfLines={1} style={[styles.ligneTitre, { color: c.texte }]}>
+                {item.titre || item.apercu || t('conversations.sansTitre')}
               </Text>
-            ) : null}
-          </View>
-          <Text style={[styles.ligneDate, { color: c.texteDiscret }]}>{dateCourte(item.activite)}</Text>
-        </Pressable>
-      )}
-    />
+              {item.titre && item.apercu ? (
+                <Text numberOfLines={1} style={[styles.ligneApercu, { color: c.texteDiscret }]}>
+                  {item.apercu}
+                </Text>
+              ) : null}
+            </View>
+            <Text style={[styles.ligneDate, { color: c.texteDiscret }]}>{dateCourte(item.activite)}</Text>
+          </Pressable>
+        )}
+      />
+      <ActionsConversation
+        conversation={ciblee}
+        onFermer={() => setCiblee(null)}
+        onChange={(copie) => {
+          conversations.recharger();
+          if (copie && agent) ouvrir(agent, copie);
+        }}
+      />
+    </>
   );
 }
 
