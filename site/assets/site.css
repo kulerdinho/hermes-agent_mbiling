@@ -391,6 +391,8 @@ table.comparatif { width: 100%; border-collapse: collapse; font-size: .93rem; mi
 .systemes { display: grid; gap: 1.1rem; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
 .systeme .version { font-size: .85rem; margin-top: .35rem; }
 .systeme .version span:not(:empty) + span:not(:empty)::before { content: "· "; }
+.carte .note { font-size: .82rem; color: var(--discret); margin-top: .6rem; border-left: 2px solid var(--or); padding-left: .6rem; }
+.carte .note:empty { display: none; }
 .boutons-systeme { display: flex; flex-wrap: wrap; gap: .5rem; }
 .boutons-systeme .bouton { padding: .55rem .95rem; font-size: .86rem; }
 .bouton[hidden], .badge[hidden] { display: none; }

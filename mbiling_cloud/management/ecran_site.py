@@ -47,6 +47,7 @@ def _champs_plateformes() -> dict[str, tuple[str, int, str]]:
         champs[f"{cle}_version"] = (f"{nom} — version proposée", 40, "texte")
         champs[f"{cle}_taille"] = (f"{nom} — taille du fichier", 40, "texte")
         champs[f"{cle}_systeme"] = (f"{nom} — systèmes pris en charge", 80, "texte")
+        champs[f"{cle}_note"] = (f"{nom} — remarque d'installation (ex. avertissement à la première ouverture)", 240, "texte")
     return champs
 
 

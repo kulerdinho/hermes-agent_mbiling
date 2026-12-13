@@ -232,7 +232,7 @@
     carte.querySelector("[data-r-texte]").textContent = texte;
     carte.querySelector("[data-r-icone]")?.setAttribute("href", `/site/assets/icones.svg#${icone}`);
     carte.querySelector("[data-r-detecte]").hidden = false;
-    carte.querySelectorAll("[data-r-info]").forEach((el) => { el.dataset.info = `${cle}_${el.dataset.rInfo}`; el.textContent = "—"; });
+    carte.querySelectorAll("[data-r-info]").forEach((el) => { el.dataset.info = `${cle}_${el.dataset.rInfo}`; el.textContent = el.dataset.rInfo === "note" ? "" : "—"; });
     const boutons = carte.querySelector("[data-r-boutons]");
     const liens = [...source.querySelectorAll("[data-telecharger]")];
     boutons.replaceChildren(...liens.map((a, rang) => {
