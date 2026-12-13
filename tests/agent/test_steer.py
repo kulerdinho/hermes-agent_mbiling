@@ -953,3 +953,28 @@ class TestLegacyHiddenPlaceholderWireSubstitution:
         wire = agent.client.chat.completions.create.call_args.kwargs["messages"]
         wire_assistants = [m for m in wire if m.get("role") == "assistant"]
         assert wire_assistants[0]["content"] == "visible text"
+
+
+class TestSteerWithAttachedFiles:
+    """Mobile/Desktop "glisser" with pieces: files are staged first and listed by path in the steer
+    text. The engine must carry that text as-is, keep several steers in arrival order, and deliver
+    them in one marked user row the model can act on (it opens each path itself)."""
+
+    FILES = ("Regarde ça\n\nAttached files:\n- ticket.jpg: /opt/data/uploads/ticket.jpg\n"
+             "- visite.mp4: /opt/data/uploads/visite.mp4")
+
+    def test_two_steers_keep_arrival_order_and_file_lines(self):
+        agent = _bare_agent()
+        agent.steer("Ajoute décembre")
+        agent.steer(self.FILES)
+        drained = agent._drain_pending_steer()
+        assert drained.index("Ajoute décembre") < drained.index("Regarde ça")
+        assert "- visite.mp4: /opt/data/uploads/visite.mp4" in drained
+
+    def test_delivered_row_carries_the_paths_inside_the_marker(self):
+        from agent.prompt_builder import steer_user_row
+
+        row = steer_user_row(self.FILES)
+        assert row["role"] == "user"
+        assert row["content"].startswith(STEER_MARKER_OPEN)
+        assert "/opt/data/uploads/ticket.jpg" in row["content"]
