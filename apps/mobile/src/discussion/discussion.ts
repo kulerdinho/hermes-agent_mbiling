@@ -12,7 +12,7 @@ import {
 } from '@/cloud/dialecte';
 
 import { executerCommande, lireSuggestions, type Suggestion } from './commandes';
-import { joindrePieces, texteAvecPieces, type PieceEnvoi } from './pieces';
+import { deposerPourGlisser, joindrePieces, texteAvecPieces, texteGlisse, type PieceEnvoi } from './pieces';
 import { confirmationDemandee, lireModeles, parametresChoix, type ChoixModele, type Modeles } from './modeles';
 
 import {
@@ -267,7 +267,7 @@ export class Discussion {
   envoyer(texte: string, pieces: PieceEnvoi[] = [], mode: ModeEnvoi = 'normal'): void {
     const propre = texte.trim();
     if (!propre && !pieces.length) return;
-    const modeRetenu: ModeEnvoi = mode === 'glisser' && (pieces.length || !propre) ? 'apres' : mode;
+    const modeRetenu = mode;
     const envoi = { cle: `u-${this.genererId()}`, texte: propre, idEnvoi: this.genererId(), pieces, mode: modeRetenu };
     if (pieces.length) this.piecesParCle.set(envoi.cle, pieces);
     this.file.push(envoi);
@@ -343,9 +343,10 @@ export class Discussion {
           return; // nouvel essai à la prochaine ouverture du canal
         }
         try {
-          if (envoi.mode === 'glisser' && (await this.glisser(session, envoi.texte))) {
+          if (envoi.mode === 'glisser' && (await this.glisser(session, envoi.texte, envoi.pieces))) {
             // Passé à l'agent pendant son travail : son tour continue, rien de neuf ne démarre.
             this.file.shift();
+            this.piecesParCle.delete(envoi.cle);
             this.transcrire((t) => changerEnvoi(t, envoi.cle, 'envoye'));
             continue;
           }
@@ -370,11 +371,16 @@ export class Discussion {
   }
 
   /**
-   * Passe un texte à l'agent sans arrêter son tour (il le lit après son action en cours). Faux si
-   * l'agent ne travaille plus : le texte part alors comme un message normal.
+   * Passe un message à l'agent sans arrêter son tour : il le lit après son action en cours, répond
+   * et continue. Ses pièces (photos, vidéos, fichiers) sont déposées près de lui et listées par
+   * chemin. Faux si l'agent ne travaille plus : le message part alors comme un message normal.
    */
-  private async glisser(session: SessionOuverte, texte: string): Promise<boolean> {
-    const r = (await this.canal.requete('session.steer', { ...parametresArret(this.dialecte, session, this.profil), text: texte })) as {
+  private async glisser(session: SessionOuverte, texte: string, pieces: PieceEnvoi[]): Promise<boolean> {
+    const fichiers = pieces.length
+      ? await deposerPourGlisser((m, p) => this.canal.requete(m, p), session.id, this.profil, pieces)
+      : [];
+    const texteFinal = texteGlisse(texte, fichiers);
+    const r = (await this.canal.requete('session.steer', { ...parametresArret(this.dialecte, session, this.profil), text: texteFinal })) as {
       status?: string;
     } | null;
     return r?.status !== 'rejected';

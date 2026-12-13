@@ -193,7 +193,7 @@ export default function EcranDiscussion() {
 
       {montrerPalette ? <PaletteCommandes suggestions={suggestions} onChoisir={(s) => setBrouillon(`${s.commande} `)} /> : null}
       {menuPendant && enCours && pret ? (
-        <MenuPendant avecPieces={pieces.length > 0} onChoisir={(mode) => envoyer(mode)} onFermer={() => setMenuPendant(false)} />
+        <MenuPendant onChoisir={(mode) => envoyer(mode)} onFermer={() => setMenuPendant(false)} />
       ) : null}
       {menuPieces ? <MenuPieces onChoisir={(source) => void ajouterPieces(source)} /> : null}
       {pieces.length ? (

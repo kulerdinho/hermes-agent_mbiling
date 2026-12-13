@@ -153,7 +153,7 @@ export const fr = {
   'question.passer': 'Passer',
 
   'pieces.joindre': 'Joindre une photo ou un fichier',
-  'pieces.photos': 'Photos',
+  'pieces.photos': 'Photos et vidéos',
   'pieces.camera': 'Appareil photo',
   'pieces.documents': 'Documents',
   'pieces.retirer': 'Retirer',
@@ -172,7 +172,7 @@ export const fr = {
   'commandes.sansSortie': 'Commande exécutée.',
   'pendant.titre': 'L’agent travaille encore',
   'pendant.glisser': 'Lui glisser maintenant',
-  'pendant.glisserAide': 'Il le lit après son action en cours, sans s’arrêter.',
+  'pendant.glisserAide': 'Il le lit après son action en cours, répond et continue sans s’arrêter. Photos et vidéos acceptées.',
   'pendant.apres': 'Après sa réponse',
   'pendant.apresAide': 'Le message attend la fin de son travail.',
   'pendant.interrompre': 'Interrompre et réorienter',

@@ -43,7 +43,8 @@ class FauxCanal implements CanalDiscussion {
     if (this.etat !== 'ouvert') throw new ErreurCanal('fermé', false);
     this.requetes.push({ methode, params });
     if (methode === 'session.create') return { session_id: 'run-1', stored_session_id: 'st-1', messages: [] } as T;
-    if (methode === 'file.attach') return { attached: true, ref_text: `@file:uploads/${String(params.name)}` } as T;
+    if (methode === 'file.attach')
+      return { attached: true, path: `/opt/data/uploads/${String(params.name)}`, ref_text: `@file:uploads/${String(params.name)}` } as T;
     if (methode === 'image.attach_bytes') return { attached: true } as T;
     if (methode === 'session.steer') return { status: this.agentLibre ? 'rejected' : 'queued' } as T;
     if (methode === 'slash.exec') {
@@ -518,5 +519,39 @@ describe('message pendant que l’agent travaille', () => {
     await attendre();
     expect(canal.requetes.map((r) => r.methode)).toEqual(['session.create', 'session.steer', 'prompt.submit']);
     expect(canal.envois()).toEqual(['Et la TVA ?']);
+  });
+
+  it('« glisser » emporte photos et vidéos : déposées près de l’agent, listées par chemin, sans nouveau tour', async () => {
+    const canal = new FauxCanal();
+    const d = new Discussion(canal, 'assistant', null, id);
+    d.demarrer();
+    await attendre();
+    d.envoyer('Fais le rapport');
+    await attendre();
+    const photo: PieceEnvoi = { cle: 'p1', nom: 'ticket.jpg', nature: 'image', mime: 'image/jpeg', uri: 'file:///t.jpg', taille: 3, base64: 'QUJD' };
+    const video: PieceEnvoi = { cle: 'p2', nom: 'visite.mp4', nature: 'fichier', mime: 'video/mp4', uri: 'file:///v.mp4', taille: 3, base64: 'AAAA' };
+    d.envoyer('Regarde ça aussi', [photo, video], 'glisser');
+    await attendre();
+
+    expect(canal.requetes.map((r) => r.methode)).toEqual(['session.create', 'prompt.submit', 'file.attach', 'file.attach', 'session.steer']);
+    expect(canal.requetes[2].params).toMatchObject({ name: 'ticket.jpg', data_url: 'data:image/jpeg;base64,QUJD' });
+    expect(canal.requetes[4].params).toMatchObject({
+      session_id: 'run-1',
+      text: 'Regarde ça aussi\n\nAttached files:\n- ticket.jpg: /opt/data/uploads/ticket.jpg\n- visite.mp4: /opt/data/uploads/visite.mp4',
+    });
+    expect(resume(d.lireEtat().transcription.bulles)).toEqual(['moi:Fais le rapport:envoye', 'moi:Regarde ça aussi:envoye:glisser']);
+  });
+
+  it('des pièces glissées quand l’agent a fini partent comme un message normal', async () => {
+    const canal = new FauxCanal();
+    canal.agentLibre = true;
+    const d = new Discussion(canal, 'assistant', null, id);
+    d.demarrer();
+    await attendre();
+    const photo: PieceEnvoi = { cle: 'p1', nom: 'ticket.jpg', nature: 'image', mime: 'image/jpeg', uri: 'file:///t.jpg', taille: 3, base64: 'QUJD' };
+    d.envoyer('', [photo], 'glisser');
+    await attendre();
+    expect(canal.requetes.map((r) => r.methode)).toEqual(['session.create', 'file.attach', 'session.steer', 'image.attach_bytes', 'prompt.submit']);
+    expect(canal.envois()).toEqual(['Fichiers joints : ticket.jpg']);
   });
 });

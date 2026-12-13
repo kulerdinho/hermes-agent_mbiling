@@ -151,7 +151,7 @@ export const es: Record<CleTexte, string> = {
   'question.passer': 'Omitir',
 
   'pieces.joindre': 'Adjuntar una foto o un archivo',
-  'pieces.photos': 'Fotos',
+  'pieces.photos': 'Fotos y vídeos',
   'pieces.camera': 'Cámara',
   'pieces.documents': 'Documentos',
   'pieces.retirer': 'Quitar',
@@ -170,7 +170,7 @@ export const es: Record<CleTexte, string> = {
   'commandes.sansSortie': 'Comando ejecutado.',
   'pendant.titre': 'El agente sigue trabajando',
   'pendant.glisser': 'Pasárselo ahora',
-  'pendant.glisserAide': 'Lo lee tras su acción en curso, sin detenerse.',
+  'pendant.glisserAide': 'Lo lee tras su acción en curso, responde y sigue sin detenerse. Admite fotos y vídeos.',
   'pendant.apres': 'Después de su respuesta',
   'pendant.apresAide': 'El mensaje espera a que termine.',
   'pendant.interrompre': 'Interrumpir y reorientar',

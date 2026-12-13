@@ -1,5 +1,6 @@
 /**
- * Choisir des pièces sur le téléphone : photos de la galerie, photo prise sur le moment, documents.
+ * Choisir des pièces sur le téléphone : photos et vidéos de la galerie, photo ou vidéo prise sur le
+ * moment, documents.
  * Le contenu est lu ici (base64) ; l'envoi à la cellule est dans `pieces.ts`.
  */
 import * as DocumentPicker from 'expo-document-picker';
@@ -24,14 +25,18 @@ async function depuisImages(assets: ImagePicker.ImagePickerAsset[]): Promise<Cho
   const pieces: PieceEnvoi[] = [];
   const tropGrosses: string[] = [];
   for (const a of assets) {
-    // Une photo HEIC est rendue en JPEG (quality < 1) : son nom suit.
-    const nom = (a.fileName || `photo-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.jpg`).replace(/\.(heic|heif)$/i, '.jpg');
+    const video = a.type === 'video';
+    const horodatage = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+    // Une photo HEIC est rendue en JPEG (quality < 1) : son nom suit. Une vidéo garde le sien.
+    const nom = video
+      ? a.fileName || `video-${horodatage}.mp4`
+      : (a.fileName || `photo-${horodatage}.jpg`).replace(/\.(heic|heif)$/i, '.jpg');
     const taille = a.fileSize ?? 0;
     if (taille > TAILLE_MAX_PIECE) {
       tropGrosses.push(nom);
       continue;
     }
-    const mime = a.mimeType || 'image/jpeg';
+    const mime = a.mimeType || (video ? 'video/mp4' : 'image/jpeg');
     const base64 = await lire(a.uri, a.base64);
     if (tropGros(base64)) tropGrosses.push(nom);
     else pieces.push({ cle: cle(), nom, nature: naturePiece(mime, nom), mime, uri: a.uri, taille: taille || Math.round(base64.length * 0.75), base64 });
@@ -39,8 +44,11 @@ async function depuisImages(assets: ImagePicker.ImagePickerAsset[]): Promise<Cho
   return { pieces, tropGrosses };
 }
 
-/** Photos : JPEG un peu compressé (une photo HEIC de l'iPhone devient lisible par l'agent). */
-const OPTIONS_IMAGES: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.8, base64: true };
+/**
+ * Photos : JPEG un peu compressé (une photo HEIC de l'iPhone devient lisible par l'agent). Vidéos :
+ * lues depuis leur fichier (le sélecteur ne rend pas leur base64), l'agent les ouvre avec ses outils.
+ */
+const OPTIONS_IMAGES: ImagePicker.ImagePickerOptions = { mediaTypes: ['images', 'videos'], quality: 0.8, base64: true };
 
 export async function choisirPhotos(restantes: number): Promise<Choix> {
   const r = await ImagePicker.launchImageLibraryAsync({ ...OPTIONS_IMAGES, allowsMultipleSelection: true, selectionLimit: restantes });

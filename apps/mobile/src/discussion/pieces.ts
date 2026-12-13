@@ -39,6 +39,20 @@ export function texteAvecPieces(texte: string, pieces: Pick<ApercuPiece, 'nom'>[
   return [corps, ...refs].filter(Boolean).join('\n');
 }
 
+/** Un fichier déposé près de l'agent pendant son travail : son chemin côté cellule. */
+export type FichierGlisse = { nom: string; chemin: string };
+
+/**
+ * Le texte d'un message glissé pendant le travail de l'agent : le message, puis la liste des
+ * fichiers déposés avec leur chemin. Il arrive au milieu de son tour (pas de nouveau tour), donc
+ * l'agent ouvre lui-même chaque chemin (image, vidéo, document). Même forme que le Desktop.
+ */
+export function texteGlisse(texte: string, fichiers: FichierGlisse[]): string {
+  const corps = texte.trim() || (fichiers.length ? `Fichiers joints : ${fichiers.map((f) => f.nom).join(', ')}` : '');
+  if (!fichiers.length) return corps;
+  return `${corps}\n\nAttached files:\n${fichiers.map((f) => `- ${f.nom}: ${f.chemin}`).join('\n')}`;
+}
+
 type Requete = (methode: string, params: Record<string, unknown>) => Promise<unknown>;
 
 export class ErreurPiece extends Error {
@@ -66,4 +80,25 @@ export async function joindrePieces(requete: Requete, sessionId: string, profil:
     }
   }
   return refs;
+}
+
+/**
+ * Dépose les pièces d'un message glissé près de l'agent (`file.attach`, images comprises :
+ * `image.attach_bytes` les garderait pour le prochain tour, que le glissé ne démarre pas).
+ */
+export async function deposerPourGlisser(requete: Requete, sessionId: string, profil: string, pieces: PieceEnvoi[]): Promise<FichierGlisse[]> {
+  const fichiers: FichierGlisse[] = [];
+  for (const p of pieces) {
+    const r = ((await requete('file.attach', {
+      session_id: sessionId,
+      profile: profil,
+      name: p.nom,
+      data_url: `data:${p.mime || 'application/octet-stream'};base64,${p.base64}`,
+    })) ?? {}) as { attached?: unknown; message?: unknown; path?: unknown };
+    if (r.attached === false || typeof r.path !== 'string' || !r.path) {
+      throw new ErreurPiece(p.nom, typeof r.message === 'string' ? r.message : 'refusé');
+    }
+    fichiers.push({ nom: p.nom, chemin: r.path });
+  }
+  return fichiers;
 }

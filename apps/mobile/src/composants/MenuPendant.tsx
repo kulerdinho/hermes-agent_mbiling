@@ -12,8 +12,8 @@ const OPTIONS: [ModeEnvoi, CleTexte, CleTexte][] = [
   ['normal', 'pendant.interrompre', 'pendant.interrompreAide'],
 ];
 
-/** L'agent travaille encore : que faire du message ? (On ne glisse que du texte.) */
-export function MenuPendant({ avecPieces, onChoisir, onFermer }: { avecPieces: boolean; onChoisir(mode: ModeEnvoi): void; onFermer(): void }) {
+/** L'agent travaille encore : que faire du message ? (Texte, photos, vidéos et fichiers se glissent.) */
+export function MenuPendant({ onChoisir, onFermer }: { onChoisir(mode: ModeEnvoi): void; onFermer(): void }) {
   const c = usePalette();
   return (
     <View style={[styles.menu, { backgroundColor: c.barre, borderTopColor: c.barreBordure }]}>
@@ -23,7 +23,7 @@ export function MenuPendant({ avecPieces, onChoisir, onFermer }: { avecPieces: b
           <Text style={[styles.annuler, { color: c.accent }]}>{t('commun.annuler')}</Text>
         </Pressable>
       </View>
-      {OPTIONS.filter(([mode]) => !(avecPieces && mode === 'glisser')).map(([mode, libelle, aide]) => (
+      {OPTIONS.map(([mode, libelle, aide]) => (
         <Pressable
           key={mode}
           accessibilityRole="button"
