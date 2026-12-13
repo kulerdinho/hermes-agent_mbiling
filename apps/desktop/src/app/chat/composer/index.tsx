@@ -413,7 +413,7 @@ export function ChatBar({
   const hasComposerPayload = hasText || attachments.length > 0
   const { cardWaiting } = useCardWaitingSubmit(sessionId ?? null, busy, hasComposerPayload)
 
-  const { busyAction, canSteer, canSubmit } = deriveBusySubmitState({
+  const { busyAction, canSteer, canSteerWithFiles, canSubmit } = deriveBusySubmitState({
     attachmentCount: attachments.length,
     blockingPrompt,
     busy,
@@ -1153,7 +1153,7 @@ export function ChatBar({
         closeTrigger()
         queueDraft()
       }}
-      onSteer={canSteer ? () => steerDraft('steer') : undefined}
+      onSteer={canSteer || canSteerWithFiles ? () => steerDraft('steer') : undefined}
       onToggleAutoSpeak={handleToggleAutoSpeak}
       state={state}
       voiceStatus={voiceStatus}

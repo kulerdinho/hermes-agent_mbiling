@@ -78,6 +78,7 @@ import {
   type SurvivorUserRowIds
 } from './rewind'
 import { useSlashCommand } from './slash'
+import { type SteerFile, stageSteerAttachment, steerTextWithFiles } from './steer-attachments'
 import { captureSteeringSession } from './steering-session'
 import { captureSubmissionDestination } from './submission-destination'
 import { useSubmitPrompt } from './submit'
@@ -849,8 +850,18 @@ export function usePromptActions({
   // completed work intact. During a tool it waits for the safe result boundary.
   // Returns false when the turn raced to completion so the composer can queue.
   const redirectPrompt = useCallback(
-    async (rawText: string, mode: 'interrupt' | 'steer' = 'interrupt'): Promise<boolean> => {
+    async (
+      rawText: string,
+      mode: 'interrupt' | 'steer' = 'interrupt',
+      attachments: ComposerAttachment[] = []
+    ): Promise<boolean> => {
       const text = sanitizeComposerInput(rawText).trim()
+
+      // Files ride a steer only (listed by path for the agent to open, see steer-attachments):
+      // a redirect rebuilds the turn and has no slot for them, so the caller queues the payload.
+      if (attachments.length && mode !== 'steer') {
+        return false
+      }
 
       // Ref, not the closure-captured prop — see cancelRun above. A redirect
       // reaches the live model mid-turn, so a stale target delivers the user's
@@ -864,7 +875,7 @@ export function usePromptActions({
         updateSessionState
       })
 
-      if (!text || !target) {
+      if ((!text && !attachments.length) || !target) {
         return false
       }
 
@@ -893,7 +904,8 @@ export function usePromptActions({
       const send = async (id: string): Promise<boolean> => {
         // Reserve the correction's arrival position, but do not seal the live
         // stream until acceptance: a refusal must leave in-flight deltas intact.
-        const messageId = appendSessionTextMessage(id, 'user', text, target.storedSessionId)
+        const shown = text || attachments.map(a => a.label || pathLabel(a.path ?? '')).join(', ')
+        const messageId = appendSessionTextMessage(id, 'user', shown, target.storedSessionId)
 
         const discardOptimisticMessage = () =>
           updateSessionState(id, state => ({
@@ -911,9 +923,22 @@ export function usePromptActions({
           })
 
         try {
+          const files: SteerFile[] = []
+
+          for (const attachment of attachments) {
+            files.push(
+              await stageSteerAttachment(attachment, {
+                readBytes: readFileDataUrlForAttach,
+                remote: isSessionRemote(target.storedSessionId ?? id),
+                requestGateway: target.requestGateway,
+                sessionId: id
+              })
+            )
+          }
+
           const result = await target.requestGateway<SessionRedirectResponse>(
             mode === 'steer' ? 'session.steer' : 'session.redirect',
-            { session_id: id, text }
+            { session_id: id, text: steerTextWithFiles(text, files) }
           )
 
           // TUI-26: a bare stop phrase typed mid-turn into a LOCAL voice chat ended that chat on

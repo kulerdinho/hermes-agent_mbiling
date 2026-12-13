@@ -16,6 +16,8 @@ export interface BusySubmitInputs {
 export interface BusySubmitState {
   busyAction: ComposerBusyAction
   canSteer: boolean
+  /** The Steer button may carry the attached files too (staged, then listed by path for the agent). */
+  canSteerWithFiles: boolean
   canSubmit: boolean
 }
 
@@ -48,5 +50,9 @@ export function deriveBusySubmitState({
       ? 'queue'
       : 'stop'
 
-  return { busyAction, canSteer, canSubmit }
+  // Files cannot ride a redirect or a busy Enter (those keep queueing them), but an explicit Steer
+  // stages them and lists their paths in the steer, so the agent opens them without stopping.
+  const canSteerWithFiles = busy && !blockingPrompt && hasSteerHandler && attachmentCount > 0 && !compacting
+
+  return { busyAction, canSteer, canSteerWithFiles, canSubmit }
 }
