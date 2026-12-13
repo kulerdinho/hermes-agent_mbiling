@@ -390,6 +390,7 @@ table.comparatif { width: 100%; border-collapse: collapse; font-size: .93rem; mi
 .autres-systemes { margin-top: 1.2rem; }
 .systemes { display: grid; gap: 1.1rem; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
 .systeme .version { font-size: .85rem; margin-top: .35rem; }
+.systeme .version span:not(:empty) + span:not(:empty)::before { content: "· "; }
 .boutons-systeme { display: flex; flex-wrap: wrap; gap: .5rem; }
 .boutons-systeme .bouton { padding: .55rem .95rem; font-size: .86rem; }
 .bouton[hidden], .badge[hidden] { display: none; }
