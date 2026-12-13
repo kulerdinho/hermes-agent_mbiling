@@ -16,6 +16,8 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       # Site public (pages statiques du dépôt, construites par site/construire.py).
       - ../site:/srv/site:ro
+      # Installeurs proposés par la page « Télécharger » (fichiers déposés sur le serveur, hors git).
+      - ../telechargements:/srv/telechargements:ro
       - passerelle_donnees:/data
     networks:
       - interne

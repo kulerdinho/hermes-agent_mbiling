@@ -332,3 +332,6 @@ native/fts5_cjk/*.so
 /pm/.lock.json.lock
 
 apps/desktop/.dist-build*
+
+# Installeurs déposés sur le serveur (servis par la passerelle, jamais dans git).
+/telechargements/

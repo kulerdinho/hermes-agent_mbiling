@@ -386,6 +386,13 @@ table.comparatif { width: 100%; border-collapse: collapse; font-size: .93rem; mi
 .details-technique { display: grid; gap: .6rem; margin-top: 1.4rem; font-size: .9rem; color: var(--discret); }
 .details-technique div { display: flex; justify-content: space-between; gap: 1rem; border-bottom: 1px dashed var(--ligne); padding-bottom: .5rem; }
 .details-technique b { color: var(--texte); font-weight: 600; }
+.telechargement .principal .hero-actions { flex-wrap: wrap; }
+.autres-systemes { margin-top: 1.2rem; }
+.systemes { display: grid; gap: 1.1rem; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+.systeme .version { font-size: .85rem; margin-top: .35rem; }
+.boutons-systeme { display: flex; flex-wrap: wrap; gap: .5rem; }
+.boutons-systeme .bouton { padding: .55rem .95rem; font-size: .86rem; }
+.bouton[hidden], .badge[hidden] { display: none; }
 .code-copie { display: flex; align-items: center; gap: .6rem; border: 1px solid var(--ligne-forte); background: #0f0e12; color: #e7e3ea; border-radius: .7rem; padding: .7rem .8rem .7rem 1rem; font-family: var(--police-mono); font-size: .85rem; margin-top: .9rem; }
 .code-copie code { flex: 1; overflow-x: auto; white-space: nowrap; }
 .code-copie button { border: 1px solid rgba(255,255,255,.15); background: transparent; border-radius: .5rem; padding: .3rem .6rem; cursor: pointer; color: #e7e3ea; font-size: .78rem; }

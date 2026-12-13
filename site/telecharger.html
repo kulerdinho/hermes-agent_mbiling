@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Télécharger Mbiling — Desktop, Web et ligne de commande</title>
-  <meta name="description" content="Téléchargez Mbiling Desktop pour Windows, ouvrez Mbiling Web dans votre navigateur ou installez Mbiling CLI.">
+  <meta name="description" content="Téléchargez Mbiling pour Windows, Mac, Linux, Android ou iPhone, ouvrez Mbiling Web dans votre navigateur ou installez Mbiling CLI.">
   <meta name="theme-color" content="#141317">
   <meta property="og:title" content="Télécharger Mbiling — Desktop, Web et ligne de commande">
-  <meta property="og:description" content="Téléchargez Mbiling Desktop pour Windows, ouvrez Mbiling Web dans votre navigateur ou installez Mbiling CLI.">
+  <meta property="og:description" content="Téléchargez Mbiling pour Windows, Mac, Linux, Android ou iPhone, ouvrez Mbiling Web dans votre navigateur ou installez Mbiling CLI.">
   <meta property="og:image" content="/site/assets/mbiling-320.png">
   <link rel="icon" href="/site/assets/favicon.ico">
-  <link rel="stylesheet" href="/site/assets/site.css?v=f7f9302c60">
+  <link rel="stylesheet" href="/site/assets/site.css?v=82c06f02d8">
   <script>document.documentElement.classList.add("js");try{if(localStorage.getItem("mbiling-site-theme")==="clair")document.documentElement.setAttribute("data-theme","clair")}catch(e){}</script>
 </head>
 <body>
@@ -48,19 +48,22 @@
 
     <section class="section" style="padding-top:1rem">
       <div class="conteneur telechargement">
-        <article class="carte principal apparait">
-          <div class="icone"><svg><use href="/site/assets/icones.svg#ordinateur"/></svg></div>
-          <h2 class="titre-section" style="font-size:1.9rem;margin:0">Mbiling Desktop pour Windows</h2>
-          <p class="texte-section">L'application complète : discussion, Centre de contrôle, et les Mains, qui permettent à vos agents de travailler sur vos fichiers, vos commandes et votre navigateur, avec votre accord.</p>
-          <div class="hero-actions">
-            <a class="bouton bouton-or bouton-grand" href="#" data-telecharger-windows aria-disabled="true"><svg><use href="/site/assets/icones.svg#telecharger"/></svg><span>Télécharger pour Windows</span></a>
+        <!-- Carte du système du visiteur : site.js la remplit à partir de la carte correspondante plus bas. -->
+        <article class="carte principal apparait" data-recommande>
+          <div class="icone"><svg><use data-r-icone href="/site/assets/icones.svg#ordinateur"/></svg></div>
+          <span class="etiquette" data-r-detecte hidden>Pour votre appareil</span>
+          <h2 class="titre-section" style="font-size:1.9rem;margin:0" data-r-titre>Mbiling Desktop pour Windows</h2>
+          <p class="texte-section" data-r-texte>L'application complète : discussion, Centre de contrôle, et les Mains, qui permettent à vos agents de travailler sur vos fichiers, vos commandes et votre navigateur, avec votre accord.</p>
+          <div class="hero-actions" data-r-boutons>
+            <a class="bouton bouton-or bouton-grand" href="#" data-telecharger="windows_url" aria-disabled="true"><svg><use href="/site/assets/icones.svg#telecharger"/></svg><span>Télécharger pour Windows</span></a>
           </div>
           <div class="details-technique">
-            <div><span>Système</span><b id="windows-systeme">Windows 10 ou 11, 64 bits</b></div>
-            <div><span>Version</span><b id="windows-version">—</b></div>
-            <div><span>Taille</span><b id="windows-taille">—</b></div>
+            <div><span>Système</span><b data-r-info="systeme">Windows 10 ou 11, 64 bits</b></div>
+            <div><span>Version</span><b data-r-info="version">—</b></div>
+            <div><span>Taille</span><b data-r-info="taille">—</b></div>
             <div><span>Mises à jour</span><b>Proposées dans l'application</b></div>
           </div>
+          <p class="autres-systemes"><a class="lien-fleche" href="#systemes">Autres systèmes : Windows, Mac, Linux, Android, iPhone <svg><use href="/site/assets/icones.svg#fleche"/></svg></a></p>
         </article>
         <div class="grille" style="gap:1.1rem">
           <article class="carte surface apparait delai-1">
@@ -71,10 +74,83 @@
             <div class="bas"><a class="lien-fleche" href="/auth/login?provider=self-hosted" data-ouvrir="connexion">Ouvrir Mbiling Web <svg><use href="/site/assets/icones.svg#fleche"/></svg></a></div>
           </article>
           <article class="carte surface apparait delai-2">
-            <span class="badge gris">Bientôt</span>
             <div class="icone"><svg><use href="/site/assets/icones.svg#telephone"/></svg></div>
             <h3>Mbiling Mobile</h3>
-            <p>Suivez vos agents et donnez vos accords depuis votre téléphone. Application en préparation.</p>
+            <p>Suivez vos agents, parlez-leur et donnez vos accords depuis votre téléphone.</p>
+            <div class="bas boutons-systeme">
+              <a class="bouton bouton-ligne" href="#" data-telecharger="android_url" data-bientot-texte="Android : bientôt" aria-disabled="true"><svg><use href="/site/assets/icones.svg#telecharger"/></svg><span>Android</span></a>
+              <a class="bouton bouton-ligne" href="#" data-telecharger="iphone_url" data-bientot-texte="iPhone : bientôt" aria-disabled="true"><svg><use href="/site/assets/icones.svg#telecharger"/></svg><span>iPhone</span></a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tous les systèmes. Chaque lien, version, taille et système se règle dans Management → Site public ;
+         un lien vide affiche « Bientôt ». -->
+    <section class="section" style="padding-top:0" id="systemes">
+      <div class="conteneur">
+        <div class="entete-section centre apparait">
+          <span class="etiquette">Tous les systèmes</span>
+          <h2 class="titre-section">Choisissez votre <span class="or">appareil</span>.</h2>
+        </div>
+        <div class="systemes">
+          <article class="carte surface systeme apparait" data-plateforme="windows" data-nom="Windows" data-icone="ordinateur"
+                   data-titre="Mbiling Desktop pour Windows" data-texte="L'application complète : discussion, Centre de contrôle, et les Mains, qui permettent à vos agents de travailler sur vos fichiers, vos commandes et votre navigateur, avec votre accord.">
+            <span class="badge gris" data-bientot>Bientôt</span>
+            <div class="icone"><svg><use href="/site/assets/icones.svg#ordinateur"/></svg></div>
+            <h3>Windows</h3>
+            <p data-info="windows_systeme">Windows 10 ou 11, 64 bits</p>
+            <p class="version"><span data-info="windows_version"></span> <span data-info="windows_taille"></span></p>
+            <div class="bas boutons-systeme">
+              <a class="bouton bouton-ligne" href="#" data-telecharger="windows_url" aria-disabled="true"><svg><use href="/site/assets/icones.svg#telecharger"/></svg><span>Télécharger (.exe)</span></a>
+            </div>
+          </article>
+          <article class="carte surface systeme apparait delai-1" data-plateforme="mac" data-nom="Mac" data-icone="ordinateur"
+                   data-titre="Mbiling Desktop pour Mac" data-texte="L'application complète : discussion, Centre de contrôle, et les Mains, qui permettent à vos agents de travailler sur vos fichiers, vos commandes et votre navigateur, avec votre accord.">
+            <span class="badge gris" data-bientot>Bientôt</span>
+            <div class="icone"><svg><use href="/site/assets/icones.svg#ordinateur"/></svg></div>
+            <h3>Mac</h3>
+            <p data-info="mac_systeme">macOS 13 ou plus récent</p>
+            <p class="version"><span data-info="mac_version"></span> <span data-info="mac_taille"></span></p>
+            <div class="bas boutons-systeme">
+              <a class="bouton bouton-ligne" href="#" data-telecharger="mac_url" aria-disabled="true"><svg><use href="/site/assets/icones.svg#telecharger"/></svg><span>Puce Apple (.dmg)</span></a>
+              <a class="bouton bouton-ligne" href="#" data-telecharger="mac_intel_url" data-facultatif><svg><use href="/site/assets/icones.svg#telecharger"/></svg><span>Puce Intel (.dmg)</span></a>
+            </div>
+          </article>
+          <article class="carte surface systeme apparait delai-2" data-plateforme="linux" data-nom="Linux" data-icone="terminal"
+                   data-titre="Mbiling Desktop pour Linux" data-texte="L'application complète : discussion, Centre de contrôle, et les Mains, qui permettent à vos agents de travailler sur vos fichiers, vos commandes et votre navigateur, avec votre accord.">
+            <span class="badge gris" data-bientot>Bientôt</span>
+            <div class="icone"><svg><use href="/site/assets/icones.svg#terminal"/></svg></div>
+            <h3>Linux</h3>
+            <p data-info="linux_systeme">64 bits</p>
+            <p class="version"><span data-info="linux_version"></span> <span data-info="linux_taille"></span></p>
+            <div class="bas boutons-systeme">
+              <a class="bouton bouton-ligne" href="#" data-telecharger="linux_url" aria-disabled="true"><svg><use href="/site/assets/icones.svg#telecharger"/></svg><span>AppImage</span></a>
+              <a class="bouton bouton-ligne" href="#" data-telecharger="linux_deb_url" data-facultatif><svg><use href="/site/assets/icones.svg#telecharger"/></svg><span>Ubuntu, Debian (.deb)</span></a>
+            </div>
+          </article>
+          <article class="carte surface systeme apparait" data-plateforme="android" data-nom="Android" data-icone="telephone"
+                   data-titre="Mbiling Mobile pour Android" data-texte="Suivez vos agents, parlez-leur et donnez vos accords depuis votre téléphone. Ouvrez le fichier téléchargé pour installer l'application.">
+            <span class="badge gris" data-bientot>Bientôt</span>
+            <div class="icone"><svg><use href="/site/assets/icones.svg#telephone"/></svg></div>
+            <h3>Android</h3>
+            <p data-info="android_systeme">Téléphone Android</p>
+            <p class="version"><span data-info="android_version"></span> <span data-info="android_taille"></span></p>
+            <div class="bas boutons-systeme">
+              <a class="bouton bouton-ligne" href="#" data-telecharger="android_url" aria-disabled="true"><svg><use href="/site/assets/icones.svg#telecharger"/></svg><span>Télécharger (.apk)</span></a>
+            </div>
+          </article>
+          <article class="carte surface systeme apparait delai-1" data-plateforme="iphone" data-nom="iPhone" data-icone="telephone"
+                   data-titre="Mbiling Mobile pour iPhone" data-texte="Suivez vos agents, parlez-leur et donnez vos accords depuis votre iPhone.">
+            <span class="badge gris" data-bientot>Bientôt</span>
+            <div class="icone"><svg><use href="/site/assets/icones.svg#telephone"/></svg></div>
+            <h3>iPhone</h3>
+            <p data-info="iphone_systeme">iPhone et iPad</p>
+            <p class="version"><span data-info="iphone_version"></span> <span data-info="iphone_taille"></span></p>
+            <div class="bas boutons-systeme">
+              <a class="bouton bouton-ligne" href="#" data-telecharger="iphone_url" aria-disabled="true"><svg><use href="/site/assets/icones.svg#telecharger"/></svg><span>App Store</span></a>
+            </div>
           </article>
         </div>
       </div>
@@ -159,6 +235,6 @@
       </div>
     </div>
   </footer>
-  <script src="/site/assets/site.js?v=68931ce535" defer></script>
+  <script src="/site/assets/site.js?v=da7b913a34" defer></script>
 </body>
 </html>
