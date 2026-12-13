@@ -8,8 +8,14 @@ import type { ApercuPiece } from './pieces';
 
 export type EtatEnvoi = 'envoi' | 'envoye' | 'incertain' | 'echec';
 
+/**
+ * Message envoyé pendant que l'agent travaille : `normal` l'interrompt et le réoriente (réglage de
+ * la cellule), `apres` attend la fin de sa réponse, `glisser` lui est passé sans l'arrêter.
+ */
+export type ModeEnvoi = 'normal' | 'apres' | 'glisser';
+
 export type Bulle =
-  | { cle: string; type: 'utilisateur'; texte: string; etat: EtatEnvoi; pieces?: ApercuPiece[] }
+  | { cle: string; type: 'utilisateur'; texte: string; etat: EtatEnvoi; pieces?: ApercuPiece[]; mode?: Exclude<ModeEnvoi, 'normal'> }
   | { cle: string; type: 'agent'; texte: string; enCours: boolean }
   | { cle: string; type: 'outil'; idOutil: string; nom: string; contexte: string; resume: string; enCours: boolean }
   | { cle: string; type: 'erreur'; texte: string }
@@ -253,8 +259,23 @@ export function marquerApprobation(
 
 // --- Envois de l'utilisateur ---------------------------------------------------------------------
 
-export function ajouterEnvoi(t: Transcription, cle: string, texteEnvoi: string, etat: EtatEnvoi, pieces?: ApercuPiece[]): Transcription {
-  return { ...t, bulles: [...t.bulles, { cle, type: 'utilisateur', texte: texteEnvoi, etat, ...(pieces?.length ? { pieces } : {}) }] };
+export function ajouterEnvoi(
+  t: Transcription,
+  cle: string,
+  texteEnvoi: string,
+  etat: EtatEnvoi,
+  pieces?: ApercuPiece[],
+  mode: ModeEnvoi = 'normal',
+): Transcription {
+  const bulle: Bulle = {
+    cle,
+    type: 'utilisateur',
+    texte: texteEnvoi,
+    etat,
+    ...(pieces?.length ? { pieces } : {}),
+    ...(mode !== 'normal' ? { mode } : {}),
+  };
+  return { ...t, bulles: [...t.bulles, bulle] };
 }
 
 export function ajouterSortie(t: Transcription, cle: string, commande: string, texteSortie: string): Transcription {

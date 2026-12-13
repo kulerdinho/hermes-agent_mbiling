@@ -47,7 +47,17 @@ export function BulleDiscussion({ bulle, profil, onRenvoyer, onRepondre, onRepon
   switch (bulle.type) {
     case 'utilisateur': {
       const statut =
-        bulle.etat === 'envoi' ? t('discussion.envoi') : bulle.etat === 'incertain' ? t('discussion.incertain') : bulle.etat === 'echec' ? t('discussion.echec') : '';
+        bulle.etat === 'envoi'
+          ? t('discussion.envoi')
+          : bulle.etat === 'incertain'
+            ? t('discussion.incertain')
+            : bulle.etat === 'echec'
+              ? t('discussion.echec')
+              : bulle.mode === 'apres'
+                ? t('pendant.noteApres')
+                : bulle.mode === 'glisser'
+                  ? t('pendant.noteGlisser')
+                  : '';
       const aRenvoyer = bulle.etat === 'incertain' || bulle.etat === 'echec';
       return (
         <View style={styles.droite}>

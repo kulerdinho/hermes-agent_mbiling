@@ -10,9 +10,11 @@ import { AvatarAgent } from '@/composants/AvatarAgent';
 import { BulleDiscussion } from '@/composants/BulleDiscussion';
 import { ChoixModele } from '@/composants/ChoixModele';
 import { IconeMicro, IconeTelephone, IconeTrombone } from '@/composants/Icones';
+import { MenuPendant } from '@/composants/MenuPendant';
 import { PaletteCommandes } from '@/composants/PaletteCommandes';
 import { BandePieces, MenuPieces } from '@/composants/PiecesJointes';
 import { enCoursDeCommande, estCommande, type Suggestion } from '@/discussion/commandes';
+import type { ModeEnvoi } from '@/discussion/transcription';
 import { ModeAppel } from '@/composants/ModeAppel';
 import { choisirDocuments, choisirPhotos, prendrePhoto, type Choix } from '@/discussion/choixPieces';
 import { PIECES_MAX, type PieceEnvoi } from '@/discussion/pieces';
@@ -68,7 +70,9 @@ export default function EcranDiscussion() {
   const montrerPalette = enCommande && suggestions.length > 0 && !menuPieces;
 
   const pret = !!brouillon.trim() || pieces.length > 0;
-  const envoyer = () => {
+  // Message écrit pendant que l'agent travaille : on demande quoi en faire.
+  const [menuPendant, setMenuPendant] = useState(false);
+  const envoyer = (mode?: ModeEnvoi) => {
     if (!pret) return;
     if (!pieces.length && estCommande(brouillon)) {
       const saisie = brouillon;
@@ -78,7 +82,13 @@ export default function EcranDiscussion() {
       });
       return;
     }
-    discussion.envoyer(brouillon, pieces);
+    if (enCours && !mode) {
+      setMenuPieces(false);
+      setMenuPendant(true);
+      return;
+    }
+    setMenuPendant(false);
+    discussion.envoyer(brouillon, pieces, mode ?? 'normal');
     setBrouillon('');
     setPieces([]);
     setMenuPieces(false);
@@ -182,6 +192,9 @@ export default function EcranDiscussion() {
       ) : null}
 
       {montrerPalette ? <PaletteCommandes suggestions={suggestions} onChoisir={(s) => setBrouillon(`${s.commande} `)} /> : null}
+      {menuPendant && enCours && pret ? (
+        <MenuPendant avecPieces={pieces.length > 0} onChoisir={(mode) => envoyer(mode)} onFermer={() => setMenuPendant(false)} />
+      ) : null}
       {menuPieces ? <MenuPieces onChoisir={(source) => void ajouterPieces(source)} /> : null}
       {pieces.length ? (
         <View style={{ backgroundColor: c.barre }}>
@@ -251,7 +264,7 @@ export default function EcranDiscussion() {
             accessibilityLabel={t('discussion.envoyer')}
             accessibilityState={{ disabled: !pret }}
             disabled={!pret}
-            onPress={envoyer}
+            onPress={() => envoyer()}
             style={[styles.bouton, { backgroundColor: c.accent, opacity: pret ? 1 : 0.45 }]}
           >
             <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={c.surAccent} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">

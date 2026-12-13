@@ -18,6 +18,7 @@ class FauxCanal implements CanalDiscussion {
   private ouv = new Set<(p: Pret) => void>();
   private et = new Set<(e: EtatCanal) => void>();
   demande: ((d: DemandeServeur) => Promise<unknown>) | null = null;
+  agentLibre = false;
 
   lireEtat = () => this.etat;
   lirePret = () => this.pret;
@@ -44,6 +45,7 @@ class FauxCanal implements CanalDiscussion {
     if (methode === 'session.create') return { session_id: 'run-1', stored_session_id: 'st-1', messages: [] } as T;
     if (methode === 'file.attach') return { attached: true, ref_text: `@file:uploads/${String(params.name)}` } as T;
     if (methode === 'image.attach_bytes') return { attached: true } as T;
+    if (methode === 'session.steer') return { status: this.agentLibre ? 'rejected' : 'queued' } as T;
     if (methode === 'slash.exec') {
       if (params.command === 'help') return { output: 'Commandes : /help, /model' } as T;
       throw new Error('skill command: use command.dispatch');
@@ -94,7 +96,7 @@ function resume(bulles: Bulle[]) {
   return bulles.map((b) => {
     switch (b.type) {
       case 'utilisateur':
-        return `moi:${b.texte}:${b.etat}`;
+        return `moi:${b.texte}:${b.etat}${b.mode ? `:${b.mode}` : ''}`;
       case 'agent':
         return `agent:${b.texte}${b.enCours ? '…' : ''}`;
       case 'outil':
@@ -479,5 +481,42 @@ describe('commandes « / »', () => {
     await attendre();
     await d.commande('/inconnue');
     expect(resume(d.lireEtat().transcription.bulles)).toEqual(['moi:/inconnue:echec', 'erreur:skill command: use command.dispatch']);
+  });
+});
+
+describe('message pendant que l’agent travaille', () => {
+  it('« après sa réponse » part en file ; « glisser » passe sans démarrer de tour', async () => {
+    const canal = new FauxCanal();
+    const d = new Discussion(canal, 'assistant', null, id);
+    d.demarrer();
+    await attendre();
+    d.envoyer('Fais le rapport');
+    await attendre();
+    d.envoyer('Ajoute aussi décembre', [], 'apres');
+    d.envoyer('Garde le format court', [], 'glisser');
+    await attendre();
+
+    const appels = canal.requetes.map((r) => r.methode);
+    expect(appels).toEqual(['session.create', 'prompt.submit', 'prompt.submit', 'session.steer']);
+    expect(canal.requetes[2].params).toMatchObject({ text: 'Ajoute aussi décembre', queued: true });
+    expect(canal.requetes[1].params).not.toHaveProperty('queued');
+    expect(canal.requetes[3].params).toMatchObject({ session_id: 'run-1', text: 'Garde le format court' });
+    expect(resume(d.lireEtat().transcription.bulles)).toEqual([
+      'moi:Fais le rapport:envoye',
+      'moi:Ajoute aussi décembre:envoye:apres',
+      'moi:Garde le format court:envoye:glisser',
+    ]);
+  });
+
+  it('un texte glissé quand l’agent a fini part comme un message normal', async () => {
+    const canal = new FauxCanal();
+    canal.agentLibre = true;
+    const d = new Discussion(canal, 'assistant', null, id);
+    d.demarrer();
+    await attendre();
+    d.envoyer('Et la TVA ?', [], 'glisser');
+    await attendre();
+    expect(canal.requetes.map((r) => r.methode)).toEqual(['session.create', 'session.steer', 'prompt.submit']);
+    expect(canal.envois()).toEqual(['Et la TVA ?']);
   });
 });

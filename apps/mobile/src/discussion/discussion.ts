@@ -26,6 +26,7 @@ import {
   depuisHistorique,
   marquerApprobation,
   marquerQuestion,
+  type ModeEnvoi,
   type Transcription,
 } from './transcription';
 
@@ -49,7 +50,7 @@ export type EtatDiscussion = {
   idStocke: string | null;
 };
 
-type EnvoiEnAttente = { cle: string; texte: string; idEnvoi: string; pieces: PieceEnvoi[] };
+type EnvoiEnAttente = { cle: string; texte: string; idEnvoi: string; pieces: PieceEnvoi[]; mode: ModeEnvoi };
 
 /**
  * Une conversation avec un agent : chargement de l'historique, envois, arrêt, approbations.
@@ -259,14 +260,18 @@ export class Discussion {
 
   // --- Actions de l'utilisateur --------------------------------------------------------------
 
-  /** Envoie un message, avec ses pièces jointes (photos, fichiers) s'il y en a. */
-  envoyer(texte: string, pieces: PieceEnvoi[] = []): void {
+  /**
+   * Envoie un message, avec ses pièces jointes (photos, fichiers) s'il y en a. Pendant que l'agent
+   * travaille, `mode` dit quoi en faire (voir `ModeEnvoi`) ; on ne glisse que du texte.
+   */
+  envoyer(texte: string, pieces: PieceEnvoi[] = [], mode: ModeEnvoi = 'normal'): void {
     const propre = texte.trim();
     if (!propre && !pieces.length) return;
-    const envoi = { cle: `u-${this.genererId()}`, texte: propre, idEnvoi: this.genererId(), pieces };
+    const modeRetenu: ModeEnvoi = mode === 'glisser' && (pieces.length || !propre) ? 'apres' : mode;
+    const envoi = { cle: `u-${this.genererId()}`, texte: propre, idEnvoi: this.genererId(), pieces, mode: modeRetenu };
     if (pieces.length) this.piecesParCle.set(envoi.cle, pieces);
     this.file.push(envoi);
-    this.transcrire((t) => ajouterEnvoi(t, envoi.cle, envoi.texte, 'envoi', apercus(pieces)));
+    this.transcrire((t) => ajouterEnvoi(t, envoi.cle, envoi.texte, 'envoi', apercus(pieces), modeRetenu));
     void this.viderFile();
   }
 
@@ -287,7 +292,7 @@ export class Discussion {
       if (issue.type === 'brouillon') return issue.message;
       if (issue.type === 'envoyer') {
         // La bulle de la commande tient lieu de message : on envoie sans en ajouter une autre.
-        this.file.push({ cle, texte: issue.message, idEnvoi: this.genererId(), pieces: [] });
+        this.file.push({ cle, texte: issue.message, idEnvoi: this.genererId(), pieces: [], mode: 'normal' });
         this.transcrire((t) => changerEnvoi(t, cle, 'envoi'));
         void this.viderFile();
         return null;
@@ -320,7 +325,7 @@ export class Discussion {
   renvoyer(cle: string): void {
     const bulle = this.etat.transcription.bulles.find((b) => b.cle === cle);
     if (!bulle || bulle.type !== 'utilisateur' || (bulle.etat !== 'incertain' && bulle.etat !== 'echec')) return;
-    this.file.push({ cle, texte: bulle.texte, idEnvoi: this.genererId(), pieces: this.piecesParCle.get(cle) ?? [] });
+    this.file.push({ cle, texte: bulle.texte, idEnvoi: this.genererId(), pieces: this.piecesParCle.get(cle) ?? [], mode: bulle.mode ?? 'normal' });
     this.transcrire((t) => changerEnvoi(t, cle, 'envoi'));
     void this.viderFile();
   }
@@ -338,13 +343,18 @@ export class Discussion {
           return; // nouvel essai à la prochaine ouverture du canal
         }
         try {
+          if (envoi.mode === 'glisser' && (await this.glisser(session, envoi.texte))) {
+            // Passé à l'agent pendant son travail : son tour continue, rien de neuf ne démarre.
+            this.file.shift();
+            this.transcrire((t) => changerEnvoi(t, envoi.cle, 'envoye'));
+            continue;
+          }
           const refs = envoi.pieces.length
             ? await joindrePieces((m, p) => this.canal.requete(m, p), session.id, this.profil, envoi.pieces)
             : [];
-          await this.canal.requete(
-            'prompt.submit',
-            parametresEnvoi(this.dialecte, session, this.profil, texteAvecPieces(envoi.texte, envoi.pieces, refs), envoi.idEnvoi),
-          );
+          const params = parametresEnvoi(this.dialecte, session, this.profil, texteAvecPieces(envoi.texte, envoi.pieces, refs), envoi.idEnvoi);
+          // « Après sa réponse » : la cellule le garde en file au lieu de réorienter le tour en cours.
+          await this.canal.requete('prompt.submit', envoi.mode === 'apres' ? { ...params, queued: true } : params);
           this.file.shift();
           this.piecesParCle.delete(envoi.cle);
           this.transcrire((t) => ({ ...changerEnvoi(t, envoi.cle, 'envoye'), enCours: true }));
@@ -357,6 +367,17 @@ export class Discussion {
     } finally {
       this.envoiEnCours = false;
     }
+  }
+
+  /**
+   * Passe un texte à l'agent sans arrêter son tour (il le lit après son action en cours). Faux si
+   * l'agent ne travaille plus : le texte part alors comme un message normal.
+   */
+  private async glisser(session: SessionOuverte, texte: string): Promise<boolean> {
+    const r = (await this.canal.requete('session.steer', { ...parametresArret(this.dialecte, session, this.profil), text: texte })) as {
+      status?: string;
+    } | null;
+    return r?.status !== 'rejected';
   }
 
   /** La conversation existe-t-elle côté cellule ? Sinon on la crée (une seule fois). */
