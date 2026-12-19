@@ -40,6 +40,20 @@ const STORAGE_KEY = "mbiling-dashboard-theme";
  *  the React tree mounts (see `main.tsx`) to avoid a font flash. */
 const FONT_STORAGE_KEY = "mbiling-dashboard-font";
 
+/** The account's light/dark mode, shared with Mbiling Desktop (its key) and mobile. */
+const MODE_PREF = "mbiling-desktop-mode-v1";
+const LIGHT_THEME = "mbiling-clair";
+const DARK_THEME = "default";
+
+function wantsLight(mode: string | undefined): boolean | null {
+  if (mode === "light") return true;
+  if (mode === "dark") return false;
+  if (mode === "system" && typeof window !== "undefined" && window.matchMedia) {
+    return window.matchMedia("(prefers-color-scheme: light)").matches;
+  }
+  return null;
+}
+
 /** Renames of built-in theme keys we've shipped previously. Without this,
  *  users who saved one of the old names in localStorage (or had it
  *  persisted server-side) would silently fall back to `defaultTheme`
@@ -508,6 +522,16 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
             api.setTheme(migratedActive).catch(() => {});
           }
         }
+        // The mode chosen on another client of this account (Desktop, mobile) wins: a light
+        // mode shows "Mbiling clair", a dark one leaves a dark theme as it is.
+        const current = migrateThemeName(resp.active || themeName);
+        return api.getUiPreferences().then((prefs) => {
+          const light = wantsLight(prefs.values?.[MODE_PREF]);
+          if (cancelled || light === null || light === (current === LIGHT_THEME)) return;
+          const next = light ? LIGHT_THEME : DARK_THEME;
+          setThemeName(next);
+          window.localStorage.setItem(STORAGE_KEY, next);
+        });
       })
       .catch(() => {});
     return () => {
@@ -554,6 +578,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         window.localStorage.setItem(STORAGE_KEY, next);
       }
       api.setTheme(next).catch(() => {});
+      api.setUiPreferences({ [MODE_PREF]: next === LIGHT_THEME ? "light" : "dark" }).catch(() => {});
     },
     [availableThemes, userThemeDefs],
   );

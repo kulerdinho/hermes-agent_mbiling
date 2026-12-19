@@ -16,7 +16,7 @@ import { registry } from '@/contrib/registry'
 import { writeJson } from '@/lib/storage'
 
 import { $backendThemes } from './backend-sync'
-import { BUILTIN_THEMES } from './presets'
+import { BUILTIN_THEMES, WEB_CATALOGUE } from './presets'
 import { type DesktopTheme, isValidTheme } from './types'
 
 const USER_THEMES_KEY = 'mbiling-desktop-user-themes-v1'
@@ -156,14 +156,16 @@ export function resolveTheme(name: string): DesktopTheme | undefined {
   )
 }
 
-/** Built-ins first (stable order), then contributed, then backend skins, then user installs. */
-export function listAllThemes(): DesktopTheme[] {
+/** Built-ins first (stable order), then contributed, then backend skins, then user installs.
+ *  Of the built-ins, only Mbiling Web's catalogue is offered (``WEB_CATALOGUE``); *keep* names one
+ *  more built-in to list anyway (the active one, picked before the catalogue was narrowed). */
+export function listAllThemes(keep?: string): DesktopTheme[] {
   const user = $userThemes.get()
   const backend = $backendThemes.get()
   const shadows = (theme: DesktopTheme) => user[theme.name] || backend[theme.name]
 
   return [
-    ...Object.values(BUILTIN_THEMES),
+    ...Object.values(BUILTIN_THEMES).filter(theme => WEB_CATALOGUE.has(theme.name) || theme.name === keep),
     ...contributedThemes().filter(theme => !shadows(theme)),
     ...Object.values(backend).filter(theme => !user[theme.name]),
     ...Object.values(user)

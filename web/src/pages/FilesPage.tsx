@@ -55,23 +55,23 @@ function joinPath(base: string, name: string): string {
 
 function formatBytes(size: number | null): string {
   if (size === null) return "-";
-  if (size < 1024) return `${size} B`;
-  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
-  if (size < 1024 * 1024 * 1024) return `${(size / (1024 * 1024)).toFixed(1)} MB`;
-  return `${(size / (1024 * 1024 * 1024)).toFixed(1)} GB`;
+  if (size < 1024) return `${size} o`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} Ko`;
+  if (size < 1024 * 1024 * 1024) return `${(size / (1024 * 1024)).toFixed(1)} Mo`;
+  return `${(size / (1024 * 1024 * 1024)).toFixed(1)} Go`;
 }
 
 function downloadDataUrl(dataUrl: string, name: string) {
   const link = document.createElement("a");
   link.href = dataUrl;
-  link.download = name || "download";
+  link.download = name || "fichier";
   document.body.appendChild(link);
   link.click();
   link.remove();
 }
 
 function displayPath(path: string | null | undefined): string {
-  return path?.trim() || "Files";
+  return path?.trim() || "Fichiers";
 }
 
 function transferHasFiles(event: ReactDragEvent<HTMLElement>): boolean {
@@ -140,7 +140,7 @@ export default function FilesPage() {
           type="button"
           onClick={() => void load()}
           disabled={loading}
-          aria-label="Refresh files"
+          aria-label="Actualiser les fichiers"
         >
           {loading ? <Spinner /> : <RefreshCw />}
         </Button>
@@ -161,7 +161,7 @@ export default function FilesPage() {
   const goToPath = async () => {
     const nextPath = pathInput.trim();
     if (!nextPath) {
-      showToast("Path required", "error");
+      showToast("Saisissez un chemin de dossier.", "error");
       return;
     }
     await load(nextPath);
@@ -170,11 +170,11 @@ export default function FilesPage() {
   const createDirectory = async () => {
     const name = folderName.trim();
     if (!activePath) {
-      showToast("Directory unavailable", "error");
+      showToast("Dossier indisponible. Actualisez la page et réessayez.", "error");
       return;
     }
     if (!name) {
-      showToast("Folder name required", "error");
+      showToast("Saisissez un nom de dossier.", "error");
       return;
     }
     setCreating(true);
@@ -182,10 +182,10 @@ export default function FilesPage() {
       await api.createDirectory(joinPath(activePath, name));
       setFolderName("");
       setCreateDialogOpen(false);
-      showToast("Folder created", "success");
+      showToast("Dossier créé.", "success");
       await load();
     } catch (e) {
-      showToast(`Create failed: ${errorMessage(e)}`, "error");
+      showToast(`Impossible de créer le dossier : ${errorMessage(e)}`, "error");
     } finally {
       setCreating(false);
     }
@@ -198,10 +198,10 @@ export default function FilesPage() {
       for (const file of Array.from(files)) {
         await api.uploadFile(joinPath(activePath, file.name), file, true);
       }
-      showToast(`${files.length} file${files.length === 1 ? "" : "s"} uploaded`, "success");
+      showToast(`${files.length} fichier${files.length === 1 ? "" : "s"} envoyé${files.length === 1 ? "" : "s"}.`, "success");
       await load();
     } catch (e) {
-      showToast(`Upload failed: ${errorMessage(e)}`, "error");
+      showToast(`Échec de l'envoi : ${errorMessage(e)}`, "error");
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -244,7 +244,7 @@ export default function FilesPage() {
       const file = await api.readFile(entry.path);
       downloadDataUrl(file.data_url, file.name);
     } catch (e) {
-      showToast(`Download failed: ${errorMessage(e)}`, "error");
+      showToast(`Échec du téléchargement : ${errorMessage(e)}`, "error");
     }
   };
 
@@ -253,11 +253,11 @@ export default function FilesPage() {
     setDeleting(true);
     try {
       await api.deleteFile(pendingDelete.path, pendingDelete.is_directory);
-      showToast("Deleted", "success");
+      showToast("Supprimé.", "success");
       setPendingDelete(null);
       await load();
     } catch (e) {
-      showToast(`Delete failed: ${errorMessage(e)}`, "error");
+      showToast(`Échec de la suppression : ${errorMessage(e)}`, "error");
     } finally {
       setDeleting(false);
     }
@@ -287,12 +287,12 @@ export default function FilesPage() {
             <Input
               value={pathInput}
               onChange={(event) => setPathInput(event.target.value)}
-              aria-label="Path"
-              placeholder="Path"
+              aria-label="Chemin du dossier"
+              placeholder="Chemin du dossier"
               className="h-9 min-w-0 flex-1 font-mono"
             />
-            <Button type="submit" size="sm" outlined className="uppercase">
-              Go
+            <Button type="submit" size="sm" outlined>
+              Ouvrir
             </Button>
           </form>
         ) : (
@@ -307,10 +307,9 @@ export default function FilesPage() {
             disabled={!canUpload}
             size="sm"
             outlined
-            className="uppercase"
             prefix={uploading ? <Spinner /> : <Upload />}
           >
-            Upload
+            Envoyer des fichiers
           </Button>
           <Button
             type="button"
@@ -318,10 +317,9 @@ export default function FilesPage() {
             disabled={!activePath}
             size="sm"
             outlined
-            className="uppercase"
             prefix={<FolderPlus />}
           >
-            Create
+            Nouveau dossier
           </Button>
         </div>
       </div>
@@ -334,7 +332,7 @@ export default function FilesPage() {
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         disabled={!canUpload}
-        aria-label="Upload files"
+        aria-label="Envoyer des fichiers"
         className={`flex min-h-20 w-full min-w-0 items-center justify-between gap-4 border border-dashed px-4 py-3 text-left transition ${
           draggingFiles
             ? "border-primary bg-primary/10 text-foreground"
@@ -346,16 +344,16 @@ export default function FilesPage() {
             {uploading ? <Spinner /> : <Upload className="h-4 w-4" />}
           </span>
           <span className="min-w-0">
-            <span className="block text-sm font-semibold uppercase tracking-[0.08em] text-foreground">
-              {uploading ? "Uploading" : draggingFiles ? "Release to upload" : "Drop files here"}
+            <span className="block text-sm font-semibold text-foreground">
+              {uploading ? "Envoi en cours…" : draggingFiles ? "Relâchez pour envoyer" : "Déposez vos fichiers ici"}
             </span>
             <span className="block truncate font-mono text-xs text-text-secondary" title={activePath}>
-              {activePath || "Loading"}
+              {activePath || "Chargement…"}
             </span>
           </span>
         </span>
-        <span className="hidden shrink-0 text-xs font-semibold uppercase tracking-[0.08em] text-text-tertiary sm:block">
-          Choose files
+        <span className="hidden shrink-0 text-xs font-semibold text-text-tertiary sm:block">
+          ou cliquez pour choisir
         </span>
       </button>
 
@@ -368,9 +366,9 @@ export default function FilesPage() {
           )}
 
           <div className="grid min-w-[42rem] grid-cols-[minmax(12rem,1fr)_7rem_10rem_5.5rem] items-center gap-3 border-b border-border px-4 py-2 text-xs font-semibold uppercase tracking-[0.08em] text-text-tertiary">
-            <span>Name</span>
-            <span>Size</span>
-            <span>Modified</span>
+            <span>Nom</span>
+            <span>Taille</span>
+            <span>Modifié le</span>
             <span className="text-right">Actions</span>
           </div>
 
@@ -393,10 +391,16 @@ export default function FilesPage() {
           {loading && !listing ? (
             <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
               <Spinner />
-              Loading files...
+              Chargement des fichiers…
             </div>
           ) : listing && listing.entries.length === 0 ? (
-            <div className="py-12 text-center text-sm text-muted-foreground">No files</div>
+            <div className="flex flex-col items-center gap-2 py-12 text-center text-sm text-muted-foreground">
+              <FolderOpen className="h-6 w-6" aria-hidden />
+              <p>Ce dossier est vide.</p>
+              <p className="text-xs">
+                Déposez des fichiers ci-dessus ou créez un nouveau dossier.
+              </p>
+            </div>
           ) : (
             listing?.entries.map((entry) => (
               <div
@@ -407,7 +411,7 @@ export default function FilesPage() {
                   type="button"
                   onClick={() => (entry.is_directory ? openDirectory(entry) : void downloadFile(entry))}
                   disabled={entry.broken_link}
-                  title={entry.broken_link ? "Broken symbolic link" : undefined}
+                  title={entry.broken_link ? "Lien symbolique rompu" : undefined}
                   className="flex min-w-0 items-center gap-2 text-left font-mono text-foreground disabled:cursor-not-allowed disabled:text-text-tertiary"
                 >
                   {entry.is_directory ? (
@@ -420,7 +424,7 @@ export default function FilesPage() {
                   <span className="truncate">{entry.name}</span>
                   {entry.broken_link && (
                     <Badge tone="destructive" className="shrink-0 text-xs">
-                      Broken link
+                      Lien rompu
                     </Badge>
                   )}
                 </button>
@@ -437,7 +441,7 @@ export default function FilesPage() {
                       size="icon"
                       type="button"
                       onClick={() => openDirectory(entry)}
-                      aria-label={`Open ${entry.name}`}
+                      aria-label={`Ouvrir ${entry.name}`}
                     >
                       <FolderOpen />
                     </Button>
@@ -448,7 +452,7 @@ export default function FilesPage() {
                       type="button"
                       onClick={() => void downloadFile(entry)}
                       disabled={entry.broken_link}
-                      aria-label={`Download ${entry.name}`}
+                      aria-label={`Télécharger ${entry.name}`}
                     >
                       <Download />
                     </Button>
@@ -458,7 +462,7 @@ export default function FilesPage() {
                     size="icon"
                     type="button"
                     onClick={() => setPendingDelete(entry)}
-                    aria-label={`Delete ${entry.name}`}
+                    aria-label={`Supprimer ${entry.name}`}
                     className="text-destructive hover:text-destructive"
                   >
                     <Trash2 />
@@ -482,9 +486,9 @@ export default function FilesPage() {
       >
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>Create folder</DialogTitle>
+            <DialogTitle>Nouveau dossier</DialogTitle>
             <DialogDescription>
-              Target: {activePath || "Loading"}
+              Emplacement : {activePath || "Chargement…"}
             </DialogDescription>
           </DialogHeader>
           <div className="p-4">
@@ -495,7 +499,7 @@ export default function FilesPage() {
               onKeyDown={(event) => {
                 if (event.key === "Enter") void createDirectory();
               }}
-              placeholder="Folder name"
+              placeholder="Nom du dossier"
               disabled={creating}
             />
           </div>
@@ -509,7 +513,7 @@ export default function FilesPage() {
               }}
               disabled={creating}
             >
-              Cancel
+              Annuler
             </Button>
             <Button
               type="button"
@@ -517,7 +521,7 @@ export default function FilesPage() {
               disabled={creating}
               prefix={creating ? <Spinner /> : <FolderPlus />}
             >
-              Create
+              Créer le dossier
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -528,11 +532,11 @@ export default function FilesPage() {
         loading={deleting}
         onCancel={() => setPendingDelete(null)}
         onConfirm={() => void confirmDelete()}
-        title={pendingDelete ? `Delete ${pendingDelete.name}?` : "Delete item?"}
+        title={pendingDelete ? `Supprimer ${pendingDelete.name} ?` : "Supprimer cet élément ?"}
         description={
           pendingDelete?.is_directory
-            ? "This removes the folder and everything inside it."
-            : "This removes the file."
+            ? "Le dossier et tout son contenu seront supprimés définitivement."
+            : "Le fichier sera supprimé définitivement."
         }
       />
     </div>

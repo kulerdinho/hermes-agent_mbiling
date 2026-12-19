@@ -134,17 +134,17 @@ describe("SessionsPage per-row profile routing (#99387)", () => {
     await waitFor(() => apiMocks.getSessionMessages.mock.calls.length > 0);
     expect(apiMocks.getSessionMessages).toHaveBeenCalledWith("sid-guanli", "guanli");
 
-    await act(async () => click(button("Export session")));
+    await act(async () => click(button("Exporter la conversation")));
     expect(apiMocks.exportSessionUrl).toHaveBeenCalledWith("sid-guanli", "guanli");
 
-    await act(async () => click(button("Rename session")));
-    const input = document.querySelector<HTMLInputElement>('input[placeholder="Session title"]');
+    await act(async () => click(button("Renommer la conversation")));
+    const input = document.querySelector<HTMLInputElement>('input[placeholder="Titre de la conversation"]');
     if (!input) throw new Error("rename input not rendered");
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Renamed");
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await act(async () => click(button("Save title")));
+    await act(async () => click(button("Enregistrer le titre")));
     expect(apiMocks.renameSession).toHaveBeenCalledWith("sid-guanli", "Renamed", "guanli");
 
     await act(async () => click(button("Delete session")));
@@ -230,7 +230,7 @@ describe("structured reasoning rendering (#59957)", () => {
     expect(text).toContain("I will run the tool now.");
     expect(text).toContain('{"ok":true}');
     expect(text).toContain("Action");
-    expect(text).toContain("Result");
+    expect(text).toContain("Résultat");
     // Action and result payloads land in code blocks.
     expect(document.querySelectorAll("pre code").length).toBeGreaterThanOrEqual(2);
   });
@@ -307,12 +307,12 @@ describe("SessionsPage header slots across navigation", () => {
       ),
     );
     const header = () => container.querySelector("header")?.textContent ?? "";
-    await waitFor(() => header().includes("Prune old sessions"));
+    await waitFor(() => header().includes("Purger les anciennes conversations"));
 
     const goNext = Array.from(container.querySelectorAll("button")).find((b) => b.textContent === "Go next");
     await act(async () => click(goNext ?? null));
 
     expect(header()).toContain("Next action");
-    expect(header()).not.toContain("Prune old sessions");
+    expect(header()).not.toContain("Purger les anciennes conversations");
   });
 });

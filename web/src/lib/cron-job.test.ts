@@ -236,6 +236,6 @@ describe("cronSchedulerStaleAgeS", () => {
     expect(cronSchedulerStaleAgeS([{ scheduler_heartbeat_age_s: null, enabled: true }])).toBeNull();
     expect(cronSchedulerStaleAgeS([{ scheduler_heartbeat_age_s: 25 * 3600, enabled: false }])).toBeNull();
     expect(cronSchedulerStaleAgeS([])).toBeNull();
-    expect([7 * 3600 + 120, 90, 3 * 86400].map(cronAgoLabel)).toEqual(["7h ago", "1m ago", "3d ago"]);
+    expect([7 * 3600 + 120, 90, 3 * 86400].map(cronAgoLabel)).toEqual(["il y a 7 h", "il y a 1 min", "il y a 3 j"]);
   });
 });

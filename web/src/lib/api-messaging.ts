@@ -15,11 +15,26 @@ export interface MessagingPlatformEnvVar {
   advanced: boolean;
 }
 
+export interface MessagingSetupStep {
+  texte: string;
+  lien?: string;
+  libelle_lien?: string;
+}
+
+/** Step-by-step bot setup guide (mbiling_cli/web_routers/assistants_messageries.json). */
+export interface MessagingSetupGuide {
+  titre?: string;
+  intro?: string;
+  etapes: MessagingSetupStep[];
+  note?: string;
+}
+
 export interface MessagingPlatform {
   id: string;
   name: string;
   description: string;
   docs_url: string;
+  assistant?: MessagingSetupGuide | null;
   enabled: boolean;
   configured: boolean;
   gateway_running: boolean;

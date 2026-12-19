@@ -40,11 +40,11 @@ function formatExpiresAt(
     const diff = dt.getTime() - now;
     if (diff < 0) return "expired";
     const mins = Math.floor(diff / 60_000);
-    if (mins < 60) return expiresInTemplate.replace("{time}", `${mins}m`);
+    if (mins < 60) return expiresInTemplate.replace("{time}", `${mins} min`);
     const hours = Math.floor(mins / 60);
-    if (hours < 24) return expiresInTemplate.replace("{time}", `${hours}h`);
+    if (hours < 24) return expiresInTemplate.replace("{time}", `${hours} h`);
     const days = Math.floor(hours / 24);
-    return expiresInTemplate.replace("{time}", `${days}d`);
+    return expiresInTemplate.replace("{time}", `${days} j`);
   } catch {
     return null;
   }
@@ -67,7 +67,7 @@ export function OAuthProvidersCard({ onError, onSuccess }: Props) {
     api
       .getOAuthProviders()
       .then((resp) => setProviders(resp.providers))
-      .catch((e) => onErrorRef.current?.(`Failed to load providers: ${errorMessage(e)}`))
+      .catch((e) => onErrorRef.current?.(`Impossible de charger les fournisseurs : ${errorMessage(e)}. Actualisez pour réessayer.`))
       .finally(() => setLoading(false));
   }, []);
 
@@ -80,10 +80,10 @@ export function OAuthProvidersCard({ onError, onSuccess }: Props) {
     setDisconnectTarget(null);
     try {
       await api.disconnectOAuthProvider(provider.id);
-      onSuccess?.(`${provider.name} ${t.oauth.disconnect.toLowerCase()}ed`);
+      onSuccess?.(`${provider.name} est déconnecté.`);
       refresh();
     } catch (e) {
-      onError?.(`${t.oauth.disconnect} failed: ${errorMessage(e)}`);
+      onError?.(`Échec de la déconnexion de ${provider.name} : ${errorMessage(e)}`);
     } finally {
       setBusyId(null);
     }
@@ -127,9 +127,10 @@ export function OAuthProvidersCard({ onError, onSuccess }: Props) {
           </div>
         )}
         {providers && providers.length === 0 && (
-          <p className="text-sm text-muted-foreground text-center py-8">
-            {t.oauth.noProviders}
-          </p>
+          <div className="flex flex-col items-center gap-2 py-8 text-center text-sm text-muted-foreground">
+            <ShieldOff className="h-6 w-6" aria-hidden />
+            <p>{t.oauth.noProviders}</p>
+          </div>
         )}
         <div className="flex flex-col divide-y divide-border">
           {providers?.map((p) => {
@@ -176,7 +177,7 @@ export function OAuthProvidersCard({ onError, onSuccess }: Props) {
                     </div>
                     {p.status.logged_in && p.status.token_preview && (
                       <span className="truncate text-xs font-mono-ui text-text-secondary">
-                        <span className="text-text-tertiary">token </span>
+                        <span className="text-text-tertiary">jeton </span>
                         {p.status.token_preview}
                         {p.status.source_label && (
                           <span className="text-text-tertiary">
@@ -221,7 +222,8 @@ export function OAuthProvidersCard({ onError, onSuccess }: Props) {
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex"
-                      title={`Open ${p.name} docs`}
+                      title={`Ouvrir la documentation de ${p.name}`}
+                      aria-label={`Ouvrir la documentation de ${p.name}`}
                     >
                       <Button ghost size="icon">
                         <ExternalLink />
@@ -278,8 +280,8 @@ export function OAuthProvidersCard({ onError, onSuccess }: Props) {
         onConfirm={() => {
           if (disconnectTarget) void handleDisconnect(disconnectTarget);
         }}
-        title={`${t.oauth.disconnect} ${disconnectTarget?.name ?? ""}?`}
-        description={`This will remove the stored OAuth tokens for ${disconnectTarget?.name ?? "this provider"}. You will need to re-authenticate to use it again.`}
+        title={`Déconnecter ${disconnectTarget?.name ?? "ce fournisseur"} ?`}
+        description={`Les jetons OAuth enregistrés pour ${disconnectTarget?.name ?? "ce fournisseur"} seront supprimés. Vous devrez vous reconnecter pour l'utiliser à nouveau.`}
         destructive
         confirmLabel={t.oauth.disconnect}
       />

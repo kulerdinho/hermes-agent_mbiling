@@ -6,6 +6,7 @@ Extracted from ``mbiling_cli.web_server``; helpers/state that tests monkeypatch 
 
 import asyncio
 import contextlib
+import functools
 import json
 import logging
 import os
@@ -133,6 +134,24 @@ def _validate_messaging_env_value(rules: dict[str, tuple[Any, str]], key: str, v
 # comma-separated IDs, not secrets: clients render them as one editable entry per ID, which
 # needs the saved value instead of a redacted preview.
 _ALLOWLIST_KEY_RE = re.compile(r"_ALLOWED(?:_[A-Z]+)?$")
+
+
+@functools.lru_cache(maxsize=1)
+def _assistants_messageries() -> dict[str, Any]:
+    """Step-by-step bot setup guides shown on the Channels page (data file, editable without code)."""
+    return json.loads((Path(__file__).with_name("assistants_messageries.json")).read_text(encoding="utf-8"))
+
+
+def _assistant_messagerie(platform_id: str) -> dict[str, Any] | None:
+    """The platform's guide with ``{adresse_publique}`` filled: the inbound address vendors call back
+    (``platforms.webhook.extra.public_url`` behind a reverse proxy, else a placeholder to adapt)."""
+    guide = _assistants_messageries().get(platform_id)
+    if guide is None:
+        return None
+    from mbiling_cli.webhook import _get_webhook_config
+    adresse = str((_get_webhook_config().get("extra") or {}).get("public_url") or "").strip().rstrip("/")
+    adresse = adresse or "https://<adresse publique de ce serveur>"
+    return json.loads(json.dumps(guide).replace("{adresse_publique}", adresse))
 
 
 def _messaging_env_info(key: str) -> dict[str, Any]:
@@ -289,7 +308,8 @@ def _messaging_platform_payload(
 
     payload = {
         "id": platform_id, "name": entry["name"], "description": entry["description"],
-        "docs_url": entry["docs_url"], "enabled": enabled, "configured": configured,
+        "docs_url": entry["docs_url"], "assistant": _assistant_messagerie(platform_id),
+        "enabled": enabled, "configured": configured,
         "gateway_running": gateway_running, "state": state, "error_code": error_code,
         "error_message": error_message, "updated_at": runtime_platform.get("updated_at"),
         "home_channel": home_channel, "env_vars": env_vars,
@@ -971,6 +991,13 @@ async def cancel_telegram_onboarding(pairing_id: str):
 # ── platform list / update / test ──────────────────────────────
 
 
+def _platforms_shown_to_users() -> list[dict[str, Any]]:
+    """Mbiling cloud cells: the system's own channels (``MBILING_MESSAGERIES_MASQUEES``, set by the
+    orchestrator from Management, e.g. the internal API server) are not shown as the user's messaging."""
+    hidden = {p.strip() for p in os.environ.get("MBILING_MESSAGERIES_MASQUEES", "").split(",") if p.strip()}
+    return [entry for entry in _messaging_platform_catalog() if entry["id"] not in hidden]
+
+
 @router.get("/api/messaging/platforms")
 async def get_messaging_platforms(profile: Optional[str] = None):
     # Profile-scoped so the global profile switcher shows the TARGET profile's channel state.
@@ -983,7 +1010,7 @@ async def get_messaging_platforms(profile: Optional[str] = None):
             return {
                 "env_path": str(get_env_path()),
                 "gateway_start_command": " ".join(["mbiling", *_gateway_subcommand(profile, "start")]),
-                "platforms": _platform_payloads(scoped_dir, _messaging_platform_catalog()),
+                "platforms": _platform_payloads(scoped_dir, _platforms_shown_to_users()),
             }
 
     return await asyncio.to_thread(_run)

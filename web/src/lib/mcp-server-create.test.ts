@@ -72,14 +72,14 @@ describe("buildMcpServerCreate", () => {
 
   it("rejects missing transport fields and Bearer tokens", () => {
     expect(() => buildMcpServerCreate(emptyMcpServerDraft())).toThrow(
-      "Name required",
+      "Indiquez un nom.",
     );
     expect(() =>
       buildMcpServerCreate({
         ...emptyMcpServerDraft(),
         name: "remote",
       }),
-    ).toThrow("URL required");
+    ).toThrow("Indiquez l'adresse (URL) du connecteur.");
     expect(() =>
       buildMcpServerCreate({
         ...emptyMcpServerDraft(),
@@ -87,13 +87,13 @@ describe("buildMcpServerCreate", () => {
         url: "https://example.com/mcp",
         httpAuth: "header",
       }),
-    ).toThrow("Bearer token required");
+    ).toThrow("Indiquez le jeton d'accès (Bearer).");
     expect(() =>
       buildMcpServerCreate({
         ...emptyMcpServerDraft(),
         name: "local",
         transport: "stdio",
       }),
-    ).toThrow("Command required");
+    ).toThrow("Indiquez la commande à lancer.");
   });
 });

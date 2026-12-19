@@ -104,7 +104,7 @@ describe("AuthWidget integration (real getAuthMe)", () => {
 
     // The widget should be hidden: no DOM, no logout button.
     expect(container.innerHTML).toBe("");
-    expect(container.querySelector('[aria-label="Log out"]')).toBeNull();
+    expect(container.querySelector('[aria-label="Se déconnecter"]')).toBeNull();
     expect(container.textContent).not.toContain("via");
 
     // Prove the request went through the real getAuthMe → fetchJSON path.
@@ -132,11 +132,11 @@ describe("AuthWidget integration (real getAuthMe)", () => {
     render();
     await flush();
 
-    // The widget should be visible with the provider and logout button.
+    // The widget shows who is signed in (name, then email) and a sign-out button.
     expect(container.innerHTML).not.toBe("");
     expect(container.textContent).toContain("Ada");
-    expect(container.textContent).toContain("via portal");
-    expect(container.querySelector('[aria-label="Log out"]')).not.toBeNull();
+    expect(container.textContent).toContain("ada@example.com");
+    expect(container.querySelector('[aria-label="Se déconnecter"]')).not.toBeNull();
   });
 
   it("hides on 401 (missing/invalid token in loopback mode)", async () => {
@@ -156,6 +156,6 @@ describe("AuthWidget integration (real getAuthMe)", () => {
 
     // Widget should hide on 401.
     expect(container.innerHTML).toBe("");
-    expect(container.querySelector('[aria-label="Log out"]')).toBeNull();
+    expect(container.querySelector('[aria-label="Se déconnecter"]')).toBeNull();
   });
 });

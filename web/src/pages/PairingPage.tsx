@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
-import { Check, ShieldCheck, Trash2, Users, X } from "lucide-react";
-import { Badge } from "@nous-research/ui/ui/components/badge";
+import { Check, Inbox, RotateCw, ShieldCheck, Trash2, Users, X } from "lucide-react";
 import { Button } from "@nous-research/ui/ui/components/button";
 import { Spinner } from "@nous-research/ui/ui/components/spinner";
 import { H2 } from "@nous-research/ui/ui/components/typography/h2";
@@ -10,7 +9,6 @@ import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog";
 import { useToast } from "@nous-research/ui/hooks/use-toast";
 import { useConfirmDelete } from "@nous-research/ui/hooks/use-confirm-delete";
 import { Toast } from "@nous-research/ui/ui/components/toast";
-import { Card, CardContent } from "@nous-research/ui/ui/components/card";
 import { usePageHeader } from "@/contexts/usePageHeader";
 import { errorMessage } from "@/lib/api-error";
 
@@ -44,7 +42,12 @@ export default function PairingPage() {
         setPending(res.pending);
         setApproved(res.approved);
       })
-      .catch(() => showToast("Failed to load pairing requests", "error"))
+      .catch(() =>
+        showToast(
+          "Impossible de charger les demandes d'appairage. Actualisez la page pour réessayer.",
+          "error",
+        ),
+      )
       .finally(() => setLoading(false));
   }, [showToast]);
 
@@ -54,31 +57,31 @@ export default function PairingPage() {
 
   const handleApprove = async (user: PairingUser) => {
     if (!user.request_id) {
-      showToast("Missing pairing request", "error");
+      showToast("Demande d'appairage introuvable. Actualisez la liste.", "error");
       return;
     }
     const key = getUserKey(user);
     setApproving(key);
     try {
       await api.approvePairing(user.platform, user.request_id);
-      showToast(`Approved: "${getUserLabel(user)}"`, "success");
+      showToast(`Accès approuvé : « ${getUserLabel(user)} »`, "success");
       loadPairing();
     } catch (e) {
-      showToast(`Could not approve the pairing request: ${errorMessage(e)}`, "error");
+      showToast(`Impossible d'approuver la demande d'appairage : ${errorMessage(e)}`, "error");
     } finally {
       setApproving(null);
     }
   };
 
   const handleClearPending = async () => {
-    if (!window.confirm("Clear all pending pairing requests?")) return;
+    if (!window.confirm("Effacer toutes les demandes d'appairage en attente ?")) return;
     setClearing(true);
     try {
       const res = await api.clearPendingPairing();
-      showToast(`Cleared ${res.cleared} pending request(s)`, "success");
+      showToast(`${res.cleared} demande(s) en attente effacée(s)`, "success");
       loadPairing();
     } catch (e) {
-      showToast(`Could not clear pending requests: ${errorMessage(e)}`, "error");
+      showToast(`Impossible d'effacer les demandes en attente : ${errorMessage(e)}`, "error");
     } finally {
       setClearing(false);
     }
@@ -92,12 +95,12 @@ export default function PairingPage() {
         try {
           await api.revokePairing(platform, user_id);
           showToast(
-            `Revoked: "${user ? getUserLabel(user) : user_id}"`,
+            `Accès retiré : « ${user ? getUserLabel(user) : user_id} »`,
             "success",
           );
           loadPairing();
         } catch (e) {
-          showToast(`Could not revoke access: ${errorMessage(e)}`, "error");
+          showToast(`Impossible de retirer l'accès : ${errorMessage(e)}`, "error");
           throw e;
         }
       },
@@ -109,13 +112,12 @@ export default function PairingPage() {
   useLayoutEffect(() => {
     setEnd(
       <Button
-        className="uppercase"
         size="sm"
         onClick={handleClearPending}
         disabled={clearing}
         prefix={clearing ? <Spinner /> : <Trash2 className="h-4 w-4" />}
       >
-        Clear pending
+        Effacer les demandes en attente
       </Button>,
     );
     return () => {
@@ -144,131 +146,149 @@ export default function PairingPage() {
         open={userRevoke.isOpen}
         onCancel={userRevoke.cancel}
         onConfirm={userRevoke.confirm}
-        title="Revoke access"
+        title="Retirer l'accès"
         description={
           pendingRevokeUser
-            ? `"${getUserLabel(pendingRevokeUser)}" will lose access. This cannot be undone.`
-            : "This user will lose access. This cannot be undone."
+            ? `« ${getUserLabel(pendingRevokeUser)} » ne pourra plus parler à votre agent. Cette action est définitive.`
+            : "Cet utilisateur ne pourra plus parler à votre agent. Cette action est définitive."
         }
-        confirmLabel="Revoke"
+        confirmLabel="Retirer l'accès"
+        cancelLabel="Annuler"
         loading={userRevoke.isDeleting}
       />
 
+      <p className="text-sm text-muted-foreground">
+        Quand une personne non autorisée écrit à votre agent depuis une messagerie, elle
+        reçoit un code d'appairage et sa demande apparaît ici. Approuvez-la pour lui donner
+        accès.
+      </p>
+
       {/* Pending requests */}
-      <div className="flex flex-col gap-3">
+      <section className="flex flex-col gap-3">
         <H2
           variant="sm"
           className="flex items-center gap-2 text-muted-foreground"
         >
           <Users className="h-4 w-4" />
-          Pending requests ({pending.length})
+          Demandes en attente ({pending.length})
         </H2>
 
-        {pending.length === 0 && (
-          <Card>
-            <CardContent className="py-8 text-center text-sm text-muted-foreground">
-              No pending pairing requests
-            </CardContent>
-          </Card>
+        {pending.length === 0 ? (
+          <div className="mb-card flex flex-col items-center gap-3 px-4 py-10 text-center">
+            <Inbox className="h-6 w-6 text-muted-foreground" />
+            <p className="max-w-md text-sm text-muted-foreground">
+              Aucune demande en attente. Les nouvelles demandes d'appairage s'affichent ici
+              dès qu'une personne inconnue écrit à votre agent.
+            </p>
+            <Button
+              size="sm"
+              ghost
+              onClick={loadPairing}
+              prefix={<RotateCw className="h-4 w-4" />}
+            >
+              Actualiser
+            </Button>
+          </div>
+        ) : (
+          <ul className="mb-card divide-y divide-border">
+            {pending.map((user) => {
+              const key = getUserKey(user);
+              return (
+                <li key={key} className="flex items-center gap-4 px-4 py-3">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="mb-chip h-6 text-xs">{user.platform}</span>
+                      <span className="font-medium text-sm truncate">
+                        {getUserLabel(user)}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                      <span className="truncate font-mono">{user.user_id}</span>
+                      {typeof user.age_minutes === "number" && (
+                        <span>il y a {user.age_minutes} min</span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    <Button
+                      size="sm"
+                      onClick={() => handleApprove(user)}
+                      disabled={approving === key || !user.request_id}
+                      prefix={
+                        approving === key ? (
+                          <Spinner />
+                        ) : (
+                          <Check className="h-4 w-4" />
+                        )
+                      }
+                    >
+                      Approuver
+                    </Button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         )}
-
-        {pending.map((user) => {
-          const key = getUserKey(user);
-          return (
-            <Card key={key}>
-              <CardContent className="flex items-start gap-4 py-4">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    <Badge tone="outline">{user.platform}</Badge>
-                    <span className="font-medium text-sm truncate">
-                      {getUserLabel(user)}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                    <span className="truncate">{user.user_id}</span>
-                    {typeof user.age_minutes === "number" && (
-                      <span>{user.age_minutes}m ago</span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-1 shrink-0">
-                  <Button
-                    size="sm"
-                    className="uppercase"
-                    onClick={() => handleApprove(user)}
-                    disabled={approving === key || !user.request_id}
-                    prefix={
-                      approving === key ? (
-                        <Spinner />
-                      ) : (
-                        <Check className="h-4 w-4" />
-                      )
-                    }
-                  >
-                    Approve
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
+      </section>
 
       {/* Approved users */}
-      <div className="flex flex-col gap-3">
+      <section className="flex flex-col gap-3">
         <H2
           variant="sm"
           className="flex items-center gap-2 text-muted-foreground"
         >
           <ShieldCheck className="h-4 w-4" />
-          Approved users ({approved.length})
+          Accès approuvés ({approved.length})
         </H2>
 
-        {approved.length === 0 && (
-          <Card>
-            <CardContent className="py-8 text-center text-sm text-muted-foreground">
-              No approved users
-            </CardContent>
-          </Card>
-        )}
-
-        {approved.map((user) => {
-          const key = getUserKey(user);
-          return (
-            <Card key={key}>
-              <CardContent className="flex items-start gap-4 py-4">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    <Badge tone="outline">{user.platform}</Badge>
-                    <span className="font-medium text-sm truncate">
-                      {user.user_id}
-                    </span>
-                  </div>
-                  {user.user_name && (
-                    <div className="text-xs text-muted-foreground truncate">
-                      {user.user_name}
+        {approved.length === 0 ? (
+          <div className="mb-card flex flex-col items-center gap-3 px-4 py-10 text-center">
+            <ShieldCheck className="h-6 w-6 text-muted-foreground" />
+            <p className="max-w-md text-sm text-muted-foreground">
+              Aucun accès approuvé pour l'instant. Approuvez une demande en attente pour
+              autoriser une personne à parler à votre agent.
+            </p>
+          </div>
+        ) : (
+          <ul className="mb-card divide-y divide-border">
+            {approved.map((user) => {
+              const key = getUserKey(user);
+              return (
+                <li key={key} className="flex items-center gap-4 px-4 py-3">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="mb-chip h-6 text-xs">{user.platform}</span>
+                      <span className="font-medium font-mono text-sm truncate">
+                        {user.user_id}
+                      </span>
                     </div>
-                  )}
-                </div>
+                    {user.user_name && (
+                      <div className="text-xs text-muted-foreground truncate">
+                        {user.user_name}
+                      </div>
+                    )}
+                  </div>
 
-                <div className="flex items-center gap-1 shrink-0">
-                  <Button
-                    ghost
-                    size="icon"
-                    title="Revoke"
-                    aria-label="Revoke"
-                    className="text-destructive"
-                    onClick={() => userRevoke.requestDelete(key)}
-                  >
-                    <X />
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <Button
+                      ghost
+                      size="icon"
+                      title="Retirer l'accès"
+                      aria-label={`Retirer l'accès de ${getUserLabel(user)}`}
+                      className="text-destructive"
+                      onClick={() => userRevoke.requestDelete(key)}
+                    >
+                      <X />
+                    </Button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

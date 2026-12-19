@@ -21,7 +21,8 @@ from typing import Any, Dict, Optional
 
 import httpx
 
-from mbiling_cli.dashboard_auth import LoginStart, ProviderError, Session
+from mbiling_cli.dashboard_auth import InvalidCodeError, LoginStart, ProviderError, Session
+from plugins.dashboard_auth.self_hosted import deconnexions
 from plugins.dashboard_auth._shared import (
     DEFAULT_TOKEN_LEEWAY_SECONDS,
     JSON_HEADERS,
@@ -55,6 +56,9 @@ _DISCOVERY_TIMEOUT_SEC = 10.0
 # Discovery is effectively static; a soft TTL lets a long-running dashboard
 # pick up an IDP endpoint migration within the hour.
 _DISCOVERY_CACHE_TTL_SEC = 3600
+# How long a back-channel-closed session is remembered: longer than any ID token can live (an
+# IDP issues them for minutes to hours), so no still-unexpired token of that session can return.
+_RETENTION_DECONNEXION_SEC = 2 * 86400
 
 LAST_SKIP_REASON: str = ""
 
@@ -122,22 +126,35 @@ class SelfHostedOIDCProvider(JwtOAuthProvider):
             disco["authorization_endpoint"], client_id=self._client_id, scope=self._scopes, redirect_uri=redirect_uri)
 
     def revoke_session(self, *, refresh_token: str) -> None:
-        # Best-effort RFC 7009 revocation when the IDP advertises an endpoint.
-        # Must never raise — logout is client-side cookie clearing regardless.
+        # Best-effort; must never raise — logout is client-side cookie clearing regardless.
         if not refresh_token:
             return
         try:
             disco = self._get_discovery()
         except ProviderError:
             return
+        # Confidential clients must authenticate on these calls too (RFC 7009 §2.1).
+        extra_data, extra_headers = self._token_endpoint_auth(disco)
+        headers = {**JSON_HEADERS, **extra_headers}
+        # 1. Close the IDP's own session (its SSO cookie). Revoking the refresh token alone
+        #    leaves it open while another client (Mon compte, Management…) shares it, and the
+        #    site's « Se connecter » window then signs the user straight back in without asking
+        #    for credentials. Keycloak's end-session endpoint accepts this back-channel form
+        #    (refresh_token + client authentication) and ends the whole user session.
+        fin = str(disco.get("end_session_endpoint") or "").strip()
+        if fin:
+            try:
+                httpx.post(fin, data={"client_id": self._client_id, "refresh_token": refresh_token, **extra_data},
+                           headers=headers, timeout=_TOKEN_ENDPOINT_TIMEOUT_SEC)
+            except Exception as exc:
+                logger.debug("self-hosted OIDC: end-session failed (ignored): %s", exc)
+        # 2. RFC 7009 revocation when the IDP advertises an endpoint.
         endpoint = str(disco.get("revocation_endpoint") or "").strip()
         if not endpoint:
             return
-        # Confidential clients must authenticate on revocation too (RFC 7009 §2.1).
-        extra_data, extra_headers = self._token_endpoint_auth(disco)
         data = {"token": refresh_token, "token_type_hint": "refresh_token", "client_id": self._client_id, **extra_data}
         try:
-            httpx.post(endpoint, data=data, headers={**JSON_HEADERS, **extra_headers}, timeout=_TOKEN_ENDPOINT_TIMEOUT_SEC)
+            httpx.post(endpoint, data=data, headers=headers, timeout=_TOKEN_ENDPOINT_TIMEOUT_SEC)
         except Exception as exc:
             logger.debug("self-hosted OIDC: revoke failed (ignored): %s", exc)
         return
@@ -247,12 +264,21 @@ class SelfHostedOIDCProvider(JwtOAuthProvider):
                 f"but configured issuer is {self._issuer!r}")
         for key, url in endpoints.items():
             _require_https_or_loopback(url, field=key)
+        # Optional end-session endpoint (used at logout with the refresh token): same rules as
+        # the others, dropped rather than trusted when it is not https (or loopback).
+        fin_de_session = field("end_session_endpoint")
+        if fin_de_session:
+            try:
+                _require_https_or_loopback(fin_de_session, field="end_session_endpoint")
+            except ProviderError:
+                fin_de_session = ""
         # Absent/garbage auth-methods → [] → OIDC default (basic) applies.
         auth_methods_raw = payload.get("token_endpoint_auth_methods_supported")
         return {
             "issuer": advertised_issuer or self._issuer,
             **endpoints,
             "revocation_endpoint": field("revocation_endpoint"),
+            "end_session_endpoint": fin_de_session,
             "token_endpoint_auth_methods_supported": (
                 [str(m) for m in auth_methods_raw] if isinstance(auth_methods_raw, list) else [])}
 
@@ -263,9 +289,31 @@ class SelfHostedOIDCProvider(JwtOAuthProvider):
 
     def _verify_id_token(self, id_token: str) -> dict[str, Any]:
         issuer = self._get_discovery()["issuer"]
-        return verify_jwt(
+        claims = verify_jwt(
             id_token, self._get_jwks_client(), algorithms=list(_ALLOWED_ID_TOKEN_ALGS),
             audience=self._client_id, issuer=issuer, label="ID token", leeway=self._id_token_leeway)
+        # Session closed by the IDP (back-channel logout): the token is still unexpired but must
+        # not open anything; None from verify_session makes the gate try a refresh, which the IDP
+        # refuses for a closed session, so the client is sent back to sign-in.
+        if deconnexions.est_fermee(claims):
+            raise InvalidCodeError("ID token belongs to a session closed by the identity provider")
+        return claims
+
+    def backchannel_logout(self, logout_token: str) -> None:
+        """OIDC Back-Channel Logout 1.0: verify the IDP-signed logout token, then remember the
+        closed session (or every session of the user) until its ID tokens have expired.
+        Raises ``InvalidCodeError`` for a token that is not a valid logout token for this client."""
+        import jwt  # lazy, like verify_jwt
+        issuer = self._get_discovery()["issuer"]
+        try:
+            cle = self._get_jwks_client().get_signing_key_from_jwt(logout_token)
+            claims = jwt.decode(logout_token, cle.key, algorithms=list(_ALLOWED_ID_TOKEN_ALGS),
+                                audience=self._client_id, issuer=issuer, leeway=self._id_token_leeway,
+                                options={"require": ["iat", "aud", "iss", "jti"]})
+            sid, sub = deconnexions.verifier_logout_token(claims)
+        except (jwt.PyJWTError, ValueError) as exc:
+            raise InvalidCodeError(f"invalid logout token: {exc}") from exc
+        deconnexions.fermer(sid=sid, sub=sub if not sid else "", garder_jusqua=time.time() + _RETENTION_DECONNEXION_SEC)
 
     _claims_for = _verify_id_token
 

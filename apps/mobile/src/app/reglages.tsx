@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useGestionSession, useSession } from '@/auth/SessionContexte';
 import { useCanal, useEtatCanal } from '@/cloud/CanalContexte';
 import { BoutonPrincipal } from '@/composants/BoutonPrincipal';
+import { SectionConfiguration } from '@/composants/configuration/SectionConfiguration';
 import { SectionNotifications } from '@/composants/SectionNotifications';
 import { t } from '@/i18n';
 import { desinscrireTelephone } from '@/notifications/inscription';
@@ -76,6 +77,9 @@ export default function EcranReglages() {
         <Text style={[styles.email, { color: c.texteDiscret }]}>{profil?.email || '…'}</Text>
       </View>
 
+      <Text style={[styles.section, { color: c.texteDiscret }]}>{t('configuration.groupe')}</Text>
+      <SectionConfiguration />
+
       <Text style={[styles.section, { color: c.texteDiscret }]}>{t('reglages.securite')}</Text>
       <View style={[styles.carte, styles.ligne, { backgroundColor: c.surface, borderColor: c.bordure }]}>
         <View style={styles.ligneTexte}>
@@ -85,6 +89,7 @@ export default function EcranReglages() {
           </Text>
         </View>
         <Switch
+          {...({ activeThumbColor: '#FFFFFF' } as object)}
           accessibilityLabel={t('reglages.verrou')}
           value={!!verrou.actif}
           disabled={!verrou.disponible}

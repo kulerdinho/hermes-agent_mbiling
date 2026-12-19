@@ -44,8 +44,10 @@ class SurfacePolicy:
     #: ``/api/desktop-plugins/*`` serves this host's desktop plugins to the browser's plugin loader;
     #: native Desktop reads its own disk.
     desktop_plugins: bool
-    #: ``/api/ui-preferences`` serves: the browser's door to this machine's UI preferences store
-    #: (native Desktop reaches the same file through its preload capability, not over HTTP).
+    #: ``/api/ui-preferences`` serves: on the Webapp, the browser's door to this machine's UI
+    #: preferences store (native Desktop reaches the same file through its preload capability);
+    #: on a gateway (a Mbiling cloud cell), each signed-in account's own store, shared by Mbiling
+    #: Web and every Desktop connected to it.
     ui_preferences: bool
 
 
@@ -61,7 +63,7 @@ POLICIES: dict[str, SurfacePolicy] = {
     "gateway": SurfacePolicy(
         serves_spa=True, html_token=True, host_terminal=False, launch_link=False, gateway_ticket=False,
         own_origin_cookie_writes=False, web_access=True, browser_files=False,
-        desktop_plugins=False, ui_preferences=False),
+        desktop_plugins=False, ui_preferences=True),
     "webapp": SurfacePolicy(
         serves_spa=True, html_token=False, host_terminal=True, launch_link=True, gateway_ticket=True,
         own_origin_cookie_writes=True, web_access=True, browser_files=True,

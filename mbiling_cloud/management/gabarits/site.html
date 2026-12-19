@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block titre %}Site public{% endblock %}
+{% block contenu %}
+<h1>Site public</h1>
+<p class="aide">Le site public (accueil, Tarifs, Télécharger) lit ici ses liens et son contact. Les offres affichées sont les
+plans marqués « Visible sur le site » dans l'écran <a href="{{ P }}/plans">Plans</a>, avec leur prix et leur présentation.
+Un champ vide fait disparaître ce qu'il alimente (le bouton de téléchargement devient « Bientôt disponible »).</p>
+
+<ul class="aide">
+  <li>Offres visibles aujourd'hui : {% if plans_visibles %}{{ plans_visibles | join(", ") }}{% else %}<strong>aucune</strong> (le site annonce « Les offres arrivent très bientôt »){% endif %}.</li>
+  <li>Inscription libre : {% if inscription_ouverte %}ouverte, les boutons disent « Commencer » / « Créer mon espace »{% else %}fermée, les boutons disent « Accéder à Mbiling » (réglage dans <a href="{{ P }}/securite">Sécurité</a>){% endif %}.</li>
+</ul>
+
+{% set modifiable = session.peut("site.modifier") %}
+<form method="post" action="{{ P }}/site" class="formulaire">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  {% for cle, (libelle, longueur, sorte) in champs.items() %}
+  <label>{{ libelle }}
+    {% if sorte == "reseaux" %}
+    <textarea name="{{ cle }}" rows="4" maxlength="{{ longueur }}" placeholder="LinkedIn | https://www.linkedin.com/company/…" {% if not modifiable %}disabled{% endif %}>{{ valeurs[cle] }}</textarea>
+    {% else %}
+    <input name="{{ cle }}" maxlength="{{ longueur }}" value="{{ valeurs[cle] }}" {% if sorte == "email" %}type="email"{% endif %} {% if not modifiable %}disabled{% endif %}>
+    {% endif %}
+  </label>
+  {% endfor %}
+  {% if modifiable %}<button type="submit">Enregistrer</button>{% endif %}
+</form>
+{% endblock %}

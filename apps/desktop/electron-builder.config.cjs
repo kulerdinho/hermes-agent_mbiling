@@ -149,6 +149,11 @@ module.exports = {
     // `node scripts/fetch-portable-git.mjs` (Windows builds).
     ...(fs.existsSync(path.join(__dirname, 'build', 'portable-git', 'bin', 'bash.exe'))
       ? [{ from: 'build/portable-git', to: 'git' }]
+      : []),
+    // Mbiling: a standalone Python for execute_code through the Mains. Present only after
+    // `node scripts/fetch-portable-python.mjs` (Windows builds).
+    ...(fs.existsSync(path.join(__dirname, 'build', 'portable-python', 'python.exe'))
+      ? [{ from: 'build/portable-python', to: 'python', filter: ['**/*', '!.mbiling-pin'] }]
       : [])
   ],
   asar: {

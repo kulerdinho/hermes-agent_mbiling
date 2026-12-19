@@ -127,7 +127,7 @@ function ProfileActionsMenu({
   };
 
   const itemClass =
-    "flex w-full items-center gap-2.5 px-3 py-2 text-xs uppercase tracking-wider hover:bg-muted/50 disabled:opacity-40";
+    "flex w-full items-center gap-2.5 px-3 py-2 text-xs hover:bg-muted/50 disabled:opacity-40";
 
   return (
     <div className="relative" data-profile-actions ref={containerRef}>
@@ -146,7 +146,7 @@ function ProfileActionsMenu({
       {open && (
         <div
           role="menu"
-          className="absolute right-0 top-full z-50 mt-1 min-w-[200px] border border-border bg-card shadow-lg"
+          className="mb-card absolute right-0 top-full z-50 mt-1 min-w-[220px] overflow-hidden py-1 shadow-lg"
         >
           {!isActive && (
             <button
@@ -264,52 +264,52 @@ export default function ProfilesPage() {
   const { setEnd } = usePageHeader();
   const { setProfile } = useProfileScope();
 
-  // Locale strings with English fallbacks. The enriched keys are optional in
+  // Locale strings with French fallbacks. The enriched keys are optional in
   // the i18n type so untranslated locales don't break the build — they render
-  // the English literal until translated.
+  // the French literal until translated.
   const L = useMemo(() => {
     const p = t.profiles;
     return {
-      activeProfile: p.activeProfile ?? "Active profile",
-      activeBadge: p.activeBadge ?? "active",
-      setActive: p.setActive ?? "Set as active",
-      activeSet: p.activeSet ?? "Active profile set",
-      gatewayRunning: p.gatewayRunning ?? "Gateway running",
-      gatewayStopped: p.gatewayStopped ?? "Gateway stopped",
+      activeProfile: p.activeProfile ?? "Agent actif",
+      activeBadge: p.activeBadge ?? "actif",
+      setActive: p.setActive ?? "Rendre actif",
+      activeSet: p.activeSet ?? "Agent actif défini",
+      gatewayRunning: p.gatewayRunning ?? "Passerelle en marche",
+      gatewayStopped: p.gatewayStopped ?? "Passerelle arrêtée",
       gatewayRunningWarning:
         p.gatewayRunningWarning ??
-        "This profile's gateway is running — it will be stopped.",
+        "La passerelle de cet agent est en marche : elle sera arrêtée.",
       aliasBadge: p.aliasBadge ?? "alias",
       description: p.description ?? "Description",
       descriptionPlaceholder:
         p.descriptionPlaceholder ??
-        "What is this profile good at? Used to route kanban tasks by role.",
-      noDescription: p.noDescription ?? "No description",
-      editDescription: p.editDescription ?? "Edit description",
-      descriptionSaved: p.descriptionSaved ?? "Description saved",
-      reviewBadge: p.reviewBadge ?? "review",
-      autoGenerate: p.autoGenerate ?? "Auto-generate",
-      generating: p.generating ?? "Generating…",
-      describeFailed: p.describeFailed ?? "Could not generate description",
+        "À quoi sert cet agent ? Cette description sert à lui confier les tâches qui correspondent à son rôle.",
+      noDescription: p.noDescription ?? "Aucune description",
+      editDescription: p.editDescription ?? "Modifier la description",
+      descriptionSaved: p.descriptionSaved ?? "Description enregistrée",
+      reviewBadge: p.reviewBadge ?? "à relire",
+      autoGenerate: p.autoGenerate ?? "Générer automatiquement",
+      generating: p.generating ?? "Génération…",
+      describeFailed: p.describeFailed ?? "La description n'a pas pu être générée",
       distribution: p.distribution ?? "Distribution",
-      advancedOptions: p.advancedOptions ?? "Advanced options",
+      advancedOptions: p.advancedOptions ?? "Options avancées",
       cloneAll:
-        p.cloneAll ?? "Clone everything (memories, sessions, skills, state)",
-      noSkillsOption: p.noSkillsOption ?? "Don't seed bundled skills",
-      descriptionOptional: p.descriptionOptional ?? "Description (optional)",
-      modelOptional: p.modelOptional ?? "Model (optional)",
-      modelInherit: p.modelInherit ?? "Inherit from clone / default",
-      modelLoading: p.modelLoading ?? "Loading models…",
+        p.cloneAll ?? "Tout copier (mémoires, conversations, compétences, état)",
+      noSkillsOption: p.noSkillsOption ?? "Ne pas installer les compétences fournies",
+      descriptionOptional: p.descriptionOptional ?? "Description (facultative)",
+      modelOptional: p.modelOptional ?? "Modèle (facultatif)",
+      modelInherit: p.modelInherit ?? "Hériter de l'agent copié ou du modèle par défaut",
+      modelLoading: p.modelLoading ?? "Chargement des modèles…",
       modelNone:
-        p.modelNone ?? "No model providers are set up yet. Add an API key under Keys or sign in to a provider under Models.",
-      editModel: p.editModel ?? "Change model",
-      modelSaved: p.modelSaved ?? "Model updated",
-      modelSelect: p.modelSelect ?? "Select a model",
+        p.modelNone ?? "Aucun fournisseur de modèles n'est configuré. Ajoutez une clé dans « Clés et secrets » ou connectez-vous à un fournisseur.",
+      editModel: p.editModel ?? "Changer de modèle",
+      modelSaved: p.modelSaved ?? "Modèle mis à jour",
+      modelSelect: p.modelSelect ?? "Choisir un modèle",
       actions: p.actions ?? "Actions",
-      manageSkills: p.manageSkills ?? "Manage skills & tools",
+      manageSkills: p.manageSkills ?? "Gérer les compétences et outils",
       activeSetHint:
         p.activeSetHint ??
-        "Dashboard switched to manage {name}. New CLI/gateway runs will use this profile too.",
+        "Le tableau de bord gère maintenant {name}. Les prochains lancements (terminal, passerelle) utiliseront aussi cet agent.",
     };
   }, [t.profiles]);
 
@@ -400,7 +400,7 @@ export default function ProfilesPage() {
         setProfiles(res.profiles);
         setActiveInfo(active);
       })
-      .catch((e) => showToast(`${t.status.error}: ${errorMessage(e)}`, "error"))
+      .catch((e) => showToast(`${t.status.error} : ${errorMessage(e)}`, "error"))
       .finally(() => setLoading(false));
   }, [showToast, t.status.error]);
 
@@ -428,7 +428,7 @@ export default function ProfilesPage() {
       return;
     }
     if (!PROFILE_NAME_RE.test(name)) {
-      showToast(`${t.profiles.invalidName}: ${t.profiles.nameRule}`, "error");
+      showToast(`${t.profiles.invalidName} : ${t.profiles.nameRule}`, "error");
       return;
     }
     setCreating(true);
@@ -448,10 +448,10 @@ export default function ProfilesPage() {
         provider: picked?.provider,
         model: picked?.model,
       });
-      showToast(`${t.profiles.created}: ${name}`, "success");
+      showToast(`${t.profiles.created} : ${name}`, "success");
       if (picked && res.model_set === false) {
         showToast(
-          `Profile created, but the model could not be saved — set it from the profile editor.`,
+          `Agent créé, mais son modèle n'a pas pu être enregistré : choisissez-le avec « Changer de modèle » dans le menu de l'agent.`,
           "error",
         );
       }
@@ -464,7 +464,7 @@ export default function ProfilesPage() {
       setCreateModalOpen(false);
       load();
     } catch (e) {
-      showToast(`${t.status.error}: ${errorMessage(e)}`, "error");
+      showToast(`${t.status.error} : ${errorMessage(e)}`, "error");
     } finally {
       setCreating(false);
     }
@@ -479,17 +479,17 @@ export default function ProfilesPage() {
       return;
     }
     if (!PROFILE_NAME_RE.test(target)) {
-      showToast(`${t.profiles.invalidName}: ${t.profiles.nameRule}`, "error");
+      showToast(`${t.profiles.invalidName} : ${t.profiles.nameRule}`, "error");
       return;
     }
     try {
       await api.renameProfile(renamingFrom, target);
-      showToast(`${t.profiles.renamed}: ${renamingFrom} → ${target}`, "success");
+      showToast(`${t.profiles.renamed} : ${renamingFrom} → ${target}`, "success");
       setRenamingFrom(null);
       setRenameTo("");
       load();
     } catch (e) {
-      showToast(`${t.status.error}: ${errorMessage(e)}`, "error");
+      showToast(`${t.status.error} : ${errorMessage(e)}`, "error");
     }
   };
 
@@ -501,14 +501,14 @@ export default function ProfilesPage() {
       const { active } = await api.setActiveProfile(name);
       setProfile(active);
       showToast(
-        `${L.activeSet}: ${active} — ${L.activeSetHint.replace("{name}", active)}`,
+        `${L.activeSet} : ${active} — ${L.activeSetHint.replace("{name}", active)}`,
         "success",
       );
       setActiveInfo((prev) =>
         prev ? { ...prev, active } : { active, current: active },
       );
     } catch (e) {
-      showToast(`${t.status.error}: ${errorMessage(e)}`, "error");
+      showToast(`${t.status.error} : ${errorMessage(e)}`, "error");
     } finally {
       setSettingActive(null);
     }
@@ -543,7 +543,7 @@ export default function ProfilesPage() {
         }
       } catch (e) {
         if (activeSoulRequest.current === name) {
-          showToast(`${t.status.error}: ${errorMessage(e)}`, "error");
+          showToast(`${t.status.error} : ${errorMessage(e)}`, "error");
         }
       }
     },
@@ -554,11 +554,11 @@ export default function ProfilesPage() {
     setSoulSaving(true);
     try {
       await api.updateProfileSoul(name, soulText);
-      showToast(`${t.profiles.soulSaved}: ${name}`, "success");
+      showToast(`${t.profiles.soulSaved} : ${name}`, "success");
       activeSoulRequest.current = null;
       setEditingSoulFor(null);
     } catch (e) {
-      showToast(`${t.status.error}: ${errorMessage(e)}`, "error");
+      showToast(`${t.status.error} : ${errorMessage(e)}`, "error");
     } finally {
       setSoulSaving(false);
     }
@@ -599,12 +599,12 @@ export default function ProfilesPage() {
         ),
       );
       if (activeDescRequest.current === name) {
-        showToast(`${L.descriptionSaved}: ${name}`, "success");
+        showToast(`${L.descriptionSaved} : ${name}`, "success");
         setEditingDescFor(null);
       }
     } catch (e) {
       if (activeDescRequest.current === name) {
-        showToast(`${t.status.error}: ${errorMessage(e)}`, "error");
+        showToast(`${t.status.error} : ${errorMessage(e)}`, "error");
       }
     } finally {
       descSavingCount.current -= 1;
@@ -632,13 +632,13 @@ export default function ProfilesPage() {
               : p,
           ),
         );
-        if (current) showToast(`${L.descriptionSaved}: ${name}`, "success");
+        if (current) showToast(`${L.descriptionSaved} : ${name}`, "success");
       } else if (current) {
-        showToast(`${L.describeFailed}: ${res.reason}`, "error");
+        showToast(`${L.describeFailed} : ${res.reason}`, "error");
       }
     } catch (e) {
       if (activeDescRequest.current === name) {
-        showToast(`${t.status.error}: ${errorMessage(e)}`, "error");
+        showToast(`${t.status.error} : ${errorMessage(e)}`, "error");
       }
     } finally {
       describingCount.current -= 1;
@@ -671,7 +671,7 @@ export default function ProfilesPage() {
     setModelSaving(true);
     try {
       await api.setProfileModel(name, picked.provider, picked.model);
-      showToast(`${L.modelSaved}: ${picked.model}`, "success");
+      showToast(`${L.modelSaved} : ${picked.model}`, "success");
       setProfiles((prev) =>
         prev.map((p) =>
           p.name === name
@@ -681,7 +681,7 @@ export default function ProfilesPage() {
       );
       setEditingModelFor(null);
     } catch (e) {
-      showToast(`${t.status.error}: ${errorMessage(e)}`, "error");
+      showToast(`${t.status.error} : ${errorMessage(e)}`, "error");
     } finally {
       setModelSaving(false);
     }
@@ -708,13 +708,13 @@ export default function ProfilesPage() {
       const res = await api.getProfileSetupCommand(name);
       cmd = res.command;
     } catch (e) {
-      showToast(`${t.status.error}: ${errorMessage(e)}`, "error");
+      showToast(`${t.status.error} : ${errorMessage(e)}`, "error");
       return;
     }
     if (await copyTextToClipboard(cmd)) {
-      showToast(`${t.profiles.commandCopied}: ${cmd}`, "success");
+      showToast(`${t.profiles.commandCopied} : ${cmd}`, "success");
     } else {
-      showToast(`${t.profiles.copyFailed}: ${cmd}`, "error");
+      showToast(`${t.profiles.copyFailed} : ${cmd}`, "error");
     }
   };
 
@@ -723,10 +723,10 @@ export default function ProfilesPage() {
       async (name: string) => {
         try {
           await api.deleteProfile(name);
-          showToast(`${t.profiles.deleted}: ${name}`, "success");
+          showToast(`${t.profiles.deleted} : ${name}`, "success");
           load();
         } catch (e) {
-          showToast(`${t.status.error}: ${errorMessage(e)}`, "error");
+          showToast(`${t.status.error} : ${errorMessage(e)}`, "error");
           throw e;
         }
       },
@@ -751,15 +751,14 @@ export default function ProfilesPage() {
     setEnd(
       <div className="flex items-center gap-2">
         <Button
-          className="uppercase"
           size="sm"
           outlined
           onClick={() => navigate("/profiles/new")}
+          title="Composer un agent pas à pas (compétences, outils, connecteurs MCP)"
         >
-          Build
+          Composer un agent
         </Button>
         <Button
-          className="uppercase"
           size="sm"
           onClick={() => setCreateModalOpen(true)}
         >
@@ -816,7 +815,7 @@ export default function ProfilesPage() {
           <div
             className={cn(
               themedBody,
-              "relative w-full max-w-md border border-border bg-card shadow-2xl flex flex-col max-h-[90vh]",
+              "mb-panel relative w-full max-w-md shadow-2xl flex flex-col max-h-[90vh]",
             )}
           >
             <Button
@@ -824,7 +823,7 @@ export default function ProfilesPage() {
               size="icon"
               onClick={() => setCreateModalOpen(false)}
               className="absolute right-2 top-2 text-muted-foreground hover:text-foreground"
-              aria-label="Close"
+              aria-label="Fermer"
             >
               <X />
             </Button>
@@ -939,7 +938,7 @@ export default function ProfilesPage() {
 
                   <Label
                     className={cn(
-                      "font-mondwest normal-case tracking-normal text-sm cursor-pointer",
+                      "normal-case tracking-normal text-sm cursor-pointer",
                       !cloning && "opacity-50",
                     )}
                     htmlFor="clone-all"
@@ -958,7 +957,7 @@ export default function ProfilesPage() {
 
                   <Label
                     className={cn(
-                      "font-mondwest normal-case tracking-normal text-sm cursor-pointer",
+                      "normal-case tracking-normal text-sm cursor-pointer",
                       cloning && "opacity-50",
                     )}
                     htmlFor="no-skills"
@@ -970,7 +969,6 @@ export default function ProfilesPage() {
 
               <div className="flex justify-end">
                 <Button
-                  className="uppercase"
                   size="sm"
                   onClick={handleCreate}
                   disabled={creating}
@@ -991,7 +989,7 @@ export default function ProfilesPage() {
               <Check className="h-3.5 w-3.5 text-success" />
 
               <span>
-                {L.activeProfile}:{" "}
+                {L.activeProfile} :{" "}
                 <span className="font-medium text-foreground">
                   {activeInfo.active}
                 </span>
@@ -1019,8 +1017,15 @@ export default function ProfilesPage() {
 
         {profiles.length === 0 && (
           <Card>
-            <CardContent className="py-8 text-center text-sm text-muted-foreground">
-              {t.profiles.noProfiles}
+            <CardContent className="flex flex-col items-center gap-3 py-10 text-center text-sm text-muted-foreground">
+              <Users className="h-6 w-6 text-[var(--mb-accent-text)]" />
+              <span>
+                Aucun agent pour l'instant. Créez votre premier agent pour lui
+                donner un nom, un modèle et une personnalité.
+              </span>
+              <Button size="sm" onClick={() => setCreateModalOpen(true)}>
+                Créer un agent
+              </Button>
             </CardContent>
           </Card>
         )}
@@ -1068,7 +1073,7 @@ export default function ProfilesPage() {
                             )}
                           >
                             {invalid
-                              ? `${t.profiles.invalidName}: ${t.profiles.nameRule}`
+                              ? `${t.profiles.invalidName} : ${t.profiles.nameRule}`
                               : t.profiles.nameRule}
                           </p>
                         );
@@ -1208,13 +1213,13 @@ export default function ProfilesPage() {
                       <div className="mt-auto flex flex-col gap-0.5 pt-1 text-xs text-muted-foreground">
                         {p.model && (
                           <span className="truncate">
-                            {t.profiles.model}: {p.model}
+                            {t.profiles.model} : {p.model}
                             {p.provider ? ` (${p.provider})` : ""}
                           </span>
                         )}
 
                         <span>
-                          {t.profiles.skills}: {p.skill_count}
+                          {t.profiles.skills} : {p.skill_count}
                         </span>
 
                         <span className="font-mono truncate">{p.path}</span>
@@ -1241,7 +1246,7 @@ export default function ProfilesPage() {
           <div
             className={cn(
               themedBody,
-              "relative w-full max-w-lg border border-border bg-card shadow-2xl flex flex-col max-h-[90vh]",
+              "mb-panel relative w-full max-w-lg shadow-2xl flex flex-col max-h-[90vh]",
             )}
           >
             <Button
@@ -1249,7 +1254,7 @@ export default function ProfilesPage() {
               size="icon"
               onClick={closeEditor}
               className="absolute right-2 top-2 text-muted-foreground hover:text-foreground"
-              aria-label="Close"
+              aria-label="Fermer"
             >
               <X />
             </Button>
@@ -1300,7 +1305,6 @@ export default function ProfilesPage() {
                     <div className="flex justify-end">
                       <Button
                         size="sm"
-                        className="uppercase"
                         onClick={() => handleSaveModel(editorName)}
                         disabled={
                           modelSaving ||
@@ -1350,7 +1354,6 @@ export default function ProfilesPage() {
                   <div className="flex justify-end">
                     <Button
                       size="sm"
-                      className="uppercase"
                       onClick={() => handleSaveDesc(editorName)}
                       disabled={descSaving}
                     >
@@ -1380,7 +1383,6 @@ export default function ProfilesPage() {
                   <div className="flex justify-end">
                     <Button
                       size="sm"
-                      className="uppercase"
                       onClick={() => handleSaveSoul(editorName)}
                       disabled={soulSaving}
                     >

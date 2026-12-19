@@ -39,7 +39,7 @@ from typing import Callable, Iterator, Mapping, Optional
 from utils import atomic_json_write
 
 STORE_NAME = "ui-preferences.json"
-KEY_PREFIXES = ("mbiling.desktop.", "mbiling-desktop-", "mbiling-onboarding-")
+KEY_PREFIXES = ("mbiling.desktop.", "mbiling-desktop-", "mbiling-onboarding-", "mbiling.web.")
 MAX_KEY_CHARS = 256
 MAX_VALUE_CHARS = 256 * 1024
 MAX_KEYS = 512
@@ -72,6 +72,20 @@ def store_path(root: Optional[Path] = None) -> Path:
         home = Path(os.path.abspath(get_mbiling_home()))
         root = (home.parent.parent if home.parent.name.lower() == "profiles" else home).resolve()
     return Path(root) / STORE_NAME
+
+
+ACCOUNTS_DIR = "ui-preferences-comptes"
+
+
+def account_store_path(account: str, root: Optional[Path] = None) -> Path:
+    """One signed-in account's store on a shared gateway (a Mbiling cloud cell): every client of
+    that account (Mbiling Web, Desktop connected to the cell, later mobile) reads and writes the
+    same document, and two accounts of one organisation never share theirs. The file name is a
+    digest of the account id, so no id lands in a path."""
+    import hashlib
+
+    digest = hashlib.sha256(account.encode("utf-8")).hexdigest()[:40]
+    return store_path(root).parent / ACCOUNTS_DIR / f"{digest}.json"
 
 
 def _sanitize(values: object) -> dict[str, str]:

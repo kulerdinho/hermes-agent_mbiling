@@ -680,6 +680,11 @@ async def select_terminal_backend(
 
     def _run():
         with config_write_scope(body.profile or profile):
+            from mbiling_cli.managed_scope import pinned_terminal_backend
+            pinned = pinned_terminal_backend()
+            if pinned and backend != pinned:
+                raise HTTPException(status_code=403, detail=(
+                    f"Le terminal est imposé par l'administrateur ({pinned})."))
             valid_names = {row["name"] for row in _terminal_backend_rows()}
             if backend not in valid_names:
                 raise _bad_request(

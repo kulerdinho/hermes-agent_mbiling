@@ -64,7 +64,7 @@ export function sourceBelongsToCategory(
 export function sourceLabel(source: string): string {
   switch (source) {
     case "api_server":
-      return "API server";
+      return "Serveur API";
     case "acp":
       return "ACP";
     case "cli":
@@ -84,13 +84,17 @@ export function sourceLabel(source: string): string {
     case "sms":
       return "SMS";
     case "cron":
-      return "Cron";
+      return "Tâche planifiée";
     case "tool":
-      return "Tool";
+      return "Outil";
     case "mbiling_flow":
       return "Mbiling Flow";
     case "vulcan_delegate":
-      return "Vulcan delegate";
+      return "Délégation Vulcan";
+    case "oneshot":
+      return "Exécution unique";
+    case "email":
+      return "E-mail";
     case "webhook":
       return "Webhook";
     default:

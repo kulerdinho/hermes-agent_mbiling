@@ -1,0 +1,8 @@
+[Unit]
+Description=Mbiling : test de restauration de la dernière sauvegarde complète
+
+[Service]
+Type=oneshot
+ExecStart=@DOSSIER@/sauvegarde/restaurer.sh --essai
+Nice=10
+IOSchedulingClass=idle

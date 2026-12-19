@@ -12,6 +12,7 @@ so browser XSS cannot read it; grants no more than a ticket). In-memory; ``time.
 """
 from __future__ import annotations
 
+import os
 import secrets
 import threading
 import time
@@ -40,6 +41,11 @@ def mint_ticket(*, user_id: str, provider: str, issuer: str = "",
     server-chosen context (the Bot Desktop bridge pins the RFB socket's profile home here so a
     client can never pick another profile's screen)."""
     ticket = secrets.token_urlsafe(32)
+    # Mbiling : la cellule d'une organisation préfixe ses tickets du nom de l'organisation, pour que
+    # l'orchestrateur aiguille le WebSocket vers elle (l'aléa base64url ne contient jamais de « . »).
+    organisation = os.environ.get("MBILING_ORGANISATION", "").strip()
+    if organisation:
+        ticket = f"{organisation}.{ticket}"
     info = {"user_id": user_id, "provider": provider, "minted_at": int(time.time()), **(extra or {})}
     if issuer:
         info["issuer"] = issuer

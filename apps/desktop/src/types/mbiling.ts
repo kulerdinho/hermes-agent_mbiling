@@ -15,6 +15,8 @@ export interface ConfigFieldSchema {
    *  value to ''. Matches the existing <Select> EMPTY_SELECT_VALUE pattern. */
   clearable?: boolean
   type?: 'boolean' | 'list' | 'number' | 'select' | 'string' | 'text'
+  /** Imposé par l'administrateur Mbiling (couche « managed ») : affiché, jamais modifiable. */
+  managed?: boolean
 }
 
 export interface ConfigSchemaResponse {

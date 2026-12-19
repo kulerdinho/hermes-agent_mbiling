@@ -10,6 +10,7 @@ import { ActionsConversation, type ConversationCiblee } from '@/composants/Actio
 import { AvatarAgent } from '@/composants/AvatarAgent';
 import { BoutonPrincipal } from '@/composants/BoutonPrincipal';
 import { dateCourte } from '@/discussion/libelles';
+import { routes as routesGroupes } from '@/groupes/useGroupes';
 import { t } from '@/i18n';
 import { Marque } from '@/composants/Marque';
 import { usePalette } from '@/theme/theme';
@@ -45,6 +46,21 @@ export default function EcranChat() {
       <Text accessibilityRole="header" style={[styles.titre, { color: c.texte }]}>
         {t('chat.titre')}
       </Text>
+
+      {/* Comme Mbiling Web (Chat → Discussion, Groupes) : les groupes à côté des discussions directes. */}
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push(routesGroupes.liste)}
+        style={({ pressed }) => [styles.ligne, { backgroundColor: c.surface, borderColor: c.bordure, opacity: pressed ? 0.85 : 1 }]}
+      >
+        <View style={styles.ligneTextes}>
+          <Text style={[styles.ligneTitre, { color: c.texte }]}>{t('groupes.titre')}</Text>
+          <Text numberOfLines={1} style={[styles.ligneApercu, { color: c.texteDiscret }]}>
+            {t('groupes.accroche')}
+          </Text>
+        </View>
+        <Text style={[styles.lien, { color: c.accentTexte }]}>›</Text>
+      </Pressable>
 
       <Text style={[styles.section, { color: c.texteDiscret }]}>{t('agents.titre')}</Text>
       {agents.erreur ? (

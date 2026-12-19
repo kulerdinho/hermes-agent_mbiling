@@ -1233,7 +1233,13 @@ def _write_config_key(key_path: str, value):
 
 def _write_config_keys(updates: dict) -> None:
     """Set related dotted keys together: ONE backend write without a config file (remote), so a
-    refused key changes none of them; one raw round-trip save with the file backend."""
+    refused key changes none of them; one raw round-trip save with the file backend. A key the
+    managed scope pins is refused (the overlay would undo it on the next read anyway)."""
+    from mbiling_cli.managed_scope import managed_config_keys
+    pinned = sorted(set(updates) & managed_config_keys())
+    if pinned:
+        raise _config_backend.ConfigLockedError(
+            pinned[0], "administrator", f"« {pinned[0]} » est imposé par l'administrateur.")
     if not supports_file_tooling():
         _write_config_changes(updates)
         return

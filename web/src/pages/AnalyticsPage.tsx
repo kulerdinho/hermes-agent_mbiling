@@ -27,9 +27,9 @@ import { PluginSlot } from "@/plugins";
 import { errorMessage } from "@/lib/api-error";
 
 const PERIODS = [
-  { label: "7d", days: 7 },
-  { label: "30d", days: 30 },
-  { label: "90d", days: 90 },
+  { label: "7 j", days: 7 },
+  { label: "30 j", days: 30 },
+  { label: "90 j", days: 90 },
 ] as const;
 
 const CHART_HEIGHT_PX = 160;
@@ -43,7 +43,7 @@ function formatTokens(n: number): string {
 function formatDate(day: string): string {
   try {
     const d = new Date(day + "T00:00:00");
-    return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    return d.toLocaleDateString("fr-FR", { month: "short", day: "numeric" });
   } catch {
     return day;
   }
@@ -490,33 +490,38 @@ export default function AnalyticsPage() {
         <Card>
           <CardContent className="py-12">
             <div className="mx-auto flex max-w-2xl flex-col gap-3 text-sm text-muted-foreground">
-              <h2 className="font-mondwest text-display text-base tracking-wider text-foreground">
-                Token analytics hidden
-              </h2>
+              <div className="flex items-center gap-2 text-foreground">
+                <BarChart3 className="h-5 w-5 text-[var(--mb-accent-text)]" />
+                <h2 className="text-base font-semibold">
+                  Statistiques de jetons masquées
+                </h2>
+              </div>
               <p>
-                The token, cost, and per-day analytics on this page are a
-                local debug estimate. They only count successful main-agent
-                responses with a usable <span className="font-mono">usage</span>{" "}
-                block, and silently exclude auxiliary calls (context
-                compression, title generation, vision, session search, web
-                extract, smart approvals, MCP routing, plugin LLM access)
-                plus provider-side retries and fallback attempts. Cache
-                writes are missing entirely.
+                Les chiffres de jetons, de coût et par jour de cette page ne
+                sont qu'une estimation locale. Ils ne comptent que les réponses
+                réussies de l'agent principal qui contiennent un bloc{" "}
+                <span className="font-mono">usage</span>, et ignorent les appels
+                auxiliaires (compression du contexte, génération de titres,
+                vision, recherche dans les conversations, extraction web,
+                approbations automatiques, routage MCP, appels des extensions)
+                ainsi que les nouvelles tentatives et les replis côté
+                fournisseur. Les écritures en cache ne sont pas comptées.
               </p>
               <p>
-                On models with heavy auxiliary traffic (Kimi K2.6, MiniMax
-                M2.7) the local total can be 10x–100x lower than what your
-                provider bills. Hiding these numbers is safer than letting
-                them look authoritative.
+                Avec les modèles qui font beaucoup d'appels auxiliaires (Kimi
+                K2.6, MiniMax M2.7), le total local peut être 10 à 100 fois
+                inférieur à ce que facture votre fournisseur. Il est plus sûr de
+                masquer ces chiffres que de les laisser paraître exacts.
               </p>
               <p>
-                Check your provider dashboard (OpenRouter, Anthropic, etc.)
-                for actual usage and billing. To re-enable the local debug
-                estimate anyway, set{" "}
+                Consultez le tableau de bord de votre fournisseur (OpenRouter,
+                Anthropic, etc.) pour la consommation et la facturation réelles.
+                Pour réafficher quand même l'estimation locale, réglez{" "}
                 <span className="font-mono">
                   dashboard.show_token_analytics: true
                 </span>{" "}
-                in <a href="/config" className="underline">Config</a>.
+                dans les{" "}
+                <a href="/config" className="underline">paramètres</a>.
               </p>
             </div>
           </CardContent>
@@ -532,7 +537,10 @@ export default function AnalyticsPage() {
       {showTokens && error && (
         <Card>
           <CardContent className="py-6">
-            <p className="text-sm text-destructive text-center">{error}</p>
+            <p className="text-sm text-destructive text-center">
+              Impossible de charger la consommation : {error}. Réessayez avec le
+              bouton d'actualisation.
+            </p>
           </CardContent>
         </Card>
       )}

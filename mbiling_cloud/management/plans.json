@@ -1,0 +1,81 @@
+{
+  "_note": "Plans de départ (1b.1), chargés une seule fois dans Management ; ensuite modifiés dans Management → Plans. Les droits viennent de mbiling_cloud/catalogue_droits.json ; une limite ou un quota null = illimité. « defaut » : plan d'une organisation à qui aucun plan n'a été donné. « commercial » : présentation du plan sur le site public (visible, prix, accroche…), réglée dans Management → Plans ; prix vide = « prix_texte ».",
+  "defaut": "essai",
+  "plans": {
+    "essai": {
+      "libelle": "Essai",
+      "droits": {
+        "utilisateurs_max": null,
+        "etapes_max": null,
+        "sous_agents_paralleles": null,
+        "memoire_agent": true,
+        "messageries": false,
+        "whatsapp_qr": true,
+        "credits_ia_mois": null
+      },
+      "commercial": {
+        "visible": true,
+        "ordre": 1,
+        "prix": 0,
+        "prix_texte": "",
+        "devise": "XOF",
+        "periode": "",
+        "accroche": "Pour découvrir Mbiling et voir vos agents au travail.",
+        "points": [],
+        "vedette": false,
+        "ruban": "",
+        "bouton": "Commencer l'essai"
+      }
+    },
+    "solo": {
+      "libelle": "Solo",
+      "droits": {
+        "utilisateurs_max": 1,
+        "etapes_max": 150,
+        "sous_agents_paralleles": 4,
+        "memoire_agent": true,
+        "messageries": true,
+        "whatsapp_qr": true,
+        "credits_ia_mois": 5000
+      },
+      "commercial": {
+        "visible": true,
+        "ordre": 2,
+        "prix": null,
+        "prix_texte": "Prix bientôt annoncé",
+        "devise": "XOF",
+        "periode": "mois",
+        "accroche": "Pour l'indépendant qui veut un assistant toujours disponible.",
+        "points": [],
+        "vedette": true,
+        "ruban": "Recommandé",
+        "bouton": "Choisir Solo"
+      }
+    },
+    "equipe": {
+      "libelle": "Équipe",
+      "droits": {
+        "utilisateurs_max": 25,
+        "etapes_max": 250,
+        "sous_agents_paralleles": 10,
+        "memoire_agent": true,
+        "messageries": true,
+        "whatsapp_qr": true,
+        "credits_ia_mois": 50000
+      },
+      "commercial": {
+        "visible": true,
+        "ordre": 3,
+        "prix": null,
+        "prix_texte": "Prix bientôt annoncé",
+        "devise": "XOF",
+        "periode": "mois",
+        "accroche": "Pour une équipe qui partage ses agents, sa mémoire et ses tâches.",
+        "points": [],
+        "vedette": false,
+        "ruban": "",
+        "bouton": "Choisir Équipe"
+      }
+    }
+  }
+}

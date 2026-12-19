@@ -1,0 +1,55 @@
+{% macro onglet(chemin, libelle, rubriques) %}<a href="{{ P }}/{{ chemin }}"{% if rubrique in rubriques %} aria-current="page"{% endif %}>{{ libelle }}</a>{% endmacro %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% block titre %}Management{% endblock %} — Mbiling</title>
+  <link rel="stylesheet" href="{{ P }}/style.css">
+</head>
+<body{% if integre %} class="integre"{% endif %}>
+  <!--email_off--><!-- Cloudflare : ne pas masquer les adresses email de Management. -->
+  <div class="coquille">
+  <aside class="rail">
+    <a class="marque" href="/"><img src="{{ P }}/logo.png" alt="" width="28" height="28"><span>Mbiling</span></a>
+    {% if session %}
+    <a class="retour" href="/">← Retour à Mbiling</a>
+    <p class="titre-rail">Management</p>
+    <nav>
+      {% if session.peut("accueil.voir") %}{{ onglet("", "Accueil", ["accueil", "etat"]) }}{% endif %}
+      {% if session.peut("comptes.voir") %}{{ onglet("comptes", "Comptes", ["comptes", "compte"]) }}{% endif %}
+      {% if session.peut("email.voir") %}{{ onglet("email", "Emails", ["email"]) }}{% endif %}
+      {% if session.peut("email.voir") %}{{ onglet("textes", "Textes", ["textes"]) }}{% endif %}
+      {% if session.peut("cellules.voir") %}{{ onglet("cellules", "Cellules", ["cellules", "imposes"]) }}{% endif %}
+      {% if session.peut("plans.voir") %}{{ onglet("plans", "Plans", ["plans"]) }}{% endif %}
+      {% if session.peut("abonnements.voir") %}{{ onglet("abonnements", "Abonnements", ["abonnements"]) }}{% endif %}
+      {% if session.peut("registre.voir") %}{{ onglet("registre", "Registre", ["registre"]) }}{% endif %}
+      {% if session.peut("registre.voir") %}{{ onglet("paiements", "Paiements", ["paiements"]) }}{% endif %}
+      {% if session.peut("site.voir") %}{{ onglet("site", "Site public", ["site"]) }}{% endif %}
+      {% if session.peut("site.voir") %}{{ onglet("landing", "Landing page", ["landing"]) }}{% endif %}
+      {% if session.peut("consommation.voir") %}{{ onglet("consommation", "Consommation", ["consommation"]) }}{% endif %}
+      {% if session.peut("securite.voir") %}{{ onglet("securite", "Sécurité", ["securite"]) }}{% endif %}
+      {% if session.peut("securite.voir") %}{{ onglet("inscription", "Inscription", ["inscription"]) }}{% endif %}
+      {% if session.peut("surveillance.voir") %}{{ onglet("surveillance", "Surveillance", ["surveillance"]) }}{% endif %}
+      {% if session.peut("journal.voir") %}{{ onglet("journal", "Journal", ["journal"]) }}{% endif %}
+    </nav>
+    <div class="moi">
+      <span>{{ session.email }}</span>
+      <span class="role">{% for r in session.roles %}{{ roles_connus[r].libelle }}{% if not loop.last %}, {% endif %}{% endfor %}</span>
+      <form method="post" action="{{ P }}/deconnexion">
+        <input type="hidden" name="csrf" value="{{ session.csrf }}">
+        <button type="submit" class="discret">Se déconnecter</button>
+      </form>
+    </div>
+    {% endif %}
+  </aside>
+  <main>
+    {% if message %}<p class="ok">{{ message }}</p>{% endif %}
+    {% if erreurs %}<ul class="erreurs">{% for e in erreurs %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+    {% block contenu %}{% endblock %}
+  </main>
+  </div>
+  <!--/email_off-->
+</body>
+</html>

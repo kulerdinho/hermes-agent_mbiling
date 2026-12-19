@@ -1,0 +1,46 @@
+{
+  "_note": "Emails envoyés par le serveur de comptes, modifiables dans Management → Textes des comptes (1a.7). « variables » : nom montré à l'administrateur → paramètre du serveur de comptes. « defaut » : texte d'origine du serveur de comptes (français), affiché tant qu'aucun texte Mbiling n'est enregistré. La version HTML de l'email est fabriquée à partir du corps.",
+  "langue": "fr",
+  "emails": [
+    {
+      "id": "verification",
+      "libelle": "Vérification de l'adresse email (inscription)",
+      "cles": {"sujet": "emailVerificationSubject", "corps": "emailVerificationBody", "html": "emailVerificationBodyHtml"},
+      "variables": {"lien": "{0}", "compte": "{2}", "delai": "{3}"},
+      "defaut": {
+        "sujet": "Vérification du courriel",
+        "corps": "Quelqu'un vient de créer un compte \"{compte}\" avec votre courriel. Si vous êtes à l'origine de cette requête, veuillez cliquer sur le lien ci-dessous afin de vérifier votre adresse de courriel\n\n{lien}\n\nCe lien expire dans {delai}.\n\nSinon, veuillez ignorer ce message."
+      }
+    },
+    {
+      "id": "mot_de_passe",
+      "libelle": "Mot de passe oublié",
+      "cles": {"sujet": "passwordResetSubject", "corps": "passwordResetBody", "html": "passwordResetBodyHtml"},
+      "variables": {"lien": "{0}", "compte": "{2}", "delai": "{3}"},
+      "defaut": {
+        "sujet": "Réinitialiser le mot de passe",
+        "corps": "Quelqu'un vient de demander une réinitialisation de mot de passe pour votre compte {compte}. Si vous êtes à l'origine de cette requête, veuillez cliquer sur le lien ci-dessous pour le mettre à jour.\n\n{lien}\n\nCe lien expire dans {delai}.\n\nSinon, veuillez ignorer ce message ; aucun changement ne sera effectué sur votre compte."
+      }
+    },
+    {
+      "id": "changement_adresse",
+      "libelle": "Confirmation d'une nouvelle adresse email",
+      "cles": {"sujet": "emailUpdateConfirmationSubject", "corps": "emailUpdateConfirmationBody", "html": "emailUpdateConfirmationBodyHtml"},
+      "variables": {"lien": "{0}", "adresse": "{1}", "compte": "{2}", "delai": "{3}"},
+      "defaut": {
+        "sujet": "Vérification du nouveau courriel",
+        "corps": "Afin d'utiliser le courriel {adresse} dans votre compte {compte}, cliquez sur le lien ci-dessous\n\n{lien}\n\nCe lien expire dans {delai}.\n\nSinon, veuillez ignorer ce message."
+      }
+    },
+    {
+      "id": "actions",
+      "libelle": "Mise à jour du compte demandée par un administrateur",
+      "cles": {"sujet": "executeActionsSubject", "corps": "executeActionsBody", "html": "executeActionsBodyHtml"},
+      "variables": {"lien": "{0}", "compte": "{2}", "actions": "{3}", "delai": "{4}"},
+      "defaut": {
+        "sujet": "Mettre à jour votre compte",
+        "corps": "Votre administrateur vient de demander une mise à jour de votre compte {compte} pour réaliser les actions suivantes : {actions}. Veuillez cliquer sur le lien ci-dessous afin de commencer le processus.\n\n{lien}\n\nCe lien expire dans {delai}.\n\nSi vous n'êtes pas à l'origine de cette requête, veuillez ignorer ce message ; aucun changement ne sera effectué sur votre compte."
+      }
+    }
+  ]
+}

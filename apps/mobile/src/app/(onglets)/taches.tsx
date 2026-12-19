@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -16,6 +16,7 @@ import {
 } from '@/cloud/taches';
 import { dateCourte } from '@/discussion/libelles';
 import { t } from '@/i18n';
+import { TableauAgents } from '@/composants/kanban/TableauAgents';
 import { Marque } from '@/composants/Marque';
 import type { CleTexte } from '@/i18n/fr';
 import { usePalette } from '@/theme/theme';
@@ -29,10 +30,59 @@ const LIBELLES_ETAT: Record<EtatTache, CleTexte> = {
   en_cours: 'taches.etatEnCours',
 };
 
-/** Ce que les agents font seuls : tâches planifiées, et le résultat de chaque exécution. */
+type Mode = 'tableau' | 'planifiees';
+
+/**
+ * L'onglet Tâches : le tableau des tâches des agents (kanban, comme « Tâches des agents » du web)
+ * et, à côté, les tâches planifiées (`/api/cron`).
+ */
 export default function EcranTaches() {
+  const [mode, setMode] = useState<Mode>('tableau');
+  const entete = (actions: ReactNode) => <EnteteTaches mode={mode} onMode={setMode} actions={actions} />;
+  return mode === 'tableau' ? <TableauAgents entete={entete} /> : <ListePlanifiees entete={entete(null)} />;
+}
+
+function EnteteTaches({ mode, onMode, actions }: { mode: Mode; onMode(m: Mode): void; actions: ReactNode }) {
   const c = usePalette();
   const marges = useSafeAreaInsets();
+  const modes: [Mode, string][] = [
+    ['tableau', t('kanban.onglet.tableau')],
+    ['planifiees', t('kanban.onglet.planifiees')],
+  ];
+  return (
+    <View style={[styles.entete, { paddingTop: marges.top + 14 }]}>
+      <View style={styles.barreHaut}>
+        <Marque />
+        <View style={{ flex: 1 }} />
+        {actions}
+      </View>
+      <Text accessibilityRole="header" style={[styles.titre, { color: c.texte }]}>
+        {t('taches.titre')}
+      </Text>
+      <View accessibilityRole="tablist" style={[styles.modes, { borderColor: c.bordure, backgroundColor: c.barre }]}>
+        {modes.map(([m, libelle]) => {
+          const sel = m === mode;
+          return (
+            <Pressable
+              key={m}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: sel }}
+              onPress={() => onMode(m)}
+              style={[styles.modeBouton, { backgroundColor: sel ? c.accent : 'transparent' }]}
+            >
+              <Text style={[styles.modeTexte, { color: sel ? c.surAccent : c.texteDiscret }]}>{libelle}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Text style={[styles.aide, { color: c.texteDiscret }]}>{mode === 'tableau' ? t('kanban.intro') : t('taches.intro')}</Text>
+    </View>
+  );
+}
+
+/** Ce que les agents font seuls : tâches planifiées, et le résultat de chaque exécution. */
+function ListePlanifiees({ entete }: { entete: ReactNode }) {
+  const c = usePalette();
   const gestion = useGestionSession();
   const appel = useCallback((chemin: string, init?: RequestInit) => gestion.appel(chemin, init), [gestion]);
   const [taches, setTaches] = useState<Tache[] | null>(null);
@@ -55,17 +105,13 @@ export default function EcranTaches() {
   return (
     <FlatList<Tache>
       style={{ backgroundColor: c.fond }}
-      contentContainerStyle={[styles.contenu, { paddingTop: marges.top + 22 }]}
+      contentContainerStyle={styles.contenu}
       data={taches ?? []}
       keyExtractor={(j) => `${j.profil}:${j.id}`}
       refreshControl={<RefreshControl refreshing={false} onRefresh={recharger} tintColor={c.accentTexte} />}
       ListHeaderComponent={
         <View style={styles.entete}>
-          <Marque />
-          <Text accessibilityRole="header" style={[styles.titre, { color: c.texte }]}>
-            {t('taches.titre')}
-          </Text>
-          <Text style={[styles.aide, { color: c.texteDiscret }]}>{t('taches.intro')}</Text>
+          {entete}
           {erreur ? (
             <Pressable accessibilityRole="button" onPress={recharger}>
               <Text style={[styles.aide, { color: c.danger }]}>
@@ -210,9 +256,13 @@ function Bouton({ libelle, occupe, onPress, principal }: { libelle: string; occu
 }
 
 const styles = StyleSheet.create({
-  contenu: { paddingHorizontal: 20, paddingBottom: 40, gap: 10 },
-  entete: { gap: 10, marginBottom: 6 },
-  titre: { fontFamily: famille.titre, fontSize: 28, letterSpacing: -0.5 },
+  contenu: { paddingHorizontal: 18, paddingBottom: 40, gap: 10 },
+  entete: { gap: 12, marginBottom: 6 },
+  barreHaut: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  modes: { flexDirection: 'row', borderWidth: 1, borderRadius: 999, padding: 4, gap: 3 },
+  modeBouton: { flex: 1, height: 36, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  modeTexte: { fontFamily: famille.texteGras, fontSize: 13 },
+  titre: { fontFamily: famille.titre, fontSize: 26, letterSpacing: -0.6 },
   aide: { fontFamily: famille.texte, fontSize: 14, lineHeight: 20 },
   carte: { borderWidth: 1, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14, gap: 10 },
   ligne: { flexDirection: 'row', alignItems: 'center', gap: 12 },

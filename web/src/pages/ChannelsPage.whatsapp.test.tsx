@@ -59,26 +59,26 @@ afterEach(async () => {
 });
 
 it("requires explicit confirmation before replacing the saved link", async () => {
-  await click("Re-pair with QR");
+  await click("Réappairer par QR code");
   expect(start).not.toHaveBeenCalled();
-  expect(document.querySelector('[role="dialog"]')?.textContent).toContain("private backup");
-  await click("Cancel");
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain("sauvegarde privée");
+  await click("Annuler");
   expect(start).not.toHaveBeenCalled();
-  await click("Re-pair with QR");
-  await click("Back up and re-pair");
+  await click("Réappairer par QR code");
+  await click("Sauvegarder et réappairer");
   expect(start).toHaveBeenCalledWith({ mode: "bot", allowed_users: "", reset_session: true });
-  expect(button("Re-pair with QR").disabled).toBe(true);
+  expect(button("Réappairer par QR code").disabled).toBe(true);
 });
 
 it("keeps ordinary pairing non-destructive", async () => {
-  await click("Pair with QR");
+  await click("Appairer par QR code");
   expect(start).toHaveBeenCalledWith({ mode: "bot", allowed_users: "", reset_session: false });
 });
 
 it("shows an active-bridge refusal and allows retry", async () => {
   start.mockRejectedValueOnce(new Error("The WhatsApp bridge is still running. Stop it before re-pairing."));
-  await click("Re-pair with QR");
-  await click("Back up and re-pair");
+  await click("Réappairer par QR code");
+  await click("Sauvegarder et réappairer");
   expect(container.textContent).toContain("Stop it before re-pairing");
-  expect(button("Re-pair with QR").disabled).toBe(false);
+  expect(button("Réappairer par QR code").disabled).toBe(false);
 });

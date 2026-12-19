@@ -1,0 +1,69 @@
+# Thème « Mbiling » du terminal de l'agent (page Terminal de Mbiling Web, interface texte).
+# Même charte que la console web : anthracite chaleureux, accent or, texte clair.
+# Installé par installer.sh dans <données de la cellule>/skins/ et dans chaque agent (profil).
+name: mbiling
+description: Mbiling — anthracite et or, comme la console web
+
+colors:
+  banner_border: "#3A3740"
+  banner_title: "#E3AD6A"
+  banner_accent: "#E3AD6A"
+  banner_dim: "#8D8A93"
+  banner_text: "#ECE8EE"
+  ui_accent: "#E3AD6A"
+  ui_label: "#C9A57A"
+  ui_ok: "#4ADE80"
+  ui_error: "#F87171"
+  ui_warn: "#F5A524"
+  prompt: "#ECE8EE"
+  input_rule: "#3A3740"
+  response_border: "#E3AD6A"
+  status_bar_bg: "#1B1A1E"
+  status_bar_text: "#B8B4BD"
+  status_bar_strong: "#E3AD6A"
+  status_bar_dim: "#6F6B76"
+  status_bar_good: "#4ADE80"
+  status_bar_warn: "#F5A524"
+  status_bar_bad: "#FB923C"
+  status_bar_critical: "#F87171"
+  session_label: "#C9A57A"
+  session_border: "#3A3740"
+  completion_menu_bg: "#1B1A1E"
+  completion_menu_current_bg: "#2E2B33"
+  selection_bg: "#3A3427"
+  shell_dollar: "#60A5FA"
+  voice_status_bg: "#1B1A1E"
+
+spinner:
+  waiting_faces: ["◉", "◎", "○", "◎"]
+  thinking_faces: ["◉", "◎", "○", "◎"]
+  thinking_verbs:
+    - "réfléchit"
+    - "analyse"
+    - "cherche"
+    - "vérifie"
+    - "prépare la réponse"
+    - "organise le travail"
+
+branding:
+  agent_name: "Mbiling"
+  welcome: "Bienvenue dans Mbiling ! Écrivez votre demande, ou /help pour les commandes."
+  goodbye: "À bientôt ! ◉"
+  response_label: " ◉ Mbiling "
+  prompt_symbol: "❯"
+  help_header: "◉ Commandes disponibles"
+
+tool_prefix: "│"
+
+banner_logo: |-
+  [bold #F2C892]█▀▄▀█ █▄▄ █ █   █ █▄ █ █▀▀[/]
+  [bold #D99E5B]█ ▀ █ █▄█ █ █▄▄ █ █ ▀█ █▄█[/]
+
+banner_hero: |-
+  [#F2C892]     ▄▄▀▀▀▀▀▀▄▄     [/]
+  [#ECBA7E]   ▄▀  ▄▀▀▀▀▄  ▀▄   [/]
+  [#E3AD6A]  █  ▄▀ ▄▀▀▄ ▀▄  █  [/]
+  [#DCA25F]  █  █  █ ▄▀  █  █  [/]
+  [#D39656]  █  ▀▄  ▀   ▄▀  █  [/]
+  [#C98B4E]   ▀▄  ▀▀▄▄▀▀   ▄▀  [/]
+  [#BE8046]     ▀▀▄▄▄▄▄▄▀▀     [/]

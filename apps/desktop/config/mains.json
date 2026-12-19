@@ -2,6 +2,7 @@
   "actif": false,
   "bash": null,
   "marge_timeout_s": 15,
+  "disque_min_mo": 200,
   "reconnexion": {
     "delai_initial_ms": 1000,
     "delai_max_ms": 30000

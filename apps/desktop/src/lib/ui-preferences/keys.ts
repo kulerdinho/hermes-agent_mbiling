@@ -47,6 +47,18 @@ const SHARED_KEYS: ReadonlySet<string> = new Set([
   'mbiling.desktop.sidebarShowAllSessions',
   'mbiling.desktop.sidebarShowArchived',
   'mbiling.desktop.sidebarSortKey',
+  // Mbiling: organisation and colours of the account's sessions and projects, so a Desktop
+  // connected to the cloud shows them as the account's other devices do.
+  'mbiling.desktop.dismissedAutoProjects',
+  'mbiling.desktop.dismissedWorktrees',
+  'mbiling.desktop.projectOrder',
+  'mbiling.desktop.sessionColors',
+  'mbiling.desktop.sidebarPrFilter',
+  'mbiling.desktop.sidebarProfileFilter',
+  'mbiling.desktop.sidebarProjectFilter',
+  'mbiling.desktop.sidebarStatusFilter',
+  'mbiling.desktop.workspaceOrder',
+  'mbiling.desktop.workspaceParentOrder',
   // Status bar.
   'mbiling.desktop.statusbarHidden.v2',
   'mbiling.desktop.statusbarVisible.v2',
@@ -82,6 +94,8 @@ const SHARED_KEYS: ReadonlySet<string> = new Set([
   'mbiling.desktop.videoPlaybackSpeed',
   // Model picker.
   'mbiling.desktop.collapsed-providers',
+  // Model names typed by the user (model + provider, no endpoint or key).
+  'mbiling.desktop.custom-models',
   'mbiling.desktop.favorite-models',
   // visible-models is a diff against known-models: they only make sense together.
   'mbiling.desktop.known-models',

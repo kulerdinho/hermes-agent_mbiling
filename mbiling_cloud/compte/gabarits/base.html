@@ -1,0 +1,44 @@
+{% macro onglet(chemin, libelle, rubriques) %}<a href="{{ P }}/{{ chemin }}"{% if rubrique in rubriques %} aria-current="page"{% endif %}>{{ libelle }}</a>{% endmacro %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% block titre %}Mon compte{% endblock %} — Mbiling</title>
+  <link rel="stylesheet" href="{{ P }}/style.css">
+</head>
+<body{% if integre %} class="integre sans-menu"{% endif %}>
+  <!--email_off--><!-- Cloudflare : ne pas masquer les adresses email. -->
+  <div class="coquille">
+  <aside class="rail">
+    <a class="marque" href="/"><img src="{{ P }}/logo.png" alt="" width="28" height="28"><span>Mbiling</span></a>
+    {% if session %}
+    <a class="retour" href="/">← Retour à Mbiling</a>
+    <p class="titre-rail">Mon compte</p>
+    <nav>
+      {{ onglet("appareils", "Mes appareils", ["appareils"]) }}
+      {{ onglet("securite", "Sécurité", ["securite"]) }}
+      {{ onglet("activite", "Activité", ["activite"]) }}
+      {{ onglet("abonnement", "Mon abonnement", ["abonnement"]) }}
+      {{ onglet("recus", "Mes reçus", ["recus", "recu"]) }}
+      {{ onglet("donnees", "Mes données", ["donnees"]) }}
+    </nav>
+    <div class="moi">
+      <span>{{ session.email }}</span>
+      <form method="post" action="{{ P }}/deconnexion">
+        <input type="hidden" name="csrf" value="{{ session.csrf }}">
+        <button type="submit" class="discret">Se déconnecter</button>
+      </form>
+    </div>
+    {% endif %}
+  </aside>
+  <main>
+    {% if message %}<p class="ok">{{ message }}</p>{% endif %}
+    {% if erreurs %}<ul class="erreurs">{% for e in erreurs %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+    {% block contenu %}{% endblock %}
+  </main>
+  </div>
+  <!--/email_off-->
+</body>
+</html>

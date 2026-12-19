@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
-import { ExternalLink, RefreshCw, Trash2, Eye, EyeOff } from "lucide-react";
+import { ExternalLink, RefreshCw, Trash2, Eye, EyeOff, Package } from "lucide-react";
 import type { Translations } from "@/i18n/types";
 import { Link } from "react-router";
 import { api } from "@/lib/api";
@@ -40,10 +40,17 @@ const MEMORY_PROVIDER_BUILTIN = "__mbiling_memory_builtin__";
 type MemoryFormValue = string | boolean | number;
 
 const MEMORY_STATUS_LABEL: Record<MemoryProviderInfo["status"], string> = {
-  ready: "ready",
-  needs_config: "needs setup",
-  unavailable: "unavailable",
-  missing: "missing",
+  ready: "prêt",
+  needs_config: "à configurer",
+  unavailable: "indisponible",
+  missing: "absent",
+};
+
+// Libellés affichés pour les statuts d'exécution (la valeur API reste inchangée).
+const RUNTIME_STATUS_LABEL: Record<string, string> = {
+  enabled: "activée",
+  disabled: "désactivée",
+  inactive: "inactive",
 };
 
 const MEMORY_STATUS_TONE: Record<MemoryProviderInfo["status"], "success" | "warning" | "destructive" | "secondary"> = {
@@ -71,10 +78,10 @@ function SetupCommandBlock({ code, label }: { code: string; label: string }) {
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[0.6875rem] text-muted-foreground">{label}</span>
+        <span className="text-xs text-muted-foreground">{label}</span>
         <CopyButton text={code} />
       </div>
-      <div className="border border-border bg-background/40 px-3 py-2 font-mono text-[0.6875rem] leading-relaxed">
+      <div className="border border-border bg-background/40 px-3 py-2 font-mono text-xs leading-relaxed">
         <code className="break-all">{code}</code>
       </div>
     </div>
@@ -82,8 +89,12 @@ function SetupCommandBlock({ code, label }: { code: string; label: string }) {
 }
 
 function setupResultLabel(status: string) {
-  if (status === "already_installed") return "already installed";
-  if (status === "no_declared_steps") return "no declared setup";
+  if (status === "already_installed") return "déjà installé";
+  if (status === "no_declared_steps") return "aucune étape déclarée";
+  if (status === "installed") return "installé";
+  if (status === "verified") return "vérifié";
+  if (status === "failed") return "échec";
+  if (status === "missing") return "absent";
   return status.replace(/_/g, " ");
 }
 
@@ -101,7 +112,7 @@ function MemoryProviderSetupResults({ results }: { results: MemoryProviderSetupR
 
   return (
     <div className="grid gap-2 border border-border bg-background/20 p-3">
-      <p className="text-muted-foreground">Setup results</p>
+      <p className="text-muted-foreground">Résultats de l&apos;installation</p>
       {results.map((result, index) => {
         const detail = result.stderr || result.stdout;
         return (
@@ -109,7 +120,7 @@ function MemoryProviderSetupResults({ results }: { results: MemoryProviderSetupR
             <div className="flex flex-wrap items-center gap-2">
               <span
                 className={cn(
-                  "border px-2 py-0.5 font-mono text-[0.6875rem]",
+                  "border px-2 py-0.5 font-mono text-xs",
                   setupResultClass(result.status),
                 )}
               >
@@ -121,12 +132,12 @@ function MemoryProviderSetupResults({ results }: { results: MemoryProviderSetupR
               </span>
             </div>
             {result.command ? (
-              <code className="block break-all border border-border bg-background/40 px-2 py-1 font-mono text-[0.6875rem]">
+              <code className="block break-all border border-border bg-background/40 px-2 py-1 font-mono text-xs">
                 {result.command}
               </code>
             ) : null}
             {detail ? (
-              <pre className="max-h-32 overflow-auto whitespace-pre-wrap break-words border border-border bg-background/40 px-2 py-1 font-mono text-[0.6875rem] text-muted-foreground">
+              <pre className="max-h-32 overflow-auto whitespace-pre-wrap break-words border border-border bg-background/40 px-2 py-1 font-mono text-xs text-muted-foreground">
                 {detail}
               </pre>
             ) : null}
@@ -165,7 +176,7 @@ function MemoryProviderSetupHint({
   if (!hasDetails || !setup) {
     return (
       <p className="border border-destructive/50 px-3 py-2 text-xs text-destructive">
-        This provider is installed but unavailable. It may need local dependencies or a manual setup step before Mbiling can activate it.
+        Ce fournisseur est installé mais indisponible. Il lui manque peut-être des dépendances locales ou une étape d&apos;installation manuelle avant que Mbiling puisse l&apos;activer.
       </p>
     );
   }
@@ -179,8 +190,8 @@ function MemoryProviderSetupHint({
     >
       <p className={isBlocked ? "text-destructive" : "text-muted-foreground"}>
         {needsDependencySetup
-          ? "Finish these setup steps before Mbiling can activate this provider."
-          : "Provider dependency setup completed."}
+          ? "Terminez ces étapes d'installation pour que Mbiling puisse activer ce fournisseur."
+          : "Les dépendances du fournisseur sont installées."}
       </p>
 
       {needsDependencySetup ? (
@@ -192,14 +203,14 @@ function MemoryProviderSetupHint({
         >
           <span className="inline-flex items-center gap-2">
             {installing ? <Spinner /> : null}
-            {installing ? "Installing provider dependencies" : "Install provider dependencies"}
+            {installing ? "Installation des dépendances…" : "Installer les dépendances du fournisseur"}
           </span>
         </Button>
       ) : null}
 
       {installing ? (
         <div className="flex items-center gap-2 text-muted-foreground">
-          <Spinner /> Running provider setup. This may take a minute…
+          <Spinner /> Installation du fournisseur en cours. Cela peut prendre une minute…
         </div>
       ) : null}
 
@@ -210,17 +221,17 @@ function MemoryProviderSetupHint({
           {setup.external_dependencies.map((dep, index) => (
             <div key={`${dep.name || "dependency"}-${index}`} className="grid gap-2">
               <p className="text-muted-foreground">
-                External dependency{dep.name ? `: ${dep.name}` : ""}
+                Dépendance externe{dep.name ? ` : ${dep.name}` : ""}
               </p>
               {dep.install ? (
                 <SetupCommandBlock
-                  label={dep.name ? `Install ${dep.name}` : "Install dependency"}
+                  label={dep.name ? `Installer ${dep.name}` : "Installer la dépendance"}
                   code={dep.install}
                 />
               ) : null}
               {dep.check ? (
                 <SetupCommandBlock
-                  label={dep.name ? `Verify ${dep.name}` : "Verify dependency"}
+                  label={dep.name ? `Vérifier ${dep.name}` : "Vérifier la dépendance"}
                   code={dep.check}
                 />
               ) : null}
@@ -229,12 +240,12 @@ function MemoryProviderSetupHint({
 
           {setup.pip_dependencies.length ? (
             <div className="grid gap-2">
-              <p className="text-muted-foreground">Python dependencies</p>
+              <p className="text-muted-foreground">Dépendances Python</p>
               <div className="flex flex-wrap gap-2">
                 {setup.pip_dependencies.map((dep) => (
                   <code
                     key={dep}
-                    className="border border-border bg-background/40 px-2 py-1 font-mono text-[0.6875rem]"
+                    className="border border-border bg-background/40 px-2 py-1 font-mono text-xs"
                   >
                     {dep}
                   </code>
@@ -248,13 +259,13 @@ function MemoryProviderSetupHint({
       {setup.required_env.length && needsDependencySetup ? (
         <div className="grid gap-2">
           <p className="text-muted-foreground">
-            Required environment values. Fill the matching fields below, or set them in the Mbiling environment.
+            Clés requises. Remplissez les champs correspondants ci-dessous, ou ajoutez-les dans « Clés et secrets ».
           </p>
           <div className="flex flex-wrap gap-2">
             {setup.required_env.map((envKey) => (
               <code
                 key={envKey}
-                className="border border-border bg-background/40 px-2 py-1 font-mono text-[0.6875rem]"
+                className="border border-border bg-background/40 px-2 py-1 font-mono text-xs"
               >
                 {envKey}
               </code>
@@ -353,7 +364,7 @@ export default function PluginsPage() {
           if (!cancelled) {
             setMemoryConfig(null);
             setMemoryValues({});
-            showToast(e instanceof Error ? e.message : "Failed to load provider config", "error");
+            showToast(e instanceof Error ? e.message : "Impossible de charger la configuration du fournisseur.", "error");
           }
         })
         .finally(() => {
@@ -379,14 +390,14 @@ export default function PluginsPage() {
         force: installForce,
         enable: installEnable,
       });
-      showToast(`${r.plugin_name ?? id} installed`, "success");
+      showToast(`${r.plugin_name ?? id} est installée.`, "success");
       if ((r.warnings?.length ?? 0) > 0) showToast(r.warnings!.join(" "), "error");
       if ((r.missing_env?.length ?? 0) > 0)
         showToast(`${t.pluginsPage.missingEnvWarn} ${r.missing_env!.join(", ")}`, "error");
       setInstallId("");
       await loadHub();
     } catch (e) {
-      showToast(e instanceof Error ? e.message : "Install failed", "error");
+      showToast(e instanceof Error ? e.message : "Échec de l'installation.", "error");
     } finally {
       setInstallBusy(false);
     }
@@ -402,12 +413,12 @@ export default function PluginsPage() {
         force: entry.installed,
         enable: false,
       });
-      showToast(`${r.plugin_name ?? entry.name} installed`, "success");
+      showToast(`${r.plugin_name ?? entry.name} est installée.`, "success");
       if ((r.missing_env?.length ?? 0) > 0)
         showToast(`${t.pluginsPage.missingEnvWarn} ${r.missing_env!.join(", ")}`, "error");
       await Promise.all([loadHub(), loadCatalog()]);
     } catch (e) {
-      showToast(e instanceof Error ? e.message : "Install failed", "error");
+      showToast(e instanceof Error ? e.message : "Échec de l'installation.", "error");
     } finally {
       setCatalogBusy(null);
     }
@@ -423,7 +434,7 @@ export default function PluginsPage() {
       );
       await loadHub();
     } catch (e) {
-      showToast(e instanceof Error ? e.message : "Rescan failed", "error");
+      showToast(e instanceof Error ? e.message : "Échec de la nouvelle analyse des extensions.", "error");
     } finally {
       setRescanBusy(false);
     }
@@ -463,7 +474,7 @@ export default function PluginsPage() {
       showToast(t.pluginsPage.savedProviders, "success");
       await loadHub();
     } catch (e) {
-      showToast(e instanceof Error ? e.message : "Save failed", "error");
+      showToast(e instanceof Error ? e.message : "Échec de l'enregistrement.", "error");
     } finally {
       setMemoryBusy(false);
     }
@@ -489,13 +500,13 @@ export default function PluginsPage() {
       const failed = result.results.filter((row) => row.status === "failed");
       if (failed.length) {
         const names = Array.from(new Set(failed.map((row) => row.name))).join(", ");
-        showToast(`Provider setup failed: ${names || provider}. See setup results below.`, "error");
+        showToast(`Échec de l'installation du fournisseur : ${names || provider}. Consultez les résultats ci-dessous.`, "error");
       } else {
-        showToast("Provider setup finished", "success");
+        showToast("Installation du fournisseur terminée.", "success");
       }
       await loadHub(provider);
     } catch (e) {
-      showToast(e instanceof Error ? e.message : "Provider setup failed", "error");
+      showToast(e instanceof Error ? e.message : "Échec de l'installation du fournisseur.", "error");
     } finally {
       setMemorySetupBusy(false);
     }
@@ -508,7 +519,7 @@ export default function PluginsPage() {
       showToast(t.pluginsPage.savedProviders, "success");
       await loadHub();
     } catch (e) {
-      showToast(e instanceof Error ? e.message : "Save failed", "error");
+      showToast(e instanceof Error ? e.message : "Échec de l'enregistrement.", "error");
     } finally {
       setContextBusy(false);
     }
@@ -520,7 +531,7 @@ export default function PluginsPage() {
       await fn();
       await loadHub();
     } catch (e) {
-      showToast(e instanceof Error ? e.message : "Failed", "error");
+      showToast(e instanceof Error ? e.message : "L'opération a échoué.", "error");
     } finally {
       setRowBusy(null);
     }
@@ -570,7 +581,7 @@ export default function PluginsPage() {
             <CardHeader>
               <CardTitle>{t.pluginsPage.providersHeading}</CardTitle>
               <p className="text-xs tracking-[0.08em] text-text-tertiary">
-                Configure memory providers and runtime context engine selection.
+                Choisissez le fournisseur de mémoire et le moteur de contexte de l&apos;agent.
               </p>
             </CardHeader>
 
@@ -586,10 +597,10 @@ export default function PluginsPage() {
                         </Badge>
                       )}
                       {selectedMemoryName && selectedMemoryName === providers.memory_provider && (
-                        <Badge tone="outline">active</Badge>
+                        <Badge tone="outline">actif</Badge>
                       )}
                       {!selectedMemoryName && !providers.memory_provider && (
-                        <Badge tone="success">active</Badge>
+                        <Badge tone="success">actif</Badge>
                       )}
                     </div>
 
@@ -613,13 +624,13 @@ export default function PluginsPage() {
 
                   {!selectedMemoryName && (
                     <p className="text-xs text-muted-foreground">
-                      Mbiling will use the built-in MEMORY.md and USER.md files.
+                      Mbiling utilisera ses fichiers intégrés MEMORY.md et USER.md.
                     </p>
                   )}
 
                   {activeMemoryInfo?.status === "missing" && (
                     <p className="border border-destructive/50 px-3 py-2 text-xs text-destructive">
-                      Active provider {providers.memory_provider} is no longer installed. Select another provider and save.
+                      Le fournisseur actif {providers.memory_provider} n&apos;est plus installé. Choisissez-en un autre, puis enregistrez.
                     </p>
                   )}
 
@@ -640,19 +651,19 @@ export default function PluginsPage() {
 
                   {selectedMemoryName && selectedMemoryInfo?.status === "needs_config" && (
                     <p className="border border-warning/50 px-3 py-2 text-xs text-warning">
-                      Provider dependencies are installed. Add the required credentials or self-hosted URL below, then save the provider.
+                      Les dépendances sont installées. Ajoutez ci-dessous les identifiants requis ou l&apos;URL auto-hébergée, puis enregistrez le fournisseur.
                     </p>
                   )}
 
                   {selectedMemoryName && memoryConfigBusy && (
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <Spinner /> Loading provider settings…
+                      <Spinner /> Chargement des réglages du fournisseur…
                     </div>
                   )}
 
                   {selectedMemoryName && !memoryConfigBusy && visibleMemoryFields.length === 0 && (
                     <p className="text-xs text-muted-foreground">
-                      This provider does not expose dashboard settings.
+                      Ce fournisseur n&apos;a pas de réglages modifiables ici.
                     </p>
                   )}
 
@@ -665,9 +676,9 @@ export default function PluginsPage() {
                           <div key={field.key} className="grid gap-2 min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
                               <Label htmlFor={`memory-${field.key}`}>{field.label}</Label>
-                              {field.required && <Badge tone="outline">required</Badge>}
+                              {field.required && <Badge tone="outline">obligatoire</Badge>}
                               {field.kind === "secret" && field.is_set && !value && (
-                                <Badge tone="success">set</Badge>
+                                <Badge tone="success">défini</Badge>
                               )}
                               {field.url && (
                                 <a
@@ -676,7 +687,7 @@ export default function PluginsPage() {
                                   rel="noreferrer"
                                   className="inline-flex items-center gap-1 text-xs underline"
                                 >
-                                  Open <ExternalLink className="h-3 w-3" />
+                                  Ouvrir <ExternalLink className="h-3 w-3" />
                                 </a>
                               )}
                             </div>
@@ -722,7 +733,7 @@ export default function PluginsPage() {
                                   value={String(value ?? "")}
                                   placeholder={
                                     field.kind === "secret" && field.is_set
-                                      ? "Leave blank to keep existing value"
+                                      ? "Laissez vide pour garder la valeur actuelle"
                                       : field.placeholder
                                   }
                                   onChange={(event) =>
@@ -736,7 +747,7 @@ export default function PluginsPage() {
                                   <Button
                                     ghost
                                     size="icon"
-                                    aria-label={secretIsVisible ? "Hide secret" : "Show secret"}
+                                    aria-label={secretIsVisible ? "Masquer le secret" : "Afficher le secret"}
                                     onClick={() =>
                                       setSecretVisible((current) => ({
                                         ...current,
@@ -770,7 +781,7 @@ export default function PluginsPage() {
                     onClick={() => void onSaveMemoryProvider()}
                     prefix={memoryBusy ? <Spinner /> : undefined}
                   >
-                    Save memory provider
+                    Enregistrer le fournisseur de mémoire
                   </Button>
                 </div>
 
@@ -801,7 +812,7 @@ export default function PluginsPage() {
                     onClick={() => void onSaveContextEngine()}
                     prefix={contextBusy ? <Spinner /> : undefined}
                   >
-                    Save context engine
+                    Enregistrer le moteur de contexte
                   </Button>
                 </div>
               </div>
@@ -827,7 +838,7 @@ export default function PluginsPage() {
               <Input
                 className="font-mono-ui lowercase"
                 id="install-url"
-                placeholder="owner/repo, owner/repo/subdir, or https://..."
+                placeholder="proprietaire/depot, proprietaire/depot/sous-dossier ou https://…"
                 spellCheck={false}
                 value={installId}
                 onChange={(e) => setInstallId(e.target.value)}
@@ -879,20 +890,20 @@ export default function PluginsPage() {
         <div className="flex flex-col gap-3" data-testid="plugin-catalog-section">
 
           <h3 className="font-mondwest text-display text-xs tracking-[0.12em] text-text-secondary">
-            {t.pluginsPage.catalogHeading ?? "Plugin catalog"}
+            {t.pluginsPage.catalogHeading ?? "Catalogue d'extensions"}
           </h3>
 
           <p className="text-xs tracking-[0.06em] text-text-tertiary">
             {t.pluginsPage.catalogHint ??
-              "Curated, Nous-reviewed plugins pinned to exact commits."}
+              "Extensions vérifiées, figées sur une version précise."}
           </p>
 
           <Input
             className="max-w-md"
-            placeholder={t.pluginsPage.catalogSearchPlaceholder ?? "Search catalog..."}
+            placeholder={t.pluginsPage.catalogSearchPlaceholder ?? "Rechercher dans le catalogue…"}
             value={catalogSearch}
             onChange={(e) => setCatalogSearch(e.target.value)}
-            aria-label={t.pluginsPage.catalogSearchPlaceholder ?? "Search catalog..."}
+            aria-label={t.pluginsPage.catalogSearchPlaceholder ?? "Rechercher dans le catalogue…"}
           />
 
           {catalogLoading ? (
@@ -902,14 +913,14 @@ export default function PluginsPage() {
             </div>
           ) : catalogEntries.length === 0 ? (
             <p className="text-xs text-text-tertiary">
-              {t.pluginsPage.catalogEmpty ?? "No catalog entries match."}{" "}
+              {t.pluginsPage.catalogEmpty ?? "Aucune extension ne correspond."}{" "}
               <a
                 className="underline"
                 href="https://mbiling.com/docs/plugins"
                 target="_blank"
                 rel="noreferrer"
               >
-                {t.pluginsPage.catalogEmptyDocsLink ?? "Learn about Mbiling plugins"}
+                {t.pluginsPage.catalogEmptyDocsLink ?? "En savoir plus sur les extensions Mbiling"}
               </a>
             </p>
           ) : (
@@ -944,7 +955,14 @@ export default function PluginsPage() {
             </div>
           ) : rows.length === 0 ? (
 
-            <p className="text-xs text-text-tertiary">{t.common.noResults}</p>
+            <div className="mb-card flex flex-col items-center gap-2 p-8 text-center text-sm text-muted-foreground">
+              <Package className="h-6 w-6" aria-hidden />
+              <p>Aucune extension installée.</p>
+              <p className="text-xs">
+                Installez-en une depuis le catalogue ci-dessus, ou avec son
+                identifiant dans « Installer une extension ».
+              </p>
+            </div>
           ) : (
 
             <ul className="flex flex-col gap-3">
@@ -1010,22 +1028,22 @@ export default function PluginsPage() {
         onConfirm={() => {
           if (catalogConfirm) void onCatalogInstall(catalogConfirm);
         }}
-        title={t.pluginsPage.catalogConfirmTitle ?? "Install this plugin?"}
+        title={t.pluginsPage.catalogConfirmTitle ?? "Installer cette extension ?"}
         description={
           catalogConfirm
             ? [
                 catalogConfirm.capability_summary,
                 catalogConfirm.capabilities.requires_env.length
-                  ? `${t.pluginsPage.catalogRequiresEnv ?? "Requires env"}: ${catalogConfirm.capabilities.requires_env.join(", ")}`
+                  ? `${t.pluginsPage.catalogRequiresEnv ?? "Clés requises"} : ${catalogConfirm.capabilities.requires_env.join(", ")}`
                   : "",
                 t.pluginsPage.catalogConfirmInstallNote ??
-                  "Plugins install disabled; enable it after install to activate.",
+                  "L'extension est installée désactivée ; activez-la ensuite pour l'utiliser.",
               ]
                 .filter(Boolean)
                 .join("\n\n")
             : ""
         }
-        confirmLabel={t.pluginsPage.catalogInstallBtn ?? "Install"}
+        confirmLabel={t.pluginsPage.catalogInstallBtn ?? "Installer"}
       />
     </div>
   );
@@ -1087,7 +1105,7 @@ function PluginRowCard(props: PluginRowCardProps) {
 
             <Badge tone="outline">v{row.version || "—"}</Badge>
 
-            <Badge tone={badgeTone}>{row.runtime_status}</Badge>
+            <Badge tone={badgeTone}>{RUNTIME_STATUS_LABEL[row.runtime_status] ?? row.runtime_status}</Badge>
 
             {row.auth_required ? (
               <Badge tone="destructive">{t.pluginsPage.authRequired}</Badge>
@@ -1095,7 +1113,7 @@ function PluginRowCard(props: PluginRowCardProps) {
 
             {row.removed_reason ? (
               <Badge tone="destructive">
-                {t.pluginsPage.catalogRemovedBadge ?? "Removed"}
+                {t.pluginsPage.catalogRemovedBadge ?? "Retirée"}
               </Badge>
             ) : null}
           </div>
@@ -1208,6 +1226,8 @@ function PluginRowCard(props: PluginRowCardProps) {
                 ghost
                 size="sm"
                 onClick={() => setConfirmRemove(true)}
+                aria-label={`Supprimer ${row.name}`}
+                title={`Supprimer ${row.name}`}
               >
 
                 {busy ? <Spinner /> : <Trash2 className="h-3.5 w-3.5" />}
@@ -1224,7 +1244,7 @@ function PluginRowCard(props: PluginRowCardProps) {
 
         {row.removed_reason ? (
           <p className="border border-destructive/50 px-3 py-2 text-xs text-destructive">
-            {t.pluginsPage.removedFromCatalog ?? "Removed from catalog"}: {row.removed_reason}
+            {t.pluginsPage.removedFromCatalog ?? "Retirée du catalogue"} : {row.removed_reason}
           </p>
         ) : null}
 
@@ -1258,11 +1278,11 @@ function PluginRowCard(props: PluginRowCardProps) {
           setConfirmRemove(false);
           void setRuntimeLoading(row.name, async () => {
             await api.removeAgentPlugin(row.name);
-            showToast(`${row.name} removed`, "success");
+            showToast(`${row.name} est supprimée.`, "success");
           });
         }}
         title={t.pluginsPage.removeConfirm}
-        description={`This will remove the "${row.name}" plugin from your agent.`}
+        description={`L'extension « ${row.name} » sera retirée de votre agent.`}
         destructive
         confirmLabel={t.common.delete}
       />
@@ -1283,11 +1303,11 @@ function CatalogEntryCard(props: CatalogEntryCardProps) {
 
   const caps = entry.capabilities;
   const chips: string[] = [];
-  if (caps.provides_tools.length) chips.push(`${caps.provides_tools.length} tools`);
+  if (caps.provides_tools.length) chips.push(`${caps.provides_tools.length} outil(s)`);
   if (caps.provides_hooks.length) chips.push(`${caps.provides_hooks.length} hooks`);
   if (caps.provides_middleware.length)
     chips.push(`${caps.provides_middleware.length} middleware`);
-  if (caps.requires_env.length) chips.push(`env: ${caps.requires_env.join(", ")}`);
+  if (caps.requires_env.length) chips.push(`clés : ${caps.requires_env.join(", ")}`);
 
   const isRemoved = removed !== null;
 
@@ -1303,12 +1323,14 @@ function CatalogEntryCard(props: CatalogEntryCardProps) {
             </Badge>
 
             {entry.installed && entry.runtime_status ? (
-              <Badge tone="outline">{entry.runtime_status}</Badge>
+              <Badge tone="outline">
+                {RUNTIME_STATUS_LABEL[entry.runtime_status] ?? entry.runtime_status}
+              </Badge>
             ) : null}
 
             {isRemoved ? (
               <Badge tone="destructive">
-                {t.pluginsPage.catalogRemovedBadge ?? "Removed"}
+                {t.pluginsPage.catalogRemovedBadge ?? "Retirée"}
               </Badge>
             ) : null}
           </div>
@@ -1316,14 +1338,14 @@ function CatalogEntryCard(props: CatalogEntryCardProps) {
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {isRemoved ? null : entry.installed && !entry.update_available ? (
               <Badge tone="success">
-                {t.pluginsPage.catalogInstalledBadge ?? "Installed ✓"}
+                {t.pluginsPage.catalogInstalledBadge ?? "Installée ✓"}
               </Badge>
             ) : (
               <Button disabled={busy} ghost size="sm" onClick={onInstall}>
                 {busy ? <Spinner /> : null}
                 {entry.update_available
-                  ? t.pluginsPage.catalogUpdateBtn ?? "Update available"
-                  : t.pluginsPage.catalogInstallBtn ?? "Install"}
+                  ? t.pluginsPage.catalogUpdateBtn ?? "Mise à jour disponible"
+                  : t.pluginsPage.catalogInstallBtn ?? "Installer"}
               </Button>
             )}
           </div>
@@ -1331,8 +1353,8 @@ function CatalogEntryCard(props: CatalogEntryCardProps) {
 
         {isRemoved ? (
           <p className="border border-destructive/50 px-3 py-2 text-xs text-destructive">
-            {t.pluginsPage.removedFromCatalog ?? "Removed from catalog"}
-            {removed.reason ? `: ${removed.reason}` : ""}
+            {t.pluginsPage.removedFromCatalog ?? "Retirée du catalogue"}
+            {removed.reason ? ` : ${removed.reason}` : ""}
             {removed.date ? ` (${removed.date})` : ""}
           </p>
         ) : null}
@@ -1348,7 +1370,7 @@ function CatalogEntryCard(props: CatalogEntryCardProps) {
             {chips.map((chip) => (
               <code
                 key={chip}
-                className="border border-border bg-background/40 px-2 py-1 font-mono text-[0.6875rem]"
+                className="border border-border bg-background/40 px-2 py-1 font-mono text-xs"
               >
                 {chip}
               </code>
@@ -1376,7 +1398,7 @@ function CatalogEntryCard(props: CatalogEntryCardProps) {
               target="_blank"
               rel="noreferrer"
             >
-              docs
+              documentation
               <ExternalLink className="h-3 w-3 opacity-65" />
             </a>
           ) : null}

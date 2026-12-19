@@ -332,6 +332,14 @@ async def connect_gateway(endpoint=None, subject=None, *, max_size=8 * 1024 * 10
     from urllib.parse import urlsplit
 
     remote = "" if endpoint is not None else os.environ.get("MBILING_TUI_GATEWAY_URL", "").strip()
+    if endpoint is None and not remote:
+        # Mbiling : connecté au nuage (`mbiling connexion`), la conversation passe par la cellule.
+        from mbiling_cli import nuage
+        if nuage.session():
+            try:
+                remote = await asyncio.to_thread(nuage.url_websocket)
+            except nuage.ErreurNuage as exc:
+                raise GatewayClientError(str(exc)) from exc
     protocols = None
     if endpoint is not None:
         ticket = await asyncio.to_thread(_session_ticket, gateway_profile_home(get_mbiling_home()), endpoint,

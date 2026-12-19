@@ -14,7 +14,7 @@ import asyncio
 import os
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from plugins.mbiling_mains.transport import ConfigRelais, MainsIndisponibles, inscrire_appareil
@@ -40,8 +40,9 @@ async def inscrire(demande: DemandeAppareil, request: Request) -> dict[str, Any]
     organisation_session = getattr(session, "org_id", None) if session is not None else None
     if organisation_session and organisation_session != config.organisation:
         raise HTTPException(status_code=403, detail="ce compte n'appartient pas à l'organisation de ce serveur")
+    utilisateur, sid = _compte_et_session(session)
     try:
-        inscrit = await asyncio.to_thread(inscrire_appareil, config, demande.nom.strip()[:120])
+        inscrit = await asyncio.to_thread(inscrire_appareil, config, demande.nom.strip()[:120], utilisateur, sid)
     except MainsIndisponibles as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     return {
@@ -49,3 +50,96 @@ async def inscrire(demande: DemandeAppareil, request: Request) -> dict[str, Any]
         "jeton": inscrit["jeton"],
         "relais_url": os.environ.get("MBILING_RELAIS_URL_PUBLIQUE") or None,
     }
+
+
+def _compte_et_session(session: Any) -> tuple[str, str]:
+    """Le compte (``sub``) et la session de connexion (``sid``) qui inscrivent le PC. Le jeton
+    d'identité a déjà été vérifié par la porte d'entrée : on ne fait qu'en lire le ``sid``."""
+    if session is None:
+        return "", ""
+    import jwt
+    try:
+        sid = jwt.decode(getattr(session, "access_token", "") or "", options={"verify_signature": False}).get("sid") or ""
+    except jwt.PyJWTError:  # jeton non JWT (autre fournisseur de connexion) : pas de session à rattacher
+        sid = ""
+    return str(getattr(session, "user_id", "") or ""), str(sid)
+
+
+# ---- Écran du navigateur du PC (1c.7, 1c.8) : vue en direct et reprise de main --------------------
+
+def _exiger_vue(request: Request) -> None:
+    from plugins.mbiling_mains import ecran
+    if getattr(request.state, "session", None) is None and not getattr(request.state, "token_authenticated", False):
+        raise HTTPException(status_code=401, detail="connexion requise")
+    if not ecran.vue_permise():
+        raise HTTPException(status_code=403, detail="vue du navigateur du PC coupée par votre organisation")
+
+
+class Geste(BaseModel):
+    type: str
+    x: float = 0
+    y: float = 0
+    dy: float = 0
+    texte: str = ""
+    touche: str = ""
+
+
+@router.get("/ecran/activite")
+async def ecran_activite(request: Request) -> dict[str, Any]:
+    """L'agent se sert-il du navigateur du PC ? Lu toutes les quelques secondes par Mbiling Web, Desktop
+    et mobile pour ouvrir la fenêtre flottante sur toutes leurs pages. Jamais 403 : une vue coupée
+    répond simplement ``actif: false``."""
+    from plugins.mbiling_mains import ecran
+    if getattr(request.state, "session", None) is None and not getattr(request.state, "token_authenticated", False):
+        raise HTTPException(status_code=401, detail="connexion requise")
+    return await asyncio.to_thread(ecran.activite)
+
+
+@router.get("/ecran/onglets")
+async def ecran_onglets(request: Request) -> dict[str, Any]:
+    from plugins.mbiling_mains import ecran
+    _exiger_vue(request)
+    try:
+        liste = await asyncio.to_thread(ecran.onglets)
+    except MainsIndisponibles as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {"onglets": [{k: o[k] for k in ("id", "titre", "adresse")} for o in liste]}
+
+
+@router.get("/ecran/{onglet}/capture")
+async def ecran_capture(onglet: str, request: Request) -> Response:
+    from plugins.mbiling_mains import ecran
+    _exiger_vue(request)
+    try:
+        image = await ecran.capture(onglet)
+    except (MainsIndisponibles, OSError, asyncio.TimeoutError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc) or "navigateur du PC injoignable") from exc
+    return Response(content=image, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+@router.get("/ecran/{onglet}/image")
+async def ecran_image(onglet: str, request: Request) -> dict[str, Any]:
+    """La même capture, en JSON (base64) : pour les clients dont la porte REST ne lit que du JSON
+    (Mbiling Desktop par ``ctx.rest``, l'application mobile)."""
+    import base64
+
+    from plugins.mbiling_mains import ecran
+    _exiger_vue(request)
+    try:
+        image = await ecran.capture(onglet)
+    except (MainsIndisponibles, OSError, asyncio.TimeoutError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc) or "navigateur du PC injoignable") from exc
+    return {"type": "image/jpeg", "image": base64.b64encode(image).decode("ascii")}
+
+
+@router.post("/ecran/{onglet}/geste")
+async def ecran_geste(onglet: str, geste: Geste, request: Request) -> dict[str, Any]:
+    from plugins.mbiling_mains import ecran
+    _exiger_vue(request)
+    try:
+        await ecran.agir(onglet, geste.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except (MainsIndisponibles, OSError, asyncio.TimeoutError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc) or "navigateur du PC injoignable") from exc
+    return {"ok": True}

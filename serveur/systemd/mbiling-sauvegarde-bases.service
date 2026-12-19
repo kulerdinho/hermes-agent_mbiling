@@ -1,0 +1,8 @@
+[Unit]
+Description=Mbiling : sauvegarde des bases (toutes les heures)
+
+[Service]
+Type=oneshot
+ExecStart=@DOSSIER@/sauvegarde/sauvegarder.sh bases
+Nice=10
+IOSchedulingClass=idle

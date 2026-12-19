@@ -1553,6 +1553,7 @@ export const frOverrides = {
     },
     about: { updates: 'Mises à jour', channel: frUpdateChannel },
     config: {
+      managedByAdmin: 'Imposé par l’administrateur Mbiling',
       minimizeToTrayTitle: 'Réduire dans la barre d’état',
       minimizeToTrayDesc:
         'Réduire les fenêtres ou fermer la fenêtre principale les masque dans la zone de notification (barre des menus sur macOS) et Mbiling continue de s’exécuter. Utilisez Quitter Mbiling dans le menu de la zone de notification ou Cmd+Q pour quitter. Désactivé par défaut ; s’applique uniquement à cet appareil.',

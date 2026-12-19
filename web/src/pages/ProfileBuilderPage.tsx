@@ -31,11 +31,11 @@ const PROFILE_NAME_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 type StepId = "identity" | "model" | "skills" | "mcp" | "review";
 
 const STEPS: { id: StepId; label: string }[] = [
-  { id: "identity", label: "Identity" },
-  { id: "model", label: "Model" },
-  { id: "skills", label: "Skills" },
-  { id: "mcp", label: "MCPs" },
-  { id: "review", label: "Review" },
+  { id: "identity", label: "Identité" },
+  { id: "model", label: "Modèle" },
+  { id: "skills", label: "Compétences" },
+  { id: "mcp", label: "Connecteurs MCP" },
+  { id: "review", label: "Récapitulatif" },
 ];
 
 interface ModelChoice {
@@ -176,7 +176,7 @@ export default function ProfileBuilderPage() {
       entry = buildMcpServerCreate(mcpDraft);
     } catch (error) {
       showToast(
-        error instanceof Error ? error.message : "Invalid MCP server",
+        error instanceof Error ? error.message : "Connecteur MCP invalide : vérifiez le nom et l'adresse.",
         "error",
       );
       return;
@@ -244,7 +244,7 @@ export default function ProfileBuilderPage() {
   const handleCreate = async () => {
     const n = name.trim();
     if (!PROFILE_NAME_RE.test(n)) {
-      showToast("Invalid profile name (lowercase, digits, - and _)", "error");
+      showToast("Nom d'agent invalide : utilisez des minuscules, des chiffres, - et _.", "error");
       setStep("identity");
       return;
     }
@@ -265,13 +265,13 @@ export default function ProfileBuilderPage() {
       const pending = (res.hub_installs ?? []).filter((h) => h.pid).length;
       showToast(
         pending
-          ? `Profile "${n}" created — ${pending} hub skill${pending === 1 ? "" : "s"} installing`
-          : `Profile "${n}" created`,
+          ? `Agent « ${n} » créé : ${pending} compétence${pending === 1 ? "" : "s"} du catalogue en cours d'installation`
+          : `Agent « ${n} » créé`,
         "success",
       );
       navigate("/profiles");
     } catch (e) {
-      showToast(`Create failed: ${errorMessage(e)}`, "error");
+      showToast(`La création de l'agent a échoué : ${errorMessage(e)}`, "error");
     } finally {
       setCreating(false);
     }
@@ -283,14 +283,14 @@ export default function ProfileBuilderPage() {
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6 p-4">
       <div className="flex items-center justify-between">
-        <H2>New profile</H2>
+        <H2>Nouvel agent</H2>
         <Button ghost onClick={() => navigate("/profiles")}>
-          Cancel
+          Annuler
         </Button>
       </div>
 
       {/* Stepper */}
-      <div className="flex items-center gap-2 text-sm">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
         {STEPS.map((s, i) => (
           <button
             key={s.id}
@@ -317,7 +317,7 @@ export default function ProfileBuilderPage() {
           {step === "identity" && (
             <div className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="pb-name">Profile name</Label>
+                <Label htmlFor="pb-name">Nom de l'agent</Label>
                 <Input
                   id="pb-name"
                   placeholder="coder"
@@ -328,16 +328,16 @@ export default function ProfileBuilderPage() {
                 />
                 {name && !nameValid && (
                   <p className="text-xs text-destructive">
-                    Lowercase letters, digits, hyphens and underscores; must
-                    start with a letter or digit.
+                    Minuscules, chiffres, tirets et tirets bas uniquement ; le
+                    nom doit commencer par une lettre ou un chiffre.
                   </p>
                 )}
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="pb-desc">Description (optional)</Label>
+                <Label htmlFor="pb-desc">Description (facultative)</Label>
                 <Input
                   id="pb-desc"
-                  placeholder="What this agent profile is for"
+                  placeholder="À quoi sert cet agent"
                   value={description}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                     setDescription(e.target.value)
@@ -350,18 +350,18 @@ export default function ProfileBuilderPage() {
           {step === "model" && (
             <div className="space-y-3">
               <p className="text-sm text-muted-foreground">
-                Pick the model+provider for this profile. Skip to use the
-                default.
+                Choisissez le modèle et son fournisseur pour cet agent. Passez
+                cette étape pour garder le modèle par défaut.
               </p>
               <Input
-                placeholder="Filter models…"
+                placeholder="Filtrer les modèles…"
                 value={modelFilter}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                   setModelFilter(e.target.value)
                 }
               />
               {modelChoices === null ? (
-                <p className="text-sm text-muted-foreground">Loading models…</p>
+                <p className="text-sm text-muted-foreground">Chargement des modèles…</p>
               ) : (
                 <div className="max-h-72 space-y-1 overflow-y-auto">
                   <button
@@ -371,7 +371,7 @@ export default function ProfileBuilderPage() {
                       modelChoice === "" ? "bg-primary/10" : "hover:bg-muted",
                     )}
                   >
-                    Use default (set later)
+                    Modèle par défaut (à choisir plus tard)
                   </button>
                   {filteredModels.map((c) => {
                     const key = `${c.provider}\u0000${c.model}`;
@@ -402,16 +402,17 @@ export default function ProfileBuilderPage() {
                   checked={keepAll}
                   onCheckedChange={(v) => setKeepAll(Boolean(v))}
                 />
-                Start from the full default skill bundle (recommended)
+                Partir de toutes les compétences fournies (recommandé)
               </label>
               {!keepAll && (
                 <div className="space-y-2">
                   <p className="text-xs text-muted-foreground">
-                    Choose which built-in / optional skills to keep active.
-                    Unchecked skills are disabled in the new profile.
+                    Cochez les compétences intégrées ou facultatives à garder
+                    actives. Celles non cochées seront désactivées pour ce
+                    nouvel agent.
                   </p>
                   <Input
-                    placeholder="Filter skills…"
+                    placeholder="Filtrer les compétences…"
                     value={skillFilter}
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                       setSkillFilter(e.target.value)
@@ -419,7 +420,7 @@ export default function ProfileBuilderPage() {
                   />
                   {skills === null ? (
                     <p className="text-sm text-muted-foreground">
-                      Loading skills…
+                      Chargement des compétences…
                     </p>
                   ) : (
                     <div className="max-h-56 space-y-1 overflow-y-auto">
@@ -454,10 +455,10 @@ export default function ProfileBuilderPage() {
 
               {/* Skills hub */}
               <div className="space-y-2 border-t pt-4">
-                <Label>Add from the skills hub</Label>
+                <Label>Ajouter depuis le catalogue de compétences</Label>
                 <div className="flex gap-2">
                   <Input
-                    placeholder="Search the hub (e.g. linear, hyperliquid)…"
+                    placeholder="Rechercher dans le catalogue (ex. : linear, hyperliquid)…"
                     value={hubQuery}
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                       setHubQuery(e.target.value)
@@ -471,7 +472,7 @@ export default function ProfileBuilderPage() {
                     onClick={runHubSearch}
                     disabled={hubSearching}
                   >
-                    {hubSearching ? "Searching…" : "Search"}
+                    {hubSearching ? "Recherche…" : "Rechercher"}
                   </Button>
                 </div>
                 {hubResults.length > 0 && (
@@ -493,7 +494,7 @@ export default function ProfileBuilderPage() {
                           )}
                         </span>
                         <Button size="sm" ghost onClick={() => addHubSkill(r)}>
-                          Add
+                          Ajouter
                         </Button>
                       </div>
                     ))}
@@ -507,7 +508,7 @@ export default function ProfileBuilderPage() {
                         <button
                           className="ml-1 text-xs"
                           onClick={() => removeHubSkill(r.identifier)}
-                          aria-label={`Remove ${r.name}`}
+                          aria-label={`Retirer ${r.name}`}
                         >
                           ×
                         </button>
@@ -524,30 +525,30 @@ export default function ProfileBuilderPage() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1">
                   <h3 className="font-expanded text-base font-bold tracking-[0.04em]">
-                    MCP servers
+                    Connecteurs MCP
                   </h3>
                   <p className="text-sm text-muted-foreground">
-                    Add MCP servers to give this profile access to external
-                    tools and data.
+                    Ajoutez des connecteurs MCP pour donner à cet agent l'accès
+                    à des outils et des données externes.
                   </p>
                 </div>
                 <span
                   className="text-xs text-muted-foreground"
                   aria-live="polite"
                 >
-                  {mcpServers.length} configured
+                  {mcpServers.length} configuré{mcpServers.length > 1 ? "s" : ""}
                 </span>
               </div>
 
-              <div className="space-y-4 border border-border bg-background/20 p-4 md:p-5">
-                <h4 className="font-medium">Add server</h4>
+              <div className="mb-card space-y-4 p-4 md:p-5">
+                <h4 className="font-medium">Ajouter un connecteur</h4>
 
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="grid gap-1.5">
-                    <Label htmlFor="pb-mcp-name">Server name</Label>
+                    <Label htmlFor="pb-mcp-name">Nom du connecteur</Label>
                     <Input
                       id="pb-mcp-name"
-                      placeholder="Enter server name"
+                      placeholder="ex. : github"
                       value={mcpDraft.name}
                       onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                         setMcpDraft({ ...mcpDraft, name: e.target.value })
@@ -555,11 +556,11 @@ export default function ProfileBuilderPage() {
                     />
                   </div>
                   <div className="grid gap-1.5">
-                    <Label>Transport</Label>
+                    <Label>Mode de connexion</Label>
                     <div
                       className="grid grid-cols-2 border border-border bg-background/30 p-0.5"
                       role="group"
-                      aria-label="MCP transport"
+                      aria-label="Mode de connexion MCP"
                     >
                       {(
                         [
@@ -600,16 +601,16 @@ export default function ProfileBuilderPage() {
                       />
                     </div>
                     <div className="grid gap-1.5">
-                      <Label>Authentication</Label>
+                      <Label>Authentification</Label>
                       <div
                         className="grid grid-cols-3 border border-border bg-background/30 p-0.5 md:max-w-md"
                         role="group"
-                        aria-label="HTTP authentication"
+                        aria-label="Authentification HTTP"
                       >
                         {(
                           [
-                            ["none", "None"],
-                            ["header", "Bearer token"],
+                            ["none", "Aucune"],
+                            ["header", "Jeton Bearer"],
                             ["oauth", "OAuth"],
                           ] as const
                         ).map(([value, label]) => (
@@ -633,13 +634,13 @@ export default function ProfileBuilderPage() {
                     {mcpDraft.httpAuth === "header" && (
                       <div className="grid gap-1.5">
                         <Label htmlFor="pb-mcp-bearer-token">
-                          Bearer token
+                          Jeton Bearer
                         </Label>
                         <Input
                           id="pb-mcp-bearer-token"
                           type="password"
                           autoComplete="new-password"
-                          placeholder="Token or Bearer token"
+                          placeholder="Jeton (avec ou sans « Bearer »)"
                           value={mcpDraft.bearerToken}
                           onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                             setMcpDraft({
@@ -649,15 +650,16 @@ export default function ProfileBuilderPage() {
                           }
                         />
                         <p className="text-xs text-muted-foreground">
-                          Stored in the new profile&apos;s .env; config.yaml
-                          keeps only an environment-variable reference.
+                          Enregistré dans le fichier .env du nouvel agent ;
+                          config.yaml ne garde qu&apos;une référence à ce secret.
                         </p>
                       </div>
                     )}
                     {mcpDraft.httpAuth === "oauth" && (
                       <p className="text-xs text-muted-foreground">
-                        After creating the profile, open its MCP page and use
-                        Authenticate to complete OAuth.
+                        Une fois l&apos;agent créé, ouvrez sa page des
+                        connecteurs MCP et lancez l&apos;authentification pour
+                        terminer la connexion OAuth.
                       </p>
                     )}
                   </>
@@ -665,7 +667,7 @@ export default function ProfileBuilderPage() {
                   <>
                     <div className="grid gap-4 md:grid-cols-2">
                       <div className="grid gap-1.5">
-                        <Label htmlFor="pb-mcp-command">Command</Label>
+                        <Label htmlFor="pb-mcp-command">Commande</Label>
                         <Input
                           id="pb-mcp-command"
                           placeholder="npx"
@@ -692,7 +694,7 @@ export default function ProfileBuilderPage() {
                     </div>
                     <div className="grid gap-1.5">
                       <Label htmlFor="pb-mcp-env">
-                        Environment (KEY=VALUE per line)
+                        Variables d&apos;environnement (une ligne CLÉ=VALEUR)
                       </Label>
                       <textarea
                         id="pb-mcp-env"
@@ -708,7 +710,7 @@ export default function ProfileBuilderPage() {
                 )}
 
                 <div className="flex justify-end">
-                  <Button onClick={addMcpDraft}>Add server</Button>
+                  <Button onClick={addMcpDraft}>Ajouter le connecteur</Button>
                 </div>
               </div>
 
@@ -717,7 +719,7 @@ export default function ProfileBuilderPage() {
                   {mcpServers.map((s) => (
                     <div
                       key={s.name}
-                      className="flex items-center justify-between gap-4 border border-border bg-muted/40 p-4 text-sm"
+                      className="mb-card flex items-center justify-between gap-4 p-4 text-sm"
                     >
                       <span className="min-w-0">
                         <span className="flex flex-wrap items-center gap-2">
@@ -727,7 +729,7 @@ export default function ProfileBuilderPage() {
                           </Badge>
                           {s.auth && (
                             <Badge tone="outline">
-                              auth: {s.auth === "header" ? "bearer" : s.auth}
+                              authentification : {s.auth === "header" ? "jeton Bearer" : s.auth}
                             </Badge>
                           )}
                         </span>
@@ -742,7 +744,7 @@ export default function ProfileBuilderPage() {
                         className="shrink-0"
                         onClick={() => removeMcp(s.name)}
                       >
-                        Remove
+                        Retirer
                       </Button>
                     </div>
                   ))}
@@ -752,41 +754,41 @@ export default function ProfileBuilderPage() {
           )}
           {step === "review" && (
             <div className="space-y-3 text-sm">
-              <ReviewRow label="Name" value={name.trim() || "—"} />
+              <ReviewRow label="Nom" value={name.trim() || "—"} />
               <ReviewRow
                 label="Description"
                 value={description.trim() || "—"}
               />
               <ReviewRow
-                label="Model"
-                value={pickedModel ? pickedModel.label : "Default (set later)"}
+                label="Modèle"
+                value={pickedModel ? pickedModel.label : "Par défaut (à choisir plus tard)"}
               />
               <ReviewRow
-                label="Skills"
+                label="Compétences"
                 value={
                   keepAll
-                    ? "Full default bundle"
-                    : `${keptSkills.size} built-in/optional kept` +
-                      (hubSkills.length ? ` + ${hubSkills.length} hub` : "")
+                    ? "Toutes les compétences fournies"
+                    : `${keptSkills.size} intégrée${keptSkills.size > 1 ? "s" : ""} ou facultative${keptSkills.size > 1 ? "s" : ""} gardée${keptSkills.size > 1 ? "s" : ""}` +
+                      (hubSkills.length ? ` + ${hubSkills.length} du catalogue` : "")
                 }
               />
               {!keepAll && hubSkills.length > 0 && (
-                <p className="pl-24 text-xs text-muted-foreground">
-                  Hub: {hubSkills.map((s) => s.name).join(", ")}
+                <p className="pl-[10.75rem] text-xs text-muted-foreground">
+                  Catalogue : {hubSkills.map((s) => s.name).join(", ")}
                 </p>
               )}
               {keepAll && hubSkills.length > 0 && (
                 <ReviewRow
-                  label="Hub skills"
+                  label="Compétences du catalogue"
                   value={hubSkills.map((s) => s.name).join(", ")}
                 />
               )}
               <ReviewRow
-                label="MCP servers"
+                label="Connecteurs MCP"
                 value={
                   mcpServers.length
                     ? mcpServers.map((s) => s.name).join(", ")
-                    : "None"
+                    : "Aucun"
                 }
               />
             </div>
@@ -801,11 +803,11 @@ export default function ProfileBuilderPage() {
           disabled={stepIndex === 0}
           onClick={() => setStep(STEPS[Math.max(0, stepIndex - 1)].id)}
         >
-          Back
+          Précédent
         </Button>
         {step === "review" ? (
           <Button onClick={handleCreate} disabled={creating || !nameValid}>
-            {creating ? "Creating…" : "Create profile"}
+            {creating ? "Création…" : "Créer l'agent"}
           </Button>
         ) : (
           <Button
@@ -814,7 +816,7 @@ export default function ProfileBuilderPage() {
               setStep(STEPS[Math.min(STEPS.length - 1, stepIndex + 1)].id)
             }
           >
-            Next
+            Suivant
           </Button>
         )}
       </div>
@@ -827,7 +829,7 @@ export default function ProfileBuilderPage() {
 function ReviewRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex gap-3">
-      <span className="w-24 shrink-0 text-muted-foreground">{label}</span>
+      <span className="w-40 shrink-0 text-muted-foreground">{label}</span>
       <span className="flex-1 break-words">{value}</span>
     </div>
   );

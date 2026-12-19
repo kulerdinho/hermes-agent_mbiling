@@ -76,6 +76,8 @@ def test_classifier_maps_transport_failure_to_provider_error():
         jwt.DecodeError("Not enough segments"),
         jwt.PyJWKSetError("The JWK Set did not contain any keys"),
         jwt.InvalidTokenError("bad"),
+        # Mbiling (1e.2) : clés publiées, mais aucune pour ce « kid » (jeton forgé) → 401, pas 503.
+        jwt.PyJWKClientError('Unable to find a signing key that matches: "faux"'),
     ],
 )
 def test_classifier_maps_unverifiable_token_to_invalid_code(exc):

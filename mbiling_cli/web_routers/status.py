@@ -514,7 +514,11 @@ async def _webapp_caller_signed_out(request: Request) -> bool:
     session the gate would accept. ``/api/status`` is public, so the gate never verified one."""
     from mbiling_cli.web_server import _require_token
     from mbiling_cli.web_server_surface import surface
-    if request is None or surface(request.app.state) != "webapp" \
+    # Mbiling Cloud (1a.3): a cell (MBILING_ORGANISATION set) serves its dashboard on the public
+    # domain and our orchestrator only reads the status code, so a signed-out caller gets the same
+    # trimmed body as on the Webapp (no profile names, install id or host figures).
+    cellule_mbiling = bool(os.environ.get("MBILING_ORGANISATION"))
+    if request is None or (surface(request.app.state) != "webapp" and not cellule_mbiling) \
             or not getattr(request.app.state, "auth_required", False):
         return False
     if getattr(request.state, "session", None) is None:
@@ -688,6 +692,21 @@ def get_system_stats():  # sync: FastAPI runs it on a worker (psutil.cpu_percent
             info["load_avg"] = list(os.getloadavg())
         except (OSError, AttributeError):
             pass
+
+    # Mbiling cloud cell: the organisation's own capacity and use, never the server's or other
+    # organisations' (no host name, kernel, load or machine uptime).
+    from mbiling_cli.cellule_ressources import ressources_cellule
+
+    try:
+        cellule = ressources_cellule(get_process_mbiling_home())
+    except Exception:  # health: allow BLE001 -- keep the page alive on an odd cgroup
+        _log.debug("cell resources unavailable", exc_info=True)
+        cellule = None
+    if cellule:
+        for host_only in ("hostname", "load_avg", "os", "os_release", "os_version", "platform", "arch",
+                          "python_version", "python_impl", "process"):
+            info.pop(host_only, None)
+        info.update(cellule)
 
     return info
 

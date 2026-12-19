@@ -306,8 +306,9 @@ def mount_spa(application: FastAPI):
 
 # Built-in themes — label + description only; colors live in web/src/themes/presets.ts.
 _BUILTIN_DASHBOARD_THEMES = [
-    {"name": "default",       "label": "Mbiling Teal",         "description": "Classic dark teal — the canonical Mbiling look"},
-    {"name": "default-large", "label": "Mbiling Teal (Large)", "description": "Mbiling Teal with bigger fonts and roomier spacing"},
+    {"name": "default",        "label": "Mbiling",                "description": "Sombre et chaleureux, accent or Mbiling"},
+    {"name": "mbiling-clair",  "label": "Mbiling clair",          "description": "La même interface, en clair"},
+    {"name": "default-large",  "label": "Mbiling (grand)",        "description": "Mbiling, texte plus grand et plus aéré"},
     {"name": "nous-blue",     "label": "Nous Blue",           "description": "Light mode — vivid Nous-blue accents on cream canvas"},
     {"name": "midnight",      "label": "Midnight",            "description": "Deep blue-violet with cool accents"},
     {"name": "ember",     "label": "Ember",          "description": "Warm crimson and bronze — forge vibes"},

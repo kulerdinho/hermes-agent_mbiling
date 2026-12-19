@@ -190,9 +190,9 @@ export function cronSchedulerStaleAgeS(
   return stale;
 }
 
-/** "7h ago"-style label for an elapsed duration in seconds (no clock read, so it renders pure). */
+/** "il y a 7 h"-style label for an elapsed duration in seconds (no clock read, so it renders pure). */
 export function cronAgoLabel(seconds: number): string {
-  if (seconds < 3600) return `${Math.max(1, Math.floor(seconds / 60))}m ago`;
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
-  return `${Math.floor(seconds / 86400)}d ago`;
+  if (seconds < 3600) return `il y a ${Math.max(1, Math.floor(seconds / 60))} min`;
+  if (seconds < 86400) return `il y a ${Math.floor(seconds / 3600)} h`;
+  return `il y a ${Math.floor(seconds / 86400)} j`;
 }

@@ -13,7 +13,7 @@ export function PlatformsCard({ platforms }: PlatformsCardProps) {
   > = {
     connected: { tone: "success", label: t.status.connected },
     disconnected: { tone: "warning", label: t.status.disconnected },
-    disabled: { tone: "outline", label: t.status.disabled ?? "Disabled" },
+    disabled: { tone: "outline", label: t.status.disabled ?? "Désactivée" },
     fatal: { tone: "destructive", label: t.status.error },
   };
 
@@ -46,7 +46,7 @@ export function PlatformsCard({ platforms }: PlatformsCardProps) {
           return (
             <div
               key={name}
-              className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border border-border p-3 w-full"
+              className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-lg border border-border bg-raised p-3 w-full"
             >
               <div className="flex items-center gap-3 min-w-0 w-full">
                 <IconComponent

@@ -52,7 +52,10 @@ def main() -> int:
     env["MBILING_JETON_APPAREIL_PC_TEST_1"] = secrets.token_urlsafe(32)
     env["MBILING_JETON_APPAREIL"] = env["MBILING_JETON_APPAREIL_PC_TEST_1"]
     env["MBILING_RELAIS_CONFIG"] = str(travail / "relais.yaml")
-    shutil.copy(RACINE / "mbiling_cloud/relais/config.exemple.yaml", travail / "relais.yaml")
+    # Le registre des appareils va dans le dossier de l'essai, pas dans /srv (non inscriptible en CI).
+    relais_conf = (RACINE / "mbiling_cloud/relais/config.exemple.yaml").read_text(encoding="utf-8")
+    relais_conf = relais_conf.replace("/srv/mbiling/relais/appareils.json", str(travail / "appareils.json").replace("\\", "/"))
+    (travail / "relais.yaml").write_text(relais_conf, encoding="utf-8")
     conf = json.loads((RACINE / "mbiling_mains_client/config.exemple.json").read_text(encoding="utf-8"))
     conf["relais_url"] = f"ws://127.0.0.1:{PORT}/mains"
     conf["politique"]["dossiers_autorises"] = [str(dossier)]

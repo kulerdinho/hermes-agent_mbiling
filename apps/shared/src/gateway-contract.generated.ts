@@ -1551,6 +1551,7 @@ export interface RoomLinkEndpoint {
 export interface GroupsListParams {
   profile?: string | null
   include_disbanded?: boolean | null
+  archived?: 'include' | 'exclude' | 'only' | null
   limit?: number | null
   offset?: number | null
 }
@@ -1570,6 +1571,7 @@ export interface Room {
   updated_at: number
   idempotent?: boolean
   disbanded_at?: number | null
+  archived_at?: number | null
   latest_seq?: number | null
   adopted?: boolean | null
   claim_event?: RoomEvent | null
@@ -1687,6 +1689,14 @@ export interface GroupsRenameParams {
   name: string
 }
 export interface GroupsRenameResult {
+  room: Room
+}
+export interface GroupsArchiveParams {
+  profile?: string | null
+  room_id: string
+  archived?: boolean | null
+}
+export interface GroupsArchiveResult {
   room: Room
 }
 export interface GroupsContextParams {
@@ -6199,6 +6209,8 @@ export interface RpcMethods {
   'gateway.capabilities': { params: PingParams; result: GatewayCapabilitiesResult }
   /** Resolve one exact pending approval raised by a local or peer room member. */
   'groups.approve': { params: GroupsApproveParams; result: GroupsApproveResult }
+  /** Archive (out of the default viewer list, history kept) or unarchive one hosted room. */
+  'groups.archive': { params: GroupsArchiveParams; result: GroupsArchiveResult }
   /** Read one committed attachment for a live room viewer. */
   'groups.attachment.download': { params: GroupsAttachmentDownloadParams; result: RoomAttachmentBytes }
   /** Store one attachment for a later groups.send manifest (idempotent per upload_id). */
@@ -6660,6 +6672,7 @@ export const RPC_METHODS = [
   'free_tier.status',
   'gateway.capabilities',
   'groups.approve',
+  'groups.archive',
   'groups.attachment.download',
   'groups.attachment.upload',
   'groups.capabilities',

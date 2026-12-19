@@ -279,8 +279,15 @@ def _release_permission_mode_dependents(session_key: str) -> None:
         logger.debug("Failed to release permission-mode dependent resources for %s", session_key, exc_info=True)
 
 
+def yolo_locked() -> bool:
+    """True when the administrator pins ``approvals.mode`` (managed scope): the session ``/yolo``
+    toggle would otherwise skip the very approvals the pin imposes."""
+    from mbiling_cli.managed_scope import is_key_managed
+    return is_key_managed("approvals.mode")
+
+
 def _set_session_yolo(session_key: str, enabled: bool) -> None:
-    if not session_key:
+    if not session_key or (enabled and yolo_locked()):
         return
     with _lock:
         (_session_yolo.add if enabled else _session_yolo.discard)(session_key)
@@ -324,7 +331,7 @@ def clear_session(session_key: str) -> None:
 
 def is_session_yolo_enabled(session_key: str) -> bool:
     """Return True when YOLO bypass is enabled for a specific session."""
-    if not session_key:
+    if not session_key or yolo_locked():
         return False
     with _lock:
         return session_key in _session_yolo

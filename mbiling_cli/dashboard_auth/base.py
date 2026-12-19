@@ -82,6 +82,11 @@ def classify_jwks_lookup_error(exc: BaseException) -> Exception:
         return ProviderError(f"JWKS lookup failed: {exc}")
     if isinstance(exc, (jwt.DecodeError, jwt.PyJWKSetError)):
         return InvalidCodeError(f"token not verifiable by this provider: {exc}")
+    # Mbiling (1e.2): the JWKS was fetched fine but has no key for this ``kid`` (forged or foreign
+    # token). PyJWKClient reports it as a plain PyJWKClientError; it is a bad token (401), not an
+    # outage (503) — otherwise anyone sending junk makes the service look down.
+    if isinstance(exc, jwt.PyJWKClientError) and "Unable to find a signing key" in str(exc):
+        return InvalidCodeError(f"token not verifiable by this provider: {exc}")
     if isinstance(exc, jwt.PyJWKClientError):
         return ProviderError(f"JWKS lookup failed: {exc}")
     if isinstance(exc, jwt.InvalidTokenError):

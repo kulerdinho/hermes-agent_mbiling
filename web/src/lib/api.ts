@@ -410,6 +410,8 @@ export interface SessionQueryOptions {
   source?: string | null;
   sources?: string[];
   excludeSources?: string[];
+  /** Archived conversations: left out by default (server ``archived=exclude``). */
+  archived?: "exclude" | "only" | "include";
 }
 
 function normalizeSessionQueryOptions(
@@ -435,6 +437,7 @@ function appendSessionFilters(url: string, options: SessionQueryOptions): string
   if (options.excludeSources && options.excludeSources.length > 0) {
     next = appendQueryParam(next, "exclude_sources", options.excludeSources.join(","));
   }
+  next = appendQueryParam(next, "archived", options.archived);
   return appendProfileParam(next, options.profile);
 }
 
@@ -535,6 +538,9 @@ export const api = {
     }),
   renameSession: (id: string, title: string, profile = getManagementProfile()) =>
     mutateSessionHttp<{ ok: boolean; title: string }>(id, "PATCH", { title }, profile),
+  /** Archive (out of the default list, messages kept) or bring back a conversation. */
+  archiveSession: (id: string, archived: boolean, profile = getManagementProfile()) =>
+    mutateSessionHttp<{ ok: boolean }>(id, "PATCH", { archived }, profile),
   getSessionStats: (profile = getManagementProfile()) =>
     fetchJSON<SessionStoreStats>(appendProfileParam("/api/sessions/stats", profile)),
   exportSessionUrl: (id: string, profile = getManagementProfile()) =>
@@ -1164,6 +1170,15 @@ export const api = {
       },
     ),
 
+  // The signed-in account's UI preferences on the cell, shared with Mbiling Desktop and mobile.
+  getUiPreferences: () =>
+    fetchJSON<{ exists: boolean; revision: number; values: Record<string, string> }>("/api/ui-preferences"),
+  setUiPreferences: (values: Record<string, string | null>) =>
+    fetchJSON<{ exists: boolean; revision: number; values: Record<string, string> }>("/api/ui-preferences", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ values }),
+    }),
   // Dashboard themes
   getThemes: () =>
     fetchJSON<DashboardThemesResponse>("/api/dashboard/themes"),
@@ -1898,14 +1913,17 @@ export interface UpdateCheckResponse {
 }
 
 export interface SystemStats {
-  os: string;
-  os_release: string;
-  os_version: string;
-  platform: string;
-  arch: string;
-  hostname: string;
-  python_version: string;
-  python_impl: string;
+  /** Mbiling cloud cell: the organisation's own capacity and use; host fields are then absent. */
+  cellule?: boolean;
+  organisation?: string;
+  os?: string;
+  os_release?: string;
+  os_version?: string;
+  platform?: string;
+  arch?: string;
+  hostname?: string;
+  python_version?: string;
+  python_impl?: string;
   mbiling_version: string;
   cpu_count: number | null;
   psutil: boolean;
@@ -1913,7 +1931,7 @@ export interface SystemStats {
   load_avg?: number[];
   uptime_seconds?: number;
   memory?: { total: number; available: number; used: number; percent: number };
-  disk?: { total: number; used: number; free: number; percent: number };
+  disk?: { total: number | null; used: number; free: number | null; percent: number | null };
   process?: { pid: number; rss: number; create_time: number; num_threads: number };
 }
 

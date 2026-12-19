@@ -74,16 +74,16 @@ import { installedHubEntry } from "@/lib/skill-hub-installed";
 const CATEGORY_LABELS: Record<string, string> = {
   mlops: "MLOps",
   "mlops/cloud": "MLOps / Cloud",
-  "mlops/evaluation": "MLOps / Evaluation",
-  "mlops/inference": "MLOps / Inference",
-  "mlops/models": "MLOps / Models",
-  "mlops/training": "MLOps / Training",
-  "mlops/vector-databases": "MLOps / Vector DBs",
+  "mlops/evaluation": "MLOps / Évaluation",
+  "mlops/inference": "MLOps / Inférence",
+  "mlops/models": "MLOps / Modèles",
+  "mlops/training": "MLOps / Entraînement",
+  "mlops/vector-databases": "MLOps / Bases vectorielles",
   mcp: "MCP",
   "red-teaming": "Red Teaming",
   ocr: "OCR",
   p5js: "p5.js",
-  ai: "AI",
+  ai: "IA",
   ux: "UX",
   ui: "UI",
 };
@@ -259,7 +259,7 @@ export default function SkillsPage() {
   }, []);
   const handleEditorSaved = useCallback(
     (skillName: string) => {
-      showToast(`${skillName} saved ✓`, "success");
+      showToast(`Compétence ${skillName} enregistrée`, "success");
       // Reload the list so a newly created skill (or an edited description)
       // shows up immediately.
       api
@@ -405,7 +405,7 @@ export default function SkillsPage() {
       <div className="flex flex-col sm:flex-row sm:items-start gap-4">
         <aside aria-label={t.skills.title} className="sm:w-56 sm:shrink-0">
           <div className="sm:sticky sm:top-0">
-            <div className="flex flex-col rounded-none border border-border bg-muted/20">
+            <div className="mb-card flex flex-col overflow-hidden">
               <div className="hidden sm:flex items-center gap-2 px-3 py-2 border-b border-border">
                 <Filter className="h-3 w-3 text-text-tertiary" />
                 <span className="font-mondwest text-display text-xs tracking-[0.12em] text-text-secondary">
@@ -435,7 +435,7 @@ export default function SkillsPage() {
                 />
                 <PanelItem
                   icon={Search}
-                  label="Browse hub"
+                  label="Catalogue"
                   active={view === "hub"}
                   onClick={() => {
                     setView("hub");
@@ -462,7 +462,7 @@ export default function SkillsPage() {
                             onClick={() =>
                               setActiveCategory(isActive ? null : key)
                             }
-                            className="rounded-none px-2 py-1 text-xs"
+                            className="rounded-md px-2 py-1 text-xs"
                           >
                             <span className="flex-1 truncate">{name}</span>
                             <span
@@ -486,7 +486,7 @@ export default function SkillsPage() {
 
         <div className="flex-1 min-w-0">
           {isSearching ? (
-            <Card className="rounded-none">
+            <Card>
               <CardHeader className="py-3 px-4">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-sm flex items-center gap-2">
@@ -526,7 +526,7 @@ export default function SkillsPage() {
             </Card>
           ) : view === "skills" ? (
             /* Skills list */
-            <Card className="rounded-none">
+            <Card>
               <CardHeader className="py-3 px-4">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-sm flex items-center gap-2">
@@ -550,7 +550,7 @@ export default function SkillsPage() {
                       onClick={openLearn}
                       prefix={<Sparkles />}
                     >
-                      Learn a skill
+                      Apprendre une compétence
                     </Button>
                     <Button
                       size="sm"
@@ -558,7 +558,7 @@ export default function SkillsPage() {
                       onClick={openCreateEditor}
                       prefix={<Plus />}
                     >
-                      New skill
+                      Nouvelle compétence
                     </Button>
                   </div>
                 </div>
@@ -602,7 +602,7 @@ export default function SkillsPage() {
             /* Toolsets grid */
             <>
               {filteredToolsets.length === 0 ? (
-                <Card className="rounded-none">
+                <Card>
                   <CardContent className="py-8 text-center text-sm text-muted-foreground">
                     {t.skills.noToolsetsMatch}
                   </CardContent>
@@ -614,7 +614,7 @@ export default function SkillsPage() {
                     const labelText = ts.label.trim() || ts.name;
 
                     return (
-                      <Card key={ts.name} className="relative rounded-none">
+                      <Card key={ts.name} className="relative">
                         <CardContent className="py-4">
                           <div className="flex items-start gap-3">
                             <TsIcon className="h-5 w-5 text-muted-foreground shrink-0 mt-0.5" />
@@ -636,7 +636,7 @@ export default function SkillsPage() {
                                 {ts.description}
                               </p>
                               {ts.enabled && !ts.configured && (
-                                <p className="text-xs text-amber-300 mb-2">
+                                <p className="text-xs text-[var(--mb-warn)] mb-2">
                                   {t.skills.setupNeeded}
                                 </p>
                               )}
@@ -670,7 +670,7 @@ export default function SkillsPage() {
                                   onClick={() => setConfigToolset(ts)}
                                   prefix={<Wrench />}
                                 >
-                                  Configure
+                                  Configurer
                                 </Button>
                               </div>
                             </div>
@@ -705,20 +705,21 @@ export default function SkillsPage() {
       <Dialog open={learnOpen} onOpenChange={setLearnOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>Learn a skill</DialogTitle>
+            <DialogTitle>Apprendre une compétence</DialogTitle>
             <DialogDescription>
-              Point Mbiling at anything and it will distill a reusable skill —
-              following the house authoring standards. Fill in any combination
-              below; the agent gathers the sources and writes the skill in chat.
+              Indiquez une source à Mbiling : il en tire une compétence
+              réutilisable, selon les règles de rédaction maison. Remplissez un
+              ou plusieurs champs ; l'agent rassemble les sources et rédige la
+              compétence dans la conversation.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 py-2">
             <div className="grid gap-1.5">
               <label className="text-xs font-medium text-muted-foreground">
-                Local file or directory
+                Fichier ou dossier local
               </label>
               <Input
-                placeholder="~/projects/some-sdk  (read with read_file / search_files)"
+                placeholder="~/projects/some-sdk  (lu avec read_file / search_files)"
                 value={learnDir}
                 onChange={(e) => setLearnDir(e.target.value)}
               />
@@ -728,19 +729,19 @@ export default function SkillsPage() {
                 URL
               </label>
               <Input
-                placeholder="https://docs.example.com/api  (fetched with web_extract)"
+                placeholder="https://docs.example.com/api  (récupéré avec web_extract)"
                 value={learnUrl}
                 onChange={(e) => setLearnUrl(e.target.value)}
               />
             </div>
             <div className="grid gap-1.5">
               <label className="text-xs font-medium text-muted-foreground">
-                Anything else — describe the workflow, paste notes, or say
-                "what we just did"
+                Autre chose : décrivez la démarche, collez des notes ou écrivez
+                « ce que nous venons de faire »
               </label>
               <textarea
                 className="min-h-[90px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                placeholder="e.g. how I file an expense report: open the portal, …"
+                placeholder="ex. : comment je déclare une note de frais : ouvrir le portail, …"
                 value={learnText}
                 onChange={(e) => setLearnText(e.target.value)}
               />
@@ -748,14 +749,14 @@ export default function SkillsPage() {
           </div>
           <div className="flex justify-end gap-2 pt-1">
             <Button ghost onClick={() => setLearnOpen(false)}>
-              Cancel
+              Annuler
             </Button>
             <Button
               onClick={submitLearn}
               prefix={<Sparkles />}
               disabled={!learnDir.trim() && !learnUrl.trim() && !learnText.trim()}
             >
-              Learn it
+              Lancer l'apprentissage
             </Button>
           </div>
         </DialogContent>
@@ -799,8 +800,8 @@ function SkillRow({
         ghost
         size="icon"
         className="shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 hover:text-foreground"
-        title="Edit SKILL.md"
-        aria-label={`Edit ${skill.name}`}
+        title="Modifier SKILL.md"
+        aria-label={`Modifier ${skill.name}`}
         onClick={onEdit}
       >
         <Pencil />
@@ -815,8 +816,8 @@ function PanelItem({ active, icon: Icon, label, onClick }: PanelItemProps) {
       active={active}
       onClick={onClick}
       className={cn(
-        "rounded-none whitespace-nowrap px-2.5 py-1.5",
-        "font-mondwest text-[0.7rem] tracking-[0.08em] uppercase",
+        "rounded-md whitespace-nowrap px-2.5 py-1.5",
+        "text-xs",
         active && "bg-foreground/90 text-background hover:text-background",
       )}
     >
@@ -852,13 +853,13 @@ function trustVisual(level: string): {
 } {
   switch (level) {
     case "trusted":
-      return { tone: "success", label: "trusted" };
+      return { tone: "success", label: "de confiance" };
     case "builtin":
-      return { tone: "secondary", label: "builtin" };
+      return { tone: "secondary", label: "intégrée" };
     case "community":
-      return { tone: "warning", label: "community" };
+      return { tone: "warning", label: "communauté" };
     default:
-      return { tone: "outline", label: level || "unknown" };
+      return { tone: "outline", label: level || "inconnue" };
   }
 }
 
@@ -870,11 +871,11 @@ function verdictVisual(verdict: string): {
 } {
   switch (verdict) {
     case "safe":
-      return { tone: "success", Icon: ShieldCheck, label: "Safe" };
+      return { tone: "success", Icon: ShieldCheck, label: "Sûre" };
     case "caution":
-      return { tone: "warning", Icon: ShieldAlert, label: "Caution" };
+      return { tone: "warning", Icon: ShieldAlert, label: "Prudence" };
     case "dangerous":
-      return { tone: "destructive", Icon: ShieldAlert, label: "Dangerous" };
+      return { tone: "destructive", Icon: ShieldAlert, label: "Dangereuse" };
     default:
       return { tone: "warning", Icon: ShieldQuestion, label: verdict };
   }
@@ -885,6 +886,13 @@ const SEVERITY_TONE: Record<string, "destructive" | "warning" | "secondary" | "o
   high: "destructive",
   medium: "warning",
   low: "secondary",
+};
+
+const SEVERITY_LABEL: Record<string, string> = {
+  critical: "critique",
+  high: "élevé",
+  medium: "moyen",
+  low: "faible",
 };
 
 function HubBrowser({
@@ -955,7 +963,7 @@ function HubBrowser({
       setTimedOut(r.timed_out || []);
       setInstalled((prev) => ({ ...prev, ...(r.installed || {}) }));
     } catch (e) {
-      showToast(`Hub search failed: ${errorMessage(e)}`, "error");
+      showToast(`La recherche dans le catalogue a échoué : ${errorMessage(e)}`, "error");
       setResults([]);
       setSourceCounts({});
       setTimedOut([]);
@@ -1000,13 +1008,13 @@ function HubBrowser({
     async (identifier: string) => {
       try {
         const res = await api.installSkillFromHub(identifier, profile);
-        showToast(`Installing ${identifier}…`, "success");
+        showToast(`Installation de ${identifier}…`, "success");
         setActionLog([]);
         setActionRunning(true);
         setAction(res.name);
         setDetail(null);
       } catch (e) {
-        showToast(`Install failed: ${errorMessage(e)}`, "error");
+        showToast(`L'installation a échoué : ${errorMessage(e)}`, "error");
       }
     },
     [showToast, profile],
@@ -1015,12 +1023,12 @@ function HubBrowser({
   const updateAll = useCallback(async () => {
     try {
       const res = await api.updateSkillsFromHub(profile);
-      showToast("Updating installed skills…", "success");
+      showToast("Mise à jour des compétences installées…", "success");
       setActionLog([]);
       setActionRunning(true);
       setAction(res.name);
     } catch (e) {
-      showToast(`Update failed: ${errorMessage(e)}`, "error");
+      showToast(`La mise à jour a échoué : ${errorMessage(e)}`, "error");
     }
   }, [showToast, profile]);
 
@@ -1034,14 +1042,14 @@ function HubBrowser({
   return (
     <div className="flex flex-col gap-3">
       {/* ── Search bar ── */}
-      <Card className="rounded-none">
+      <Card>
         <CardContent className="py-4 flex flex-col gap-3">
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
               <Input
                 className="h-8 pl-8 text-sm"
-                placeholder="Search the skill hub (GitHub, official, community)…"
+                placeholder="Rechercher dans le catalogue (GitHub, officiel, communauté)…"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => {
@@ -1055,7 +1063,7 @@ function HubBrowser({
               disabled={searching || !query.trim()}
               prefix={searching ? <Spinner /> : <Search className="h-3.5 w-3.5" />}
             >
-              Search
+              Rechercher
             </Button>
             <Button
               size="sm"
@@ -1063,7 +1071,7 @@ function HubBrowser({
               onClick={() => void updateAll()}
               prefix={<RefreshCw className="h-3.5 w-3.5" />}
             >
-              Update all
+              Tout mettre à jour
             </Button>
           </div>
 
@@ -1074,15 +1082,15 @@ function HubBrowser({
 
       {/* ── Install/update action log ── */}
       {action && (
-        <Card className="rounded-none">
+        <Card>
           <CardContent className="py-3">
             <div className="flex items-center gap-2 mb-2">
               <Download className="h-3.5 w-3.5 text-muted-foreground" />
               <span className="font-mono text-xs">{action}</span>
               {actionRunning ? (
-                <Badge tone="warning">running</Badge>
+                <Badge tone="warning">en cours</Badge>
               ) : (
-                <Badge tone="success">done</Badge>
+                <Badge tone="success">terminé</Badge>
               )}
               {!actionRunning && (
                 <Button
@@ -1090,14 +1098,14 @@ function HubBrowser({
                   size="xs"
                   className="ml-auto text-muted-foreground"
                   onClick={() => setAction(null)}
-                  aria-label="Dismiss"
+                  aria-label="Masquer"
                 >
                   <X className="h-3.5 w-3.5" />
                 </Button>
               )}
             </div>
             <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words bg-background/50 border border-border p-2 text-xs font-mono text-muted-foreground">
-              {actionLog.length ? actionLog.join("\n") : "Starting…"}
+              {actionLog.length ? actionLog.join("\n") : "Démarrage…"}
             </pre>
           </CardContent>
         </Card>
@@ -1114,11 +1122,11 @@ function HubBrowser({
             <div className="flex flex-col gap-2">
               <div className="flex items-center gap-2 px-1">
                 <Sparkles className="h-3.5 w-3.5 text-primary" />
-                <span className="font-mondwest text-display text-xs tracking-[0.12em] text-text-secondary uppercase">
-                  Featured skills
+                <span className="text-xs font-medium text-text-secondary">
+                  Compétences à la une
                 </span>
                 <span className="text-xs text-text-tertiary">
-                  from the Mbiling index — search above for thousands more
+                  issues de l'index Mbiling ; recherchez ci-dessus pour en trouver des milliers d'autres
                 </span>
               </div>
               {featured.map((r) => (
@@ -1132,10 +1140,11 @@ function HubBrowser({
               ))}
             </div>
           ) : (
-            <Card className="rounded-none">
-              <CardContent className="py-10 text-center text-sm text-muted-foreground">
-                Search the hub above to browse installable skills from the
-                connected sources.
+            <Card>
+              <CardContent className="flex flex-col items-center gap-2 py-10 text-center text-sm text-muted-foreground">
+                <Search className="h-6 w-6 text-[var(--mb-accent-text)]" />
+                Saisissez un mot-clé ci-dessus pour parcourir les compétences
+                installables depuis les sources connectées.
               </CardContent>
             </Card>
           )}
@@ -1159,9 +1168,10 @@ function HubBrowser({
             ms={searchMs}
           />
           {results.length === 0 ? (
-            <Card className="rounded-none">
+            <Card>
               <CardContent className="py-8 text-center text-sm text-muted-foreground">
-                No matching skills found in the hub.
+                Aucune compétence du catalogue ne correspond. Essayez un autre
+                mot-clé.
               </CardContent>
             </Card>
           ) : (
@@ -1202,13 +1212,13 @@ function ConnectedHubs({
 }) {
   if (loading) {
     return (
-      <p className="text-xs text-muted-foreground">Connecting to skill hubs…</p>
+      <p className="text-xs text-muted-foreground">Connexion aux catalogues de compétences…</p>
     );
   }
   if (sources.length === 0) {
     return (
       <p className="text-xs text-muted-foreground">
-        Results come from the same sources as{" "}
+        Les résultats viennent des mêmes sources que{" "}
         <span className="font-mono">mbiling skills search</span>.
       </p>
     );
@@ -1217,7 +1227,7 @@ function ConnectedHubs({
     <div className="flex flex-wrap items-center gap-1.5">
       <span className="flex items-center gap-1 text-xs text-text-tertiary">
         <Globe className="h-3 w-3" />
-        Connected hubs:
+        Catalogues connectés :
       </span>
       {sources.map((s) => {
         const down =
@@ -1230,14 +1240,14 @@ function ConnectedHubs({
             className={cn("text-xs", down && "opacity-60")}
             title={
               s.id === "github" && s.rate_limited
-                ? "GitHub API rate-limited — set GITHUB_TOKEN to raise the limit"
+                ? "Limite de requêtes GitHub atteinte : définissez GITHUB_TOKEN pour la relever"
                 : s.id === "mbiling-index" && s.available === false
-                  ? "Centralized index unavailable — falling back to live sources"
+                  ? "Index centralisé indisponible : recherche directe dans les sources"
                   : undefined
             }
           >
             {s.label}
-            {s.id === "github" && s.rate_limited ? " (rate-limited)" : ""}
+            {s.id === "github" && s.rate_limited ? " (limite atteinte)" : ""}
           </Badge>
         );
       })}
@@ -1261,7 +1271,7 @@ function SearchMeta({
   return (
     <div className="flex flex-wrap items-center gap-2 px-1 text-xs text-text-tertiary">
       <Badge tone="secondary" className="text-xs">
-        {count} result{count !== 1 ? "s" : ""}
+        {count} résultat{count !== 1 ? "s" : ""}
       </Badge>
       {ms != null && <span>{(ms / 1000).toFixed(1)}s</span>}
       {entries.length > 0 && (
@@ -1274,9 +1284,9 @@ function SearchMeta({
         </span>
       )}
       {timedOut.length > 0 && (
-        <span className="flex items-center gap-1 text-amber-400">
+        <span className="flex items-center gap-1 text-[var(--mb-warn)]">
           <AlertTriangle className="h-3 w-3" />
-          {timedOut.join(", ")} timed out
+          {timedOut.join(", ")} : délai dépassé
         </span>
       )}
     </div>
@@ -1297,13 +1307,13 @@ function HubResultCard({
 }) {
   const trust = trustVisual(result.trust_level);
   return (
-    <Card className="rounded-none transition-colors hover:bg-muted/30">
+    <Card className="transition-colors hover:bg-muted/30">
       <CardContent className="py-3 flex items-start gap-3">
         <button
           type="button"
           className="flex-1 min-w-0 text-left"
           onClick={onOpen}
-          aria-label={`Open ${result.name}`}
+          aria-label={`Ouvrir ${result.name}`}
         >
           <div className="flex flex-wrap items-center gap-2 mb-0.5">
             <span className="font-mono-ui text-sm hover:underline">
@@ -1317,7 +1327,7 @@ function HubResultCard({
             </Badge>
             {installed && (
               <Badge tone="success" className="text-xs">
-                installed
+                installée
               </Badge>
             )}
           </div>
@@ -1328,7 +1338,7 @@ function HubResultCard({
             {result.tags.slice(0, 5).map((tag) => (
               <span
                 key={tag}
-                className="text-[0.65rem] font-mono text-text-tertiary border border-border px-1 py-px"
+                className="text-xs font-mono text-text-tertiary border border-border rounded px-1 py-px"
               >
                 {tag}
               </span>
@@ -1345,11 +1355,11 @@ function HubResultCard({
             onClick={onOpen}
             prefix={<FileText className="h-3.5 w-3.5" />}
           >
-            Details
+            Détails
           </Button>
           {installed ? (
             <Button size="sm" ghost disabled prefix={<CheckCircle2 className="h-3.5 w-3.5" />}>
-              Installed
+              Installée
             </Button>
           ) : (
             <Button
@@ -1357,7 +1367,7 @@ function HubResultCard({
               onClick={onInstall}
               prefix={<Download className="h-3.5 w-3.5" />}
             >
-              Install
+              Installer
             </Button>
           )}
         </div>
@@ -1417,7 +1427,7 @@ function SkillDetailDialog({
 
   return (
     <Dialog open onOpenChange={(o: boolean) => !o && onClose()}>
-      <DialogContent className="max-w-3xl rounded-none">
+      <DialogContent className="max-w-3xl">
         <DialogHeader>
           <DialogTitle className="flex flex-wrap items-center gap-2 text-sm">
             <Package className="h-4 w-4" />
@@ -1430,13 +1440,13 @@ function SkillDetailDialog({
             </Badge>
             {installed && (
               <Badge tone="success" className="text-xs">
-                installed
+                installée
               </Badge>
             )}
           </DialogTitle>
           <DialogDescription className="sr-only">
-            Preview the SKILL.md source and run a security scan for {result.name}{" "}
-            before installing.
+            Lisez le fichier SKILL.md de {result.name} et lancez une analyse de
+            sécurité avant de l'installer.
           </DialogDescription>
         </DialogHeader>
 
@@ -1455,7 +1465,7 @@ function SkillDetailDialog({
             onClick={() => setTab("readme")}
             prefix={<FileText className="h-3.5 w-3.5" />}
           >
-            Read SKILL.md
+            Lire SKILL.md
           </Button>
           <Button
             size="sm"
@@ -1470,7 +1480,7 @@ function SkillDetailDialog({
               )
             }
           >
-            {scan ? "Re-scan" : "Security scan"}
+            {scan ? "Relancer l'analyse" : "Analyse de sécurité"}
           </Button>
           <div className="ml-auto flex items-center gap-3">
             {result.repo && (
@@ -1486,7 +1496,7 @@ function SkillDetailDialog({
             )}
             {installed ? (
               <Button size="sm" ghost disabled prefix={<CheckCircle2 className="h-3.5 w-3.5" />}>
-                Installed
+                Installée
               </Button>
             ) : (
               <Button
@@ -1494,7 +1504,7 @@ function SkillDetailDialog({
                 onClick={onInstall}
                 prefix={<Download className="h-3.5 w-3.5" />}
               >
-                Install
+                Installer
               </Button>
             )}
           </div>
@@ -1514,7 +1524,7 @@ function SkillDetailDialog({
                     {preview.tags.map((tag) => (
                       <span
                         key={tag}
-                        className="text-[0.65rem] font-mono text-text-tertiary border border-border px-1 py-px"
+                        className="text-xs font-mono text-text-tertiary border border-border rounded px-1 py-px"
                       >
                         {tag}
                       </span>
@@ -1524,18 +1534,19 @@ function SkillDetailDialog({
                 {preview.files.length > 0 && (
                   <div className="text-xs text-text-tertiary">
                     <span className="font-mondwest tracking-[0.1em] uppercase">
-                      Files:{" "}
+                      Fichiers :{" "}
                     </span>
                     <span className="font-mono">{preview.files.join("  ")}</span>
                   </div>
                 )}
                 <pre className="whitespace-pre-wrap break-words bg-background/50 border border-border p-3 text-xs font-mono text-text-secondary leading-relaxed">
-                  {(preview.skill_md || "").trim() || "(SKILL.md is empty)"}
+                  {(preview.skill_md || "").trim() || "(SKILL.md est vide)"}
                 </pre>
               </div>
             ) : (
               <p className="text-sm text-muted-foreground text-center py-10">
-                Couldn't load the skill source.
+                Impossible de charger le contenu de la compétence. Fermez puis
+                rouvrez la fiche pour réessayer.
               </p>
             )
           ) : (
@@ -1560,7 +1571,7 @@ function ScanPanel({
       <div className="flex flex-col items-center justify-center gap-2 py-12">
         <Loader2 className="h-6 w-6 animate-spin text-primary" />
         <span className="text-xs text-muted-foreground">
-          Fetching, quarantining, and scanning…
+          Téléchargement, mise en quarantaine et analyse…
         </span>
       </div>
     );
@@ -1568,8 +1579,8 @@ function ScanPanel({
   if (!scan) {
     return (
       <p className="text-sm text-muted-foreground text-center py-10">
-        Run a security scan to inspect this skill for risky patterns before
-        installing.
+        Lancez une analyse de sécurité pour repérer les instructions à risque
+        avant d'installer cette compétence.
       </p>
     );
   }
@@ -1583,35 +1594,36 @@ function ScanPanel({
         : "destructive";
   const policyLabel =
     scan.policy === "allow"
-      ? "Install allowed"
+      ? "Installation autorisée"
       : scan.policy === "ask"
-        ? "Needs confirmation"
-        : "Install blocked";
+        ? "Confirmation requise"
+        : "Installation bloquée";
 
   return (
     <div className="flex flex-col gap-3">
       {/* Verdict header */}
-      <div className="flex flex-wrap items-center gap-2 border border-border p-3">
+      <div className="mb-card flex flex-wrap items-center gap-2 p-3">
         <v.Icon
           className={cn(
             "h-6 w-6",
             scan.verdict === "safe"
-              ? "text-emerald-400"
+              ? "text-[var(--mb-ok)]"
               : scan.verdict === "dangerous"
-                ? "text-red-400"
-                : "text-amber-400",
+                ? "text-[var(--mb-danger)]"
+                : "text-[var(--mb-warn)]",
           )}
         />
         <div className="flex flex-col">
           <div className="flex items-center gap-2">
-            <span className="text-sm font-medium">Verdict: {v.label}</span>
+            <span className="text-sm font-medium">Verdict</span>
             <Badge tone={v.tone} className="text-xs">
-              {scan.verdict}
+              {v.label}
             </Badge>
           </div>
           <span className="text-xs text-text-tertiary">
-            {scan.trust_level} source · {scan.findings.length} finding
-            {scan.findings.length !== 1 ? "s" : ""}
+            Source {trustVisual(scan.trust_level).label} ·{" "}
+            {scan.findings.length} point{scan.findings.length !== 1 ? "s" : ""}{" "}
+            relevé{scan.findings.length !== 1 ? "s" : ""}
           </span>
         </div>
         <Badge tone={policyTone} className="ml-auto text-xs">
@@ -1626,14 +1638,14 @@ function ScanPanel({
           if (n === 0) return null;
           return (
             <Badge key={sev} tone={SEVERITY_TONE[sev]} className="text-xs">
-              {n} {sev}
+              {n} {SEVERITY_LABEL[sev]}
             </Badge>
           );
         })}
         {scan.findings.length === 0 && (
-          <span className="flex items-center gap-1 text-xs text-emerald-400">
+          <span className="flex items-center gap-1 text-xs text-[var(--mb-ok)]">
             <CheckCircle2 className="h-3.5 w-3.5" />
-            No risky patterns detected
+            Aucune instruction à risque détectée
           </span>
         )}
       </div>
@@ -1646,7 +1658,7 @@ function ScanPanel({
           {scan.findings.map((f, i) => (
             <div key={i} className="flex items-start gap-2 p-2">
               <Badge tone={SEVERITY_TONE[f.severity] || "outline"} className="text-xs shrink-0">
-                {f.severity}
+                {SEVERITY_LABEL[f.severity] ?? f.severity}
               </Badge>
               <div className="flex-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">

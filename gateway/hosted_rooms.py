@@ -96,7 +96,8 @@ _SCHEMA_DDL = (
             revision INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1),
             created_at REAL NOT NULL,
             updated_at REAL NOT NULL,
-            disbanded_at REAL
+            disbanded_at REAL,
+            archived_at REAL
         )""",
     """CREATE TABLE IF NOT EXISTS hosted_room_events (
             room_id TEXT NOT NULL,
@@ -348,6 +349,7 @@ _LEGACY_COLUMNS = (
     ("hosted_rooms", "authority_gateway_id", "TEXT NOT NULL", "'legacy'"),
     ("hosted_rooms", "authority_epoch", "INTEGER NOT NULL", "1"),
     ("hosted_rooms", "event_bytes", "INTEGER NOT NULL", "0"),
+    ("hosted_rooms", "archived_at", "REAL", None),
     ("hosted_room_events", "actor_json", "TEXT NOT NULL", f"'{_LEGACY_ACTOR_JSON}'"),
     ("hosted_room_events", "authority_epoch", "INTEGER", None))
 _EVENT_BYTES_BACKFILL = """UPDATE hosted_rooms
@@ -511,6 +513,8 @@ def _room_from_row(row: sqlite3.Row, *, idempotent: bool = False) -> dict[str, A
         "revision": int(row["revision"]), "created_at": float(row["created_at"]),
         "updated_at": float(row["updated_at"]), "idempotent": idempotent,
         **({"disbanded_at": float(row["disbanded_at"])} if "disbanded_at" in keys and row["disbanded_at"] is not None
+           else {}),
+        **({"archived_at": float(row["archived_at"])} if "archived_at" in keys and row["archived_at"] is not None
            else {}),
         **({"latest_seq": int(row["next_seq"]) - 1} if "next_seq" in keys else {})}
 
@@ -916,18 +920,49 @@ def create_room(
     return {**_room_from_row(row), "members": normalized_members}
 
 
+#: ``archived`` filter of :func:`list_rooms` -> SQL condition on ``archived_at``.
+_ARCHIVED_FILTERS = {
+    "include": "1", "exclude": "archived_at IS NULL", "only": "archived_at IS NOT NULL"}
+
+
 def list_rooms(
-    db_path: DbPath, *, include_disbanded: bool = False, limit: int = MAX_ROOM_LIST_LIMIT, offset: int = 0
+    db_path: DbPath, *, include_disbanded: bool = False, limit: int = MAX_ROOM_LIST_LIMIT, offset: int = 0,
+    archived: str = "include",
 ) -> list[dict[str, Any]]:
-    """Return one bounded read-only page ordered by most recent change."""
+    """Return one bounded read-only page ordered by most recent change.
+
+    ``archived`` is a viewer filter (``include`` / ``exclude`` / ``only``); the default keeps every
+    room, because the room driver and the gateway import must still see archived rooms."""
     limit = _bounded_limit(limit, MAX_ROOM_LIST_LIMIT)
     offset = _non_negative(offset, "offset")
+    if archived not in _ARCHIVED_FILTERS:
+        raise HostedRoomError("archived must be one of: include, exclude, only")
     with closing(_read_connection(db_path)) as conn:
         rows = conn.execute(
-            f"""SELECT {_ROOM_COLUMNS} FROM hosted_rooms WHERE disbanded_at IS NULL OR ?
+            f"""SELECT {_ROOM_COLUMNS}, archived_at FROM hosted_rooms
+                WHERE (disbanded_at IS NULL OR ?) AND {_ARCHIVED_FILTERS[archived]}
                 ORDER BY updated_at DESC, room_id ASC LIMIT ? OFFSET ?""", (int(include_disbanded), limit, offset)
         ).fetchall()
     return [_room_from_row(row) for row in rows]
+
+
+def set_room_archived(db_path: DbPath, *, room_id: Any, archived: Any = True, now: float | None = None) -> dict[str, Any]:
+    """Archive (out of the default viewer list, history kept) or unarchive a live room.
+
+    A list preference, not room history: no replay event, no revision bump, ``updated_at`` kept so
+    the room does not jump to the top of the list."""
+    room_id = _room_id(room_id)
+    if not isinstance(archived, bool):
+        raise HostedRoomError("archived must be a boolean")
+    archived_at = _now(now) if archived else None
+    with _transaction(db_path, immediate=True) as conn:
+        room = _room_row(conn, _SELECT_ROOM, (room_id,), room_id)
+        if room["disbanded_at"] is not None:
+            raise RoomNotFoundError("hosted room not found")
+        conn.execute("UPDATE hosted_rooms SET archived_at=? WHERE room_id=?", (archived_at, room_id))
+        updated = conn.execute(
+            f"SELECT {_ROOM_COLUMNS}, archived_at FROM hosted_rooms WHERE room_id=?", (room_id,)).fetchone()
+        return _room_from_row(updated)
 
 
 def rename_room(db_path: DbPath, *, room_id: Any, event_id: Any, name: Any, now: float | None = None) -> dict[str, Any]:

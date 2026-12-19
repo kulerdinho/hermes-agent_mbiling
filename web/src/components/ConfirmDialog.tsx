@@ -17,8 +17,8 @@ interface ConfirmDialogProps {
 }
 
 export function ConfirmDialog({
-  cancelLabel = "Cancel",
-  confirmLabel = "Confirm",
+  cancelLabel = "Annuler",
+  confirmLabel = "Confirmer",
   description,
   destructive = false,
   loading = false,
@@ -72,7 +72,7 @@ export function ConfirmDialog({
         ref={dialogRef}
         className={cn(
           themedBody,
-          "relative w-full max-w-md border border-border bg-card shadow-2xl",
+          "relative w-full max-w-md overflow-hidden rounded-xl border border-border bg-card shadow-2xl",
         )}
       >
         <div className="flex items-start gap-3 p-4 border-b border-border">
@@ -93,7 +93,7 @@ export function ConfirmDialog({
             {description && (
               <p
                 id="confirm-dialog-desc"
-                className="text-xs text-muted-foreground leading-relaxed whitespace-pre-line"
+                className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line"
               >
                 {description}
               </p>

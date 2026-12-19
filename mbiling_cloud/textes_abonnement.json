@@ -1,0 +1,32 @@
+{
+  "_note": "Textes des emails et des bandeaux d'abonnement (1b.2). Variables : {organisation}, {plan}, {date} (échéance), {jours} (jours restants). « bandeau » : message montré en haut de Mbiling Web ; vide = pas de bandeau.",
+  "rappel": {
+    "sujet": "Mbiling — votre essai se termine le {date}",
+    "corps": "Bonjour,\n\nL'essai de Mbiling pour « {organisation} » se termine le {date} (dans {jours} jour(s)).\nPour continuer sans interruption, choisissez un abonnement depuis votre espace.\n\n— Mbiling\n"
+  },
+  "essai": {
+    "sujet": "",
+    "corps": "",
+    "bandeau": "Essai de Mbiling : encore {jours} jour(s), jusqu'au {date}."
+  },
+  "actif": {
+    "sujet": "Mbiling — votre abonnement est actif",
+    "corps": "Bonjour,\n\nL'abonnement de « {organisation} » (plan {plan}) est actif.\n\n— Mbiling\n",
+    "bandeau": ""
+  },
+  "impaye": {
+    "sujet": "Mbiling — paiement en attente",
+    "corps": "Bonjour,\n\nLe paiement de l'abonnement de « {organisation} » n'a pas été reçu.\nVotre espace reste ouvert jusqu'au {date} ; il sera ensuite suspendu.\n\n— Mbiling\n",
+    "bandeau": "Paiement en attente : votre espace sera suspendu le {date}."
+  },
+  "suspendu": {
+    "sujet": "Mbiling — votre espace est suspendu",
+    "corps": "Bonjour,\n\nL'espace de « {organisation} » est suspendu faute de paiement. Vos données sont conservées.\nSans régularisation, l'abonnement sera résilié le {date}.\n\n— Mbiling\n",
+    "bandeau": "Espace suspendu faute de paiement. Vos données sont conservées jusqu'au {date}."
+  },
+  "resilie": {
+    "sujet": "Mbiling — abonnement résilié",
+    "corps": "Bonjour,\n\nL'abonnement de « {organisation} » est résilié. Contactez-nous pour récupérer vos données ou repartir.\n\n— Mbiling\n",
+    "bandeau": "Abonnement résilié. Contactez Mbiling pour récupérer vos données."
+  }
+}

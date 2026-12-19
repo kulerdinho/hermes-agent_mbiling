@@ -93,7 +93,7 @@ describe('barre des onglets', () => {
   it("ouvre Aujourd'hui, salue l'utilisateur et affiche les 5 onglets de la maquette", async () => {
     await renderRouter(ecrans(), { initialUrl: '/' });
 
-    expect(await screen.findByText('Bonjour Josué')).toBeOnTheScreen();
+    expect(await screen.findByText('Bonjour, Josué')).toBeOnTheScreen();
     expect(screen.getByLabelText('Ouvrir les réglages')).toBeOnTheScreen();
     expect(screen.getByText('Équipe')).toBeOnTheScreen();
     expect(screen.getByLabelText('Parler à un agent')).toBeOnTheScreen();

@@ -21,14 +21,14 @@ export interface EffortOption {
 }
 
 const EFFORT_LABELS: Record<ReasoningEffortValue, string> = {
-  none: "Off (no thinking)",
-  minimal: "Minimal",
-  low: "Low",
-  medium: "Medium",
-  high: "High",
-  xhigh: "Extra High",
-  max: "Max",
-  ultra: "Ultra",
+  none: "Désactivé (sans réflexion)",
+  minimal: "Minimale",
+  low: "Faible",
+  medium: "Moyenne",
+  high: "Élevée",
+  xhigh: "Très élevée",
+  max: "Maximale",
+  ultra: "Extrême",
 };
 
 /** `none` first, then the seven levels ascending — the shared value order. */
