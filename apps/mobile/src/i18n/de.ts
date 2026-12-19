@@ -312,4 +312,8 @@ export const de: Record<CleTexte, string> = {
   'navigateur.laisseMain': 'Sie haben die Steuerung, ich sehe zu.',
   'navigateur.disponible': 'Verfügbar: Ich nutze den Browser gerade nicht.',
   'navigateur.votreAgent': 'Ihr Agent',
+  'navigateur.dansNuage': 'In der Cloud',
+  'navigateur.surPc': 'Auf Ihrem PC',
+  'navigateur.aideNuage': 'Kein PC verbunden: Der Agent arbeitet in einem Server-Browser, ohne Ihre Konten und Dateien.',
+  'navigateur.aidePc': 'Der Agent arbeitet im Browser Ihres PCs.',
 };

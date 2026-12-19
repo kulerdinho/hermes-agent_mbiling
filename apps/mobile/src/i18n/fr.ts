@@ -314,6 +314,10 @@ export const fr = {
   'navigateur.laisseMain': 'Je vous laisse la main, je regarde.',
   'navigateur.disponible': "Disponible : je n'utilise pas le navigateur en ce moment.",
   'navigateur.votreAgent': 'Votre agent',
+  'navigateur.dansNuage': 'Dans le nuage',
+  'navigateur.surPc': 'Sur votre PC',
+  'navigateur.aideNuage': "Aucun PC relié : l'agent travaille dans un navigateur du serveur, sans vos comptes ni vos fichiers.",
+  'navigateur.aidePc': "L'agent travaille dans le navigateur de votre PC.",
 } as const;
 
 export type CleTexte = keyof typeof fr;

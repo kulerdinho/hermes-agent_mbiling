@@ -1,3 +1,4 @@
+import { chargerOngletsEtLieu, lireLieu } from '@/navigateur/ecranPC';
 import {
   chargerPhoto,
   chargerRecit,
@@ -87,5 +88,17 @@ describe("l'écran de l'agent sur le téléphone : un collègue au travail", () 
     const appel = async (chemin: string) =>
       chemin === `${BASE}/agent/ada/photo` ? reponse(200, { image: 'PNG', type: 'image/png' }) : reponse(404);
     await expect(chargerPhoto(appel, 'ada')).resolves.toBe('data:image/png;base64,PNG');
+  });
+});
+
+describe('où travaille l’agent (mode hybride)', () => {
+  it('lit le lieu dit par la cellule : PC, nuage, ou inconnu pour une cellule plus ancienne', async () => {
+
+    expect(lireLieu({ lieu: 'nuage' })).toBe('nuage');
+    expect(lireLieu({ lieu: 'pc' })).toBe('pc');
+    expect(lireLieu({ lieu: 'ailleurs' })).toBe('');
+    expect(lireLieu({})).toBe('');
+    const appel = async () => reponse(200, { lieu: 'nuage', onglets: [{ id: 'o1', titre: 'W', adresse: 'https://w' }] });
+    await expect(chargerOngletsEtLieu(appel)).resolves.toEqual({ lieu: 'nuage', onglets: [{ id: 'o1', titre: 'W', adresse: 'https://w' }] });
   });
 });

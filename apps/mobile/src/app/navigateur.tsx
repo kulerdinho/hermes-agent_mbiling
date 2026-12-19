@@ -21,11 +21,12 @@ import { t, type CleTexte } from '@/i18n';
 import { chargerScene, type Scene } from '@/navigateur/collegue';
 import {
   type Appel,
-  chargerOnglets,
+  chargerOngletsEtLieu,
   envoyerGeste,
   ErreurEcran,
   fraction,
   type Geste,
+  type Lieu,
   type Onglet,
   ongletSuivant,
   PAS_DEFILEMENT,
@@ -55,6 +56,7 @@ export default function EcranNavigateur() {
   const appel = useCallback<Appel>((chemin, init) => gestion.appel(chemin, init), [gestion]);
 
   const [onglets, setOnglets] = useState<Onglet[] | null>(null);
+  const [lieu, setLieu] = useState<Lieu>('');
   const [choisi, setChoisi] = useState('');
   // L'image garde son onglet : jamais la capture d'un autre onglet à l'écran.
   const [capture, setCapture] = useState<{ onglet: string; scene: Scene } | null>(null);
@@ -71,9 +73,10 @@ export default function EcranNavigateur() {
     let vivant = true;
     const charger = async () => {
       try {
-        const liste = await chargerOnglets(appel);
+        const { onglets: liste, lieu: ou } = await chargerOngletsEtLieu(appel);
         if (!vivant) return;
         setOnglets(liste);
+        setLieu(ou);
         setErreur(null);
         setChoisi((actuel) => ongletSuivant(actuel, liste));
       } catch (e) {
@@ -217,6 +220,7 @@ export default function EcranNavigateur() {
               courant={auTravail ? courant : null}
               main={main}
               enDirect={enDirect}
+              lieu={lieu}
             >
               <Pressable
                 accessibilityRole={main ? 'button' : 'image'}

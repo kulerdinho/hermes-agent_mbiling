@@ -312,4 +312,8 @@ export const pt: Record<CleTexte, string> = {
   'navigateur.laisseMain': 'Deixo-lhe o controlo, estou a ver.',
   'navigateur.disponible': 'Disponível: não estou a usar o navegador agora.',
   'navigateur.votreAgent': 'O seu agente',
+  'navigateur.dansNuage': 'Na nuvem',
+  'navigateur.surPc': 'No seu PC',
+  'navigateur.aideNuage': 'Nenhum PC ligado: o agente trabalha num navegador do servidor, sem as suas contas nem os seus ficheiros.',
+  'navigateur.aidePc': 'O agente trabalha no navegador do seu PC.',
 };

@@ -81,8 +81,21 @@ async function json(appel: Appel, chemin: string, init?: RequestInit): Promise<u
   return reponse.json();
 }
 
+/** Où travaille l'agent : navigateur du PC, ou du nuage quand aucun PC n'est relié (vide : inconnu). */
+export type Lieu = 'pc' | 'nuage' | '';
+
+export function lireLieu(corps: unknown): Lieu {
+  const lieu = (corps as { lieu?: unknown } | null)?.lieu;
+  return lieu === 'pc' || lieu === 'nuage' ? lieu : '';
+}
+
+export async function chargerOngletsEtLieu(appel: Appel): Promise<{ onglets: Onglet[]; lieu: Lieu }> {
+  const corps = await json(appel, `${BASE_ECRAN}/onglets`);
+  return { onglets: lireOnglets(corps), lieu: lireLieu(corps) };
+}
+
 export async function chargerOnglets(appel: Appel): Promise<Onglet[]> {
-  return lireOnglets(await json(appel, `${BASE_ECRAN}/onglets`));
+  return (await chargerOngletsEtLieu(appel)).onglets;
 }
 
 export async function chargerImage(appel: Appel, onglet: string): Promise<string | null> {

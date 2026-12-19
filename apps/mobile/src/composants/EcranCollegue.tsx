@@ -9,7 +9,7 @@ import { ActivityIndicator, Animated, Easing, Image, type LayoutChangeEvent, Sty
 import Svg, { Path } from 'react-native-svg';
 
 import { t } from '@/i18n';
-import { type Appel } from '@/navigateur/ecranPC';
+import { type Appel, type Lieu } from '@/navigateur/ecranPC';
 import {
   chargerPhoto,
   chargerRecit,
@@ -219,6 +219,7 @@ export function SceneAgent({
   courant,
   main,
   enDirect,
+  lieu = '',
   children,
 }: {
   scene: Scene | null;
@@ -227,6 +228,7 @@ export function SceneAgent({
   courant: GesteAgent | null;
   main: boolean;
   enDirect: boolean;
+  lieu?: Lieu;
   children: React.ReactNode;
 }) {
   const c = usePalette();
@@ -269,6 +271,16 @@ export function SceneAgent({
             </Text>
           )}
         </View>
+        {lieu ? (
+          <View
+            accessibilityLabel={t(lieu === 'nuage' ? 'navigateur.aideNuage' : 'navigateur.aidePc')}
+            style={[styles.lieu, { borderColor: c.bordure, backgroundColor: c.accentDoux }]}
+          >
+            <Text style={[styles.lieuTexte, { color: c.accentTexte }]}>
+              {t(lieu === 'nuage' ? 'navigateur.dansNuage' : 'navigateur.surPc')}
+            </Text>
+          </View>
+        ) : null}
         <View style={styles.direct}>
           <View style={[styles.rec, { backgroundColor: enDirect ? '#EF4444' : c.texteDiscret }]} />
           <Text style={[styles.directTexte, { color: c.texteDoux }]}>{t(enDirect ? 'navigateur.enDirect' : 'navigateur.fige')}</Text>
@@ -360,6 +372,8 @@ const styles = StyleSheet.create({
   adresse: { flex: 1, height: 20, borderRadius: 10, paddingHorizontal: 10, justifyContent: 'center' },
   adresseTexte: { fontFamily: famille.texte, fontSize: 11 },
   direct: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  lieu: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 1 },
+  lieuTexte: { fontFamily: famille.texteFort, fontSize: 9.5 },
   rec: { width: 6, height: 6, borderRadius: 3 },
   directTexte: { fontFamily: famille.texteFort, fontSize: 10 },
   curseur: { position: 'absolute', alignItems: 'flex-start' },
