@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { useGestionSession } from '@/auth/SessionContexte';
+import { AvatarAgent, Points, useLecture, usePhoto, useRecit } from '@/composants/EcranCollegue';
 import { t } from '@/i18n';
 import {
   ACTIVITE_NULLE,
@@ -25,7 +26,7 @@ import { famille } from '@/theme/typographie';
  * de saisie de la discussion reste libre). */
 const ECRANS_A_ONGLETS = new Set(['/', '/chat', '/equipe', '/approbations', '/taches']);
 const HAUTEUR_BARRE_ONGLETS = 72;
-const LARGEUR = 176;
+const LARGEUR = 196;
 
 /**
  * Fenêtre flottante du navigateur du PC : dès qu'un agent s'en sert, une vignette en direct s'ouvre sur
@@ -64,6 +65,11 @@ export function FenetreNavigateur() {
   }, [appel, premierPlan]);
 
   const visible = premierPlan && fenetreVisible(activite, fermeePour, chemin);
+  // Qui travaille et ce qu'il fait, à la première personne : relevé seulement quand la fenêtre est ouverte.
+  const { recit, charge } = useRecit(appel, visible);
+  const { courant } = useLecture(recit.gestes, charge);
+  const photo = usePhoto(appel, recit.profil, recit.agent?.photo === true);
+  const nom = recit.agent?.nom || t('navigateur.votreAgent');
 
   useEffect(() => {
     if (!visible) return;
@@ -105,10 +111,18 @@ export function FenetreNavigateur() {
           onPress={() => router.push('/navigateur')}
         >
           <View style={styles.entete}>
-            <View style={[styles.point, { backgroundColor: c.accent }]} />
-            <Text numberOfLines={1} style={[styles.titre, { color: c.texte }]}>
-              {t('navigateur.fenetreTitre')}
-            </Text>
+            <AvatarAgent nom={nom} photo={photo} taille={24} auTravail />
+            <View style={styles.textes}>
+              <Text numberOfLines={1} style={[styles.titre, { color: c.texte }]}>
+                {nom}
+              </Text>
+              <View style={styles.statut}>
+                <Text numberOfLines={1} style={[styles.statutTexte, { color: c.accentTexte }]}>
+                  {courant?.texte ?? t('navigateur.fenetreTitre')}
+                </Text>
+                {courant?.etat === 'en_cours' ? <Points /> : null}
+              </View>
+            </View>
           </View>
           {vignette ? (
             <Image source={{ uri: vignette }} style={styles.image} resizeMode="cover" accessibilityLabel={t('navigateur.alt')} />
@@ -146,8 +160,10 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
   },
   entete: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 7, paddingRight: 30 },
-  point: { width: 7, height: 7, borderRadius: 4 },
-  titre: { flex: 1, fontFamily: famille.texteFort, fontSize: 11 },
+  textes: { flex: 1 },
+  titre: { fontFamily: famille.texteFort, fontSize: 11 },
+  statut: { flexDirection: 'row', alignItems: 'center' },
+  statutTexte: { flexShrink: 1, fontFamily: famille.texte, fontSize: 10 },
   image: { width: LARGEUR, height: Math.round(LARGEUR / 1.6) },
   fermer: { position: 'absolute', top: 5, right: 6, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
 });
