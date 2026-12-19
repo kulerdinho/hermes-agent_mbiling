@@ -113,6 +113,10 @@ def _fernet(cle: str) -> Fernet:
 CHAMPS_PRIX = ("prix", "prix_texte", "devise", "periode")
 
 
+class ComptesIndisponibles(Exception):
+    """Le jeton n'a pas pu être vérifié : serveur de comptes injoignable (pas un jeton refusé)."""
+
+
 def _jeton_de(request: Request) -> tuple[str | None, str | None]:
     """(JWT, organisation lue sur un ticket WebSocket) de la requête d'origine."""
     entete = request.headers.get("authorization", "")
@@ -129,15 +133,54 @@ def _jeton_de(request: Request) -> tuple[str | None, str | None]:
     return None, None
 
 
+# Page « Votre espace démarre… » : identité du site public (fond #141317 / #F4F3F1, or, logo Mbiling qui
+# tourne), thème clair ou sombre choisi sur le site. Elle s'affiche tout de suite et interroge elle-même
+# la même adresse : dès que l'espace répond, elle se recharge (sans clignoter à chaque essai).
+PAGE_ATTENTE = """<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Mbiling — Votre espace démarre…</title><link rel="icon" href="/site/assets/favicon.ico">
+<noscript><meta http-equiv="refresh" content="5"></noscript>
+<script>try{if(localStorage.getItem("mbiling-site-theme")==="clair")document.documentElement.setAttribute("data-theme","clair")}catch(e){}</script>
+<style>
+:root{--fond:#141317;--texte:#ece8ee;--discret:color-mix(in srgb,var(--texte) 62%,transparent);--or:#e3ad6a;
+--lueur:rgba(227,173,106,.30);--anneau:color-mix(in srgb,var(--texte) 9%,transparent);color-scheme:dark}
+:root[data-theme="clair"]{--fond:#f4f3f1;--texte:#1c1a1f;--lueur:rgba(176,132,40,.20);color-scheme:light}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;display:grid;place-items:center;background:var(--fond);color:var(--texte);overflow:hidden;
+font-family:"InterVariable","Inter","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:-30%;pointer-events:none;
+background:radial-gradient(40% 35% at 50% 42%,var(--lueur),transparent 70%);animation:respire 4s ease-in-out infinite}
+main{position:relative;text-align:center;padding:2rem;max-width:34rem}
+.logo{position:relative;width:132px;height:132px;margin:0 auto 2.2rem}
+.logo img{width:100%;height:100%;border-radius:50%;animation:tourne 2.4s linear infinite;
+filter:drop-shadow(0 12px 30px var(--lueur))}
+.logo::after{content:"";position:absolute;inset:-14px;border-radius:50%;border:2px solid var(--anneau);
+border-top-color:var(--or);animation:tourne 1.1s cubic-bezier(.5,.1,.5,.9) infinite reverse}
+h1{margin:0 0 .6rem;font-size:clamp(1.5rem,4vw,2rem);font-weight:700;letter-spacing:-.02em}
+p{margin:0;color:var(--discret);font-size:1.02rem;line-height:1.6}
+.points{display:flex;gap:.45rem;justify-content:center;margin-top:1.6rem}
+.points i{width:.5rem;height:.5rem;border-radius:50%;background:var(--or);opacity:.25;animation:point 1.2s infinite}
+.points i:nth-child(2){animation-delay:.2s}.points i:nth-child(3){animation-delay:.4s}
+@keyframes tourne{to{transform:rotate(360deg)}}
+@keyframes respire{50%{opacity:.55}}
+@keyframes point{40%{opacity:1;transform:translateY(-3px)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:6s!important}}
+</style></head><body><main role="status" aria-live="polite">
+<div class="logo"><img src="/site/assets/mbiling-320.png" alt="Mbiling" width="132" height="132"></div>
+<h1>Votre espace démarre…</h1><p>@MESSAGE@</p><div class="points" aria-hidden="true"><i></i><i></i><i></i></div>
+</main><script>
+(function(){var essai=function(){fetch(location.href,{cache:"no-store",credentials:"include",
+headers:{"Accept":"text/html","X-Mbiling-Attente":"1"}}).then(function(r){
+if(r.status!==503){location.reload();}else{setTimeout(essai,2500);}}).catch(function(){setTimeout(essai,4000);});};
+setTimeout(essai,2500);})();
+</script></body></html>"""
+
+
 def page_attente(request: Request, message: str) -> Response:
     if "text/html" in request.headers.get("accept", ""):
-        return HTMLResponse(
-            '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta http-equiv="refresh" content="3">'
-            '<meta name="viewport" content="width=device-width, initial-scale=1"><title>Mbiling</title>'
-            '<style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;'
-            'background:#0f1115;color:#e8eaf0}main{text-align:center}p{color:#9aa3b2}</style></head>'
-            f'<body><main><h1>Votre espace démarre…</h1><p>{message}</p></main></body></html>',
-            status_code=503, headers={"Retry-After": "3", "Cache-Control": "no-store"})
+        return HTMLResponse(PAGE_ATTENTE.replace("@MESSAGE@", escape(message)),
+                            status_code=503, headers={"Retry-After": "3", "Cache-Control": "no-store"})
     return JSONResponse({"erreur": "cellule_en_demarrage", "message": message}, status_code=503,
                         headers={"Retry-After": "3", "Cache-Control": "no-store"})
 
@@ -249,22 +292,34 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
     app.state.parc = parc
     app.state.stockage = stockage
 
-    def identite(jeton: str) -> tuple[str, str] | None:
+    def identite_stricte(jeton: str) -> tuple[str, str] | None:
         empreinte = hashlib.sha256(jeton.encode()).hexdigest()
         connu = identites.get(empreinte)
         if connu and time.time() - connu[2] < 300:
             return connu[0], connu[1]
         try:
             contenu = comptes.verifier(jeton, audience=None, expiration=False)
-        except (ErreurComptes, httpx.HTTPError) as erreur:
+        except ErreurComptes as erreur:
             journal.info("jeton non reconnu pour l'aiguillage : %s", erreur)
             return None
+        except httpx.HTTPError as erreur:
+            # Serveur de comptes lent ou injoignable : on ne sait pas QUI c'est. Surtout ne pas
+            # l'envoyer à la cellule d'accueil (elle accepterait ce jeton valide et montrerait
+            # l'espace d'une autre organisation) : l'appelant fait patienter et réessayer.
+            journal.warning("clés du serveur de comptes illisibles pour l'aiguillage : %s", erreur)
+            raise ComptesIndisponibles() from erreur
         if len(identites) > 5000:
             identites.clear()
         nom = str(contenu.get("name") or contenu.get("email") or contenu.get("preferred_username") or "")
         roles = (contenu.get("realm_access") or {}).get("roles") or []
         identites[empreinte] = (str(contenu["sub"]), nom, time.time(), frozenset(map(str, roles)))
         return str(contenu["sub"]), nom
+
+    def identite(jeton: str) -> tuple[str, str] | None:
+        try:
+            return identite_stricte(jeton)
+        except ComptesIndisponibles:
+            return None
 
     def acces_management(jeton: str) -> bool:
         """Le compte a un rôle de Management : Mbiling Web lui montre le lien vers la console."""
@@ -313,7 +368,10 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
         jeton, org_ticket = _jeton_de(request)
         alias = None
         if jeton:
-            qui = identite(jeton)
+            try:
+                qui = identite_stricte(jeton)
+            except ComptesIndisponibles:
+                return page_attente(request, "Cela prend quelques secondes. La page se recharge toute seule.")
             if qui is not None:
                 alias = organisation_pour(*qui)
         elif org_ticket and ALIAS.match(org_ticket) and stockage.organisation(org_ticket):
@@ -327,8 +385,13 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
                 parc.noter_activite(alias)
             return accueil
         parc.noter_activite(alias)
+        attente = float(reglages().get("demarrage_secondes", 40))
+        if "text/html" in request.headers.get("accept", ""):
+            # Une page : la page d'attente s'affiche vite et réessaie seule, au lieu d'un écran
+            # blanc de « demarrage_secondes » à chaque essai.
+            attente = min(attente, 3.0)
         try:
-            pret = parc.assurer(alias, float(reglages().get("demarrage_secondes", 40)))
+            pret = parc.assurer(alias, attente)
         except KeyError:
             return accueil
         if not pret:

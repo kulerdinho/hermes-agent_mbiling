@@ -18,7 +18,9 @@ allowlists the public ones.
 """
 from __future__ import annotations
 
+import json
 import logging
+from html import escape as html_escape
 import threading
 import time
 from collections import OrderedDict, deque
@@ -421,14 +423,32 @@ async def auth_native_authorize(
     return _with_idp_hint(resp, idp_hint)
 
 
+def _soft_callback_exit(request: Request) -> HTMLResponse:
+    """End of an interrupted sign-in. Already signed in (cookie set by another tab) → the app;
+    otherwise → the sign-in page, to start again. The page may be shown inside the site's sign-in
+    window (an iframe): the whole tab moves, never the window alone."""
+    prefix = _prefix(request)
+    at, _rt = read_session_cookies(request, webapp_sign_in.cookie_gateway(request))
+    target = f"{prefix}/" if at else f"{prefix}/login"
+    cible = json.dumps(target)
+    return HTMLResponse(
+        '<!doctype html><html><head><meta charset="utf-8"><meta name="robots" content="noindex">'
+        f'<meta http-equiv="refresh" content="0;url={html_escape(target)}">'
+        f'<script>try{{window.top.location.replace({cible})}}catch(e){{location.replace({cible})}}</script>'
+        '</head><body></body></html>', headers=_NO_STORE)
+
+
 @router.get("/auth/callback", name="auth_callback")
 async def auth_callback(
     request: Request, code: str = "", state: str = "", error: str = "",
     error_description: str = ""):
     pkce_raw = read_pkce_cookie(request, webapp_sign_in.cookie_gateway(request))
     if not pkce_raw:
-        _audit(request, AuditEvent.LOGIN_FAILURE, reason="missing_pkce_cookie")
-        raise _http(400, "Missing PKCE state cookie")
+        _audit(request, AuditEvent.LOGIN_FAILURE, reason="missing_pkce_cookie", error=error)
+        # Typical case: the sign-in finished in ANOTHER tab (the e-mail verification link), which
+        # consumed the one-shot PKCE cookie; the first tab then comes back here with
+        # ``authentication_expired``. Never show a raw JSON error: carry on gracefully.
+        return _soft_callback_exit(request)
     # ``next`` and ``broker`` come from the server-set cookie ONLY: the IDP
     # echoes back just code+state, so any such query param is attacker controlled.
     parts = parse_pkce_payload(pkce_raw)
@@ -438,7 +458,9 @@ async def auth_callback(
         raise _http(400, f"Unknown provider in cookie: {provider_name!r}")
     if error:
         _login_failure(request, provider_name, "idp_error", error=error)
-        raise _http(400, f"OAuth error from provider: {error} ({error_description})")
+        resp = _soft_callback_exit(request)
+        _clear_pkce(resp, request)
+        return resp
     if not state or state != parts.get("state", ""):
         _login_failure(request, provider_name, "state_mismatch")
         raise _http(400, "OAuth state mismatch (CSRF check failed)")
@@ -578,17 +600,25 @@ async def auth_password_login(request: Request, body: _PasswordLoginBody):
     return resp
 
 
+def _revoke_everywhere(providers: list, refresh_token: str) -> None:
+    for provider in providers:
+        try:
+            provider.revoke_session(refresh_token=refresh_token)
+        except Exception as e:
+            _log.warning("dashboard-auth: revoke on %r failed: %s", provider.name, e)
+
+
 @router.post("/auth/logout", name="auth_logout")
 async def auth_logout(request: Request):
     _at, rt = read_session_cookies(request, webapp_sign_in.cookie_gateway(request))
     # Best-effort revoke on every provider; failures logged, never raised. In a worker thread:
     # ending the IDP session makes the IDP call this server back (back-channel logout) before it
     # answers, and a blocked event loop could not serve that call until the IDP's timeout.
-    for provider in list_providers() if rt else ():
-        try:
-            await run_in_threadpool(provider.revoke_session, refresh_token=rt)
-        except Exception as e:
-            _log.warning("dashboard-auth: revoke on %r failed: %s", provider.name, e)
+    # In the background: closing the IDP session takes seconds (the IDP calls every signed-in
+    # client back first), and the user must not wait for it to leave. The cookies go right now.
+    if rt:
+        threading.Thread(target=_revoke_everywhere, args=(list(list_providers()), rt),
+                         name="dashboard-auth-revoke", daemon=True).start()
     sess = getattr(request.state, "session", None)
     _audit(request, AuditEvent.LOGOUT, provider=(sess.provider if sess else "unknown"),
            user_id=(sess.user_id if sess else ""))

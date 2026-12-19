@@ -24,12 +24,15 @@ JETON = "jeton-management"
 class FauxComptes:
     def __init__(self) -> None:
         self.cle = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        self.panne = False  # serveur de comptes injoignable (délai dépassé)
 
     def jeton(self, sub: str, **plus) -> str:
         base = {"iss": EMETTEUR, "sub": sub, "iat": int(time.time()), "exp": int(time.time()) + 300, "name": sub.title()}
         return jwt.encode({**base, **plus}, self.cle, algorithm="RS256", headers={"kid": "k1"})
 
     def __call__(self, requete: httpx.Request) -> httpx.Response:
+        if self.panne:
+            raise httpx.ReadTimeout("délai dépassé", request=requete)
         if requete.url.path.endswith("/protocol/openid-connect/certs"):
             jwk = json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(self.cle.public_key()))
             return httpx.Response(200, json={"keys": [{**jwk, "kid": "k1", "use": "sig", "alg": "RS256"}]})
@@ -263,6 +266,30 @@ def test_un_jeton_expire_aiguille_encore_mais_un_faux_jeton_non(orch):
     autre_cle = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     faux = jwt.encode({"iss": EMETTEUR, "sub": "u-paul"}, autre_cle, algorithm="RS256", headers={"kid": "k1"})
     assert aiguiller(client, Authorization=f"Bearer {faux}").headers["X-Mbiling-Cellule"] == "cellule"
+
+
+def test_serveur_de_comptes_injoignable_on_patiente_sans_aller_a_la_cellule_d_accueil(orch):
+    """Un jeton valide qu'on ne peut pas vérifier (clés illisibles) n'est JAMAIS envoyé à la cellule
+    d'accueil : elle l'accepterait et montrerait l'espace d'une autre organisation."""
+    client, comptes, _, _, app = orch
+    mettre_en_personnel(client)
+    comptes.panne = True
+    rep = aiguiller(client, "/", Authorization=f"Bearer {comptes.jeton('u-lea')}", Accept="text/html")
+    assert rep.status_code == 503
+    assert "X-Mbiling-Cellule" not in rep.headers
+    assert app.state.stockage.organisation_de("u-lea") is None
+
+
+def test_la_page_d_attente_a_le_logo_qui_tourne_et_se_recharge_seule(orch):
+    client, comptes, docker, _, app = orch
+    mettre_en_personnel(client)
+    app.state.parc.assurer = lambda alias, attente: False
+    rep = aiguiller(client, "/", Authorization=f"Bearer {comptes.jeton('u-max')}", Accept="text/html")
+    assert rep.status_code == 503
+    assert "Votre espace démarre…" in rep.text
+    assert "Cela prend quelques secondes. La page se recharge toute seule." in rep.text
+    assert "/site/assets/mbiling-320.png" in rep.text and "@keyframes tourne" in rep.text
+    assert "#141317" in rep.text and "#f4f3f1" in rep.text  # identité du site, sombre et clair
 
 
 def test_le_cookie_et_le_ticket_websocket_aiguillent_aussi(orch):
@@ -653,14 +680,15 @@ def test_une_nouvelle_cellule_recoit_ses_reglages_et_extensions_de_depart(orch):
     mettre_en_personnel(client, agents_depart=["assistant"])
     aiguiller(client, Authorization=f"Bearer {comptes.jeton('u-zoe')}")
     alias = app.state.stockage.organisation_de("u-zoe")
+    app.state.parc.attendre_extensions(alias, 10)
     assert ["mbiling", "config", "set", "tts.edge.voice", "fr-FR-DeniseNeural"] in docker.commandes
     assert ["mbiling", "-p", "assistant", "config", "set", "stt.language", "fr"] in docker.commandes
     assert ["mbiling", "config", "set", "stt.local.unload_after_idle_seconds", "600"] in docker.commandes
     installe = [c for c in docker.commandes if c[1:3] == ["pm", "install"]]
     assert installe == [["mbiling", "pm", "install", "--extra", "edge-tts", "--extra", "stt-whisper",
                          "--extra", "ddgs", "--extra", "documents-pdf"]]
-    # Installées avant le redémarrage qui suit le premier démarrage, puis la passerelle démarre.
-    assert docker.commandes.index(installe[0]) < docker.commandes.index(["mbiling", "gateway", "start"])
+    # Installées APRÈS l'ouverture de l'espace (en fond) : le nouveau compte n'attend pas l'installation.
+    assert docker.commandes.index(installe[0]) > docker.commandes.index(["mbiling", "gateway", "start"])
     assert app.state.stockage.organisation(alias)["prete"] == 1
 
 
@@ -680,6 +708,7 @@ def test_les_extensions_de_depart_viennent_du_plan_de_l_organisation(orch):
     assert client.put("/interne/droits/toutes", headers=_entete(), json={
         "plan": "essai", "droits": {"extensions_depart": "edge-tts youtube"}}).status_code == 200
     aiguiller(client, Authorization=f"Bearer {comptes.jeton('u-ines')}")
+    app.state.parc.attendre_extensions(app.state.stockage.organisation_de("u-ines"), 10)
     assert [c for c in docker.commandes if c[1:3] == ["pm", "install"]] == [
         ["mbiling", "pm", "install", "--extra", "edge-tts", "--extra", "youtube"]]
 
