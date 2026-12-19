@@ -11,6 +11,7 @@ import { AvatarAgent } from '@/composants/AvatarAgent';
 import { BoutonPrincipal } from '@/composants/BoutonPrincipal';
 import { dateCourte } from '@/discussion/libelles';
 import { t } from '@/i18n';
+import { Marque } from '@/composants/Marque';
 import { usePalette } from '@/theme/theme';
 import { famille } from '@/theme/typographie';
 
@@ -40,6 +41,7 @@ export default function EcranChat() {
 
   const entete = (
     <View style={styles.entete}>
+      <Marque />
       <Text accessibilityRole="header" style={[styles.titre, { color: c.texte }]}>
         {t('chat.titre')}
       </Text>
@@ -48,7 +50,7 @@ export default function EcranChat() {
       {agents.erreur ? (
         <Erreur texte={t('agents.erreur')} onReessayer={agents.recharger} />
       ) : !agents.donnees ? (
-        <ActivityIndicator color={c.accent} accessibilityLabel={t('agents.chargement')} />
+        <ActivityIndicator color={c.accentTexte} accessibilityLabel={t('agents.chargement')} />
       ) : agents.donnees.length === 0 ? (
         <Text style={[styles.vide, { color: c.texteDiscret }]}>{t('agents.aucun')}</Text>
       ) : (
@@ -83,7 +85,7 @@ export default function EcranChat() {
           <BoutonPrincipal libelle={t('conversations.nouvelle')} onPress={() => ouvrir(agent, 'nouvelle')} />
           <Text style={[styles.section, { color: c.texteDiscret }]}>{t('conversations.titre')}</Text>
           {conversations.erreur ? <Erreur texte={t('conversations.erreur')} onReessayer={conversations.recharger} /> : null}
-          {!conversations.erreur && !conversations.donnees ? <ActivityIndicator color={c.accent} /> : null}
+          {!conversations.erreur && !conversations.donnees ? <ActivityIndicator color={c.accentTexte} /> : null}
         </>
       ) : null}
     </View>
@@ -102,7 +104,7 @@ export default function EcranChat() {
             <Text style={[styles.vide, { color: c.texteDiscret }]}>{t('conversations.aucune')}</Text>
           ) : undefined
         }
-        refreshControl={<RefreshControl refreshing={false} onRefresh={recharger} tintColor={c.accent} />}
+        refreshControl={<RefreshControl refreshing={false} onRefresh={recharger} tintColor={c.accentTexte} />}
         renderItem={({ item }) => (
           <Pressable
             accessibilityRole="button"
@@ -143,7 +145,7 @@ function Erreur({ texte, onReessayer }: { texte: string; onReessayer(): void }) 
     <View style={styles.erreur}>
       <Text style={[styles.vide, { color: c.danger }]}>{texte}</Text>
       <Pressable accessibilityRole="button" onPress={onReessayer} hitSlop={8}>
-        <Text style={[styles.lien, { color: c.accent }]}>{t('commun.reessayer')}</Text>
+        <Text style={[styles.lien, { color: c.accentTexte }]}>{t('commun.reessayer')}</Text>
       </Pressable>
     </View>
   );

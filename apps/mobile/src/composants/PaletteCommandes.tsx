@@ -20,7 +20,7 @@ export function PaletteCommandes({ suggestions, onChoisir }: { suggestions: Sugg
             style={({ pressed }) => [styles.ligne, { backgroundColor: pressed ? c.surface : 'transparent' }]}
           >
             <View style={styles.entete}>
-              <Text numberOfLines={1} style={[styles.commande, { color: c.accent }]}>
+              <Text numberOfLines={1} style={[styles.commande, { color: c.accentTexte }]}>
                 {s.commande}
               </Text>
               {s.competence ? <Text style={[styles.marque, { color: c.texteDiscret, borderColor: c.bordure }]}>{t('commandes.competence')}</Text> : null}

@@ -17,7 +17,7 @@ function Piece({ piece, onRetirer }: { piece: ApercuPiece; onRetirer?: () => voi
         <Image source={{ uri: piece.uri }} style={styles.vignette} accessibilityLabel={piece.nom} />
       ) : (
         <View style={styles.fichier}>
-          <IconeDocument couleur={c.accent} taille={20} />
+          <IconeDocument couleur={c.accentTexte} taille={20} />
           <View style={styles.fichierTextes}>
             <Text numberOfLines={1} style={[styles.nom, { color: c.texte }]}>
               {piece.nom}

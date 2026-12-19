@@ -23,7 +23,7 @@ export default function Onglets() {
       screenListeners={{ tabPress: () => vibrationLegere() }}
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: c.accent,
+        tabBarActiveTintColor: c.accentTexte,
         tabBarInactiveTintColor: c.texteDiscret,
         tabBarLabelStyle: { fontFamily: famille.texteFort, fontSize: 10, lineHeight: 14, letterSpacing: -0.1 },
         tabBarItemStyle: { paddingHorizontal: 0 },

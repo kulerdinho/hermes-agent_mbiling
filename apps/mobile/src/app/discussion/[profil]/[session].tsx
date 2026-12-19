@@ -148,7 +148,7 @@ export default function EcranDiscussion() {
 
       {etat.chargement ? (
         <View style={styles.centre}>
-          <ActivityIndicator color={c.accent} />
+          <ActivityIndicator color={c.accentTexte} />
           <Text style={[styles.aide, { color: c.texteDiscret }]}>{t('discussion.chargement')}</Text>
         </View>
       ) : etat.erreurChargement ? (
@@ -210,7 +210,7 @@ export default function EcranDiscussion() {
           onPress={() => setMenuPieces((m) => !m)}
           style={[styles.boutonTrombone, { backgroundColor: menuPieces ? c.surface : 'transparent' }]}
         >
-          <IconeTrombone couleur={menuPieces ? c.accent : c.texteDiscret} taille={22} />
+          <IconeTrombone couleur={menuPieces ? c.accentTexte : c.texteDiscret} taille={22} />
         </Pressable>
         <TextInput
           value={brouillon}
@@ -249,7 +249,7 @@ export default function EcranDiscussion() {
             ]}
           >
             {dictee.etat === 'transcription' ? (
-              <ActivityIndicator color={c.accent} />
+              <ActivityIndicator color={c.accentTexte} />
             ) : dictee.etat === 'ecoute' ? (
               <Svg width={16} height={16} viewBox="0 0 24 24">
                 <Rect x={5} y={5} width={14} height={14} rx={2.5} fill="#FFFFFF" />

@@ -3,17 +3,16 @@ import {
   Inter_500Medium,
   Inter_600SemiBold,
   Inter_700Bold,
+  Inter_800ExtraBold,
 } from '@expo-google-fonts/inter';
-import { Sora_600SemiBold, Sora_700Bold } from '@expo-google-fonts/sora';
 
-/** Polices chargées au démarrage (Sora pour les titres, Inter pour le texte). */
+/** Polices chargées au démarrage : Inter partout, comme le site public (titres en gras 800). */
 export const polices = {
   Inter_400Regular,
   Inter_500Medium,
   Inter_600SemiBold,
   Inter_700Bold,
-  Sora_600SemiBold,
-  Sora_700Bold,
+  Inter_800ExtraBold,
 };
 
 export const famille = {
@@ -21,6 +20,6 @@ export const famille = {
   texteMoyen: 'Inter_500Medium',
   texteFort: 'Inter_600SemiBold',
   texteGras: 'Inter_700Bold',
-  titre: 'Sora_700Bold',
-  sousTitre: 'Sora_600SemiBold',
+  titre: 'Inter_800ExtraBold',
+  sousTitre: 'Inter_700Bold',
 } as const;

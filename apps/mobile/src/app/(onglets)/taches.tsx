@@ -16,6 +16,7 @@ import {
 } from '@/cloud/taches';
 import { dateCourte } from '@/discussion/libelles';
 import { t } from '@/i18n';
+import { Marque } from '@/composants/Marque';
 import type { CleTexte } from '@/i18n/fr';
 import { usePalette } from '@/theme/theme';
 import { famille } from '@/theme/typographie';
@@ -57,9 +58,10 @@ export default function EcranTaches() {
       contentContainerStyle={[styles.contenu, { paddingTop: marges.top + 22 }]}
       data={taches ?? []}
       keyExtractor={(j) => `${j.profil}:${j.id}`}
-      refreshControl={<RefreshControl refreshing={false} onRefresh={recharger} tintColor={c.accent} />}
+      refreshControl={<RefreshControl refreshing={false} onRefresh={recharger} tintColor={c.accentTexte} />}
       ListHeaderComponent={
         <View style={styles.entete}>
+          <Marque />
           <Text accessibilityRole="header" style={[styles.titre, { color: c.texte }]}>
             {t('taches.titre')}
           </Text>
@@ -67,11 +69,11 @@ export default function EcranTaches() {
           {erreur ? (
             <Pressable accessibilityRole="button" onPress={recharger}>
               <Text style={[styles.aide, { color: c.danger }]}>
-                {t('taches.erreur')} <Text style={{ color: c.accent }}>{t('commun.reessayer')}</Text>
+                {t('taches.erreur')} <Text style={{ color: c.accentTexte }}>{t('commun.reessayer')}</Text>
               </Text>
             </Pressable>
           ) : null}
-          {!taches && !erreur ? <ActivityIndicator color={c.accent} /> : null}
+          {!taches && !erreur ? <ActivityIndicator color={c.accentTexte} /> : null}
         </View>
       }
       ListEmptyComponent={taches ? <Text style={[styles.aide, { color: c.texteDiscret }]}>{t('taches.aucune')}</Text> : undefined}
@@ -160,7 +162,7 @@ function CarteTache({ tache, ouverte, onBasculer, appel, onChange }: PropsCarte)
 
           <Text style={[styles.section, { color: c.texteDiscret }]}>{t('taches.resultats')}</Text>
           {executions === null ? (
-            <ActivityIndicator color={c.accent} />
+            <ActivityIndicator color={c.accentTexte} />
           ) : executions.length === 0 ? (
             <Text style={[styles.detail, { color: c.texteDiscret }]}>{t('taches.aucunResultat')}</Text>
           ) : (
@@ -199,7 +201,7 @@ function Bouton({ libelle, occupe, onPress, principal }: { libelle: string; occu
       ]}
     >
       {occupe ? (
-        <ActivityIndicator color={principal ? c.surAccent : c.accent} />
+        <ActivityIndicator color={principal ? c.surAccent : c.accentTexte} />
       ) : (
         <Text style={[styles.boutonTexte, { color: principal ? c.surAccent : c.texte }]}>{libelle}</Text>
       )}

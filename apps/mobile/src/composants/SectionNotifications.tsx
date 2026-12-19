@@ -130,7 +130,7 @@ export function SectionNotifications() {
         }}
         style={styles.lien}
       >
-        <Text style={[styles.lienTexte, { color: c.accent }]}>{t('reglages.essai')}</Text>
+        <Text style={[styles.lienTexte, { color: c.accentTexte }]}>{t('reglages.essai')}</Text>
       </Pressable>
       {message ? <Text style={[styles.aide, { color: c.texteDiscret }]}>{message}</Text> : null}
     </View>

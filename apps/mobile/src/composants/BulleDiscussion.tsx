@@ -74,7 +74,7 @@ export function BulleDiscussion({ bulle, profil, onRenvoyer, onRepondre, onRepon
               <Text style={[styles.statut, { color: aRenvoyer ? c.danger : c.texteDiscret }]}>{statut}</Text>
               {aRenvoyer ? (
                 <Pressable accessibilityRole="button" hitSlop={8} onPress={() => onRenvoyer(bulle.cle)}>
-                  <Text style={[styles.statutLien, { color: c.accent }]}>{t('discussion.renvoyer')}</Text>
+                  <Text style={[styles.statutLien, { color: c.accentTexte }]}>{t('discussion.renvoyer')}</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -98,7 +98,7 @@ export function BulleDiscussion({ bulle, profil, onRenvoyer, onRepondre, onRepon
       return (
         <View style={[styles.pastilleOutil, { backgroundColor: c.surface, borderColor: c.bordure }]}>
           {bulle.enCours ? (
-            <ActivityIndicator size="small" color={c.accent} />
+            <ActivityIndicator size="small" color={c.accentTexte} />
           ) : (
             <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke={c.succes} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
               <Path d="m5 12.5 4.5 4.5L19 7.5" />

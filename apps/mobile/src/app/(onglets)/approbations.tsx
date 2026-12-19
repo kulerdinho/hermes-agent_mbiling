@@ -10,6 +10,7 @@ import { empreintePourChoix } from '@/approbations/lecture';
 import type { Issue } from '@/approbations/registre';
 import type { ApprobationEnAttente } from '@/approbations/types';
 import { useEtatCanal } from '@/cloud/CanalContexte';
+import { Marque } from '@/composants/Marque';
 import { PileApprobations } from '@/composants/PileApprobations';
 import { libelleChoix } from '@/discussion/libelles';
 import { t, type CleTexte } from '@/i18n';
@@ -70,6 +71,7 @@ export default function EcranApprobations() {
       contentContainerStyle={[styles.contenu, { paddingTop: marges.top + 22 }]}
       scrollEnabled={!dessus}
     >
+      <Marque />
       <Text accessibilityRole="header" style={[styles.titre, { color: c.texte }]}>
         {t('approbations.titre')}
       </Text>

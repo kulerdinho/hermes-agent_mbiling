@@ -182,7 +182,7 @@ export default function EcranNavigateur() {
 
         {onglets === null ? (
           <View style={styles.attente}>
-            <ActivityIndicator color={c.accent} />
+            <ActivityIndicator color={c.accentTexte} />
             <Text style={[styles.message, { color: c.texteDoux }]}>{t('navigateur.recherche')}</Text>
           </View>
         ) : !choisi ? (
@@ -217,7 +217,7 @@ export default function EcranNavigateur() {
                 />
               ) : (
                 <View style={styles.attente}>
-                  <ActivityIndicator color={c.accent} />
+                  <ActivityIndicator color={c.accentTexte} />
                   <Text style={[styles.message, { color: c.texteDoux }]}>{t('navigateur.premiereImage')}</Text>
                 </View>
               )}

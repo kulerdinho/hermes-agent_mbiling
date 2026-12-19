@@ -20,7 +20,7 @@ export function MenuPendant({ onChoisir, onFermer }: { onChoisir(mode: ModeEnvoi
       <View style={styles.entete}>
         <Text style={[styles.titre, { color: c.texteDiscret }]}>{t('pendant.titre')}</Text>
         <Pressable accessibilityRole="button" hitSlop={10} onPress={onFermer}>
-          <Text style={[styles.annuler, { color: c.accent }]}>{t('commun.annuler')}</Text>
+          <Text style={[styles.annuler, { color: c.accentTexte }]}>{t('commun.annuler')}</Text>
         </Pressable>
       </View>
       {OPTIONS.map(([mode, libelle, aide]) => (

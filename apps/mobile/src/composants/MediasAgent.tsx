@@ -56,7 +56,7 @@ function ImageAgent({ media, profil }: { media: MediaAgent; profil: string }) {
   if (etat.type === 'attente') {
     return (
       <View style={[styles.cadreImage, { backgroundColor: c.fond }]}>
-        <ActivityIndicator color={c.accent} />
+        <ActivityIndicator color={c.accentTexte} />
       </View>
     );
   }
@@ -148,7 +148,7 @@ function Fichier({ media, profil }: { media: MediaAgent; profil: string }) {
       onPress={() => void ouvrir()}
       style={({ pressed }) => [styles.carte, { borderColor: c.bordure, backgroundColor: c.fond, opacity: pressed ? 0.8 : 1 }]}
     >
-      <IconeDocument couleur={c.accent} taille={22} />
+      <IconeDocument couleur={c.accentTexte} taille={22} />
       <View style={styles.textes}>
         <Text numberOfLines={1} style={[styles.nom, { color: c.texte }]}>
           {media.nom}
@@ -157,7 +157,7 @@ function Fichier({ media, profil }: { media: MediaAgent; profil: string }) {
           {etat?.type === 'erreur' ? t('medias.indisponible') : t('medias.ouvrir')}
         </Text>
       </View>
-      {etat?.type === 'attente' ? <ActivityIndicator color={c.accent} /> : null}
+      {etat?.type === 'attente' ? <ActivityIndicator color={c.accentTexte} /> : null}
     </Pressable>
   );
 }

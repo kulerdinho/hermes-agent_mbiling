@@ -66,7 +66,7 @@ export default function EcranReglages() {
           {t('reglages.titre')}
         </Text>
         <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={10} style={styles.fermer}>
-          <Text style={[styles.fermerTexte, { color: c.accent }]}>{t('reglages.fermer')}</Text>
+          <Text style={[styles.fermerTexte, { color: c.accentTexte }]}>{t('reglages.fermer')}</Text>
         </Pressable>
       </View>
 
@@ -107,7 +107,7 @@ export default function EcranReglages() {
                 accessibilityState={{ selected: choisi }}
                 onPress={() => affichage.changer(valeur)}
                 style={[styles.mode, { borderColor: choisi ? c.accent : c.bordure }]}>
-                <Text style={[styles.libelle, { color: choisi ? c.accent : c.texte }]}>{t(cle)}</Text>
+                <Text style={[styles.libelle, { color: choisi ? c.accentTexte : c.texte }]}>{t(cle)}</Text>
               </Pressable>
             );
           })}
@@ -127,7 +127,7 @@ export default function EcranReglages() {
                 accessibilityState={{ selected: choisie }}
                 onPress={() => langue.changer(code)}
                 style={[styles.mode, styles.langue, { borderColor: choisie ? c.accent : c.bordure }]}>
-                <Text style={[styles.libelle, { color: choisie ? c.accent : c.texte }]}>{nom}</Text>
+                <Text style={[styles.libelle, { color: choisie ? c.accentTexte : c.texte }]}>{nom}</Text>
               </Pressable>
             );
           })}

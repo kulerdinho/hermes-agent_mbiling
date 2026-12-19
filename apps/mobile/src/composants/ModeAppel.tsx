@@ -120,7 +120,7 @@ function EcranAppel({ profil, nom, discussion, transcription, onFermer }: Props)
             {nom}
           </Text>
           <View style={styles.etat}>
-            {phase === 'transcription' || phase === 'reflexion' ? <ActivityIndicator color={c.accent} /> : null}
+            {phase === 'transcription' || phase === 'reflexion' ? <ActivityIndicator color={c.accentTexte} /> : null}
             <Text accessibilityLiveRegion="polite" style={[styles.phase, { color: phase === 'ecoute' ? c.succes : c.texteDiscret }]}>
               {libelles[phase]}
             </Text>

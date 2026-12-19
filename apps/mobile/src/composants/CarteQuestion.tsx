@@ -30,7 +30,7 @@ export function CarteQuestion({ bulle, onRepondre }: Props) {
 
   return (
     <View style={[styles.carte, { backgroundColor: c.surfaceHaute, borderColor: c.accent }]}>
-      <Text style={[styles.titre, { color: c.accent }]}>{t('question.titre')}</Text>
+      <Text style={[styles.titre, { color: c.accentTexte }]}>{t('question.titre')}</Text>
       <Text selectable style={[styles.texte, { color: c.texte }]}>
         {bulle.question}
       </Text>

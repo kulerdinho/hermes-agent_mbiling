@@ -78,18 +78,18 @@ export function ChoixModele({ discussion }: { discussion: Discussion }) {
                 {t('modele.titre')}
               </Text>
               <Pressable accessibilityRole="button" onPress={() => setOuvert(false)} hitSlop={10}>
-                <Text style={{ color: c.accent, fontFamily: famille.texteMoyen }}>{t('reglages.fermer')}</Text>
+                <Text style={{ color: c.accentTexte, fontFamily: famille.texteMoyen }}>{t('reglages.fermer')}</Text>
               </Pressable>
             </View>
             <Text style={[styles.aide, { color: c.texteDiscret }]}>{t('modele.aide')}</Text>
             {erreur ? (
               <Pressable onPress={() => void charger()} style={styles.centre}>
                 <Text style={{ color: c.danger, fontFamily: famille.texte }}>{t('modele.erreur')}</Text>
-                <Text style={{ color: c.accent, fontFamily: famille.texteMoyen }}>{t('commun.reessayer')}</Text>
+                <Text style={{ color: c.accentTexte, fontFamily: famille.texteMoyen }}>{t('commun.reessayer')}</Text>
               </Pressable>
             ) : !modeles ? (
               <View style={styles.centre}>
-                <ActivityIndicator color={c.accent} />
+                <ActivityIndicator color={c.accentTexte} />
                 <Text style={{ color: c.texteDiscret, fontFamily: famille.texte }}>{t('modele.chargement')}</Text>
               </View>
             ) : (
@@ -104,7 +104,7 @@ export function ChoixModele({ discussion }: { discussion: Discussion }) {
                       accessibilityState={{ selected: choisi }}
                       onPress={() => void appliquer(item)}
                       style={[styles.ligne, { borderColor: choisi ? c.accent : c.bordure, backgroundColor: c.surface }]}>
-                      <Text numberOfLines={1} style={[styles.modele, { color: choisi ? c.accent : c.texte }]}>
+                      <Text numberOfLines={1} style={[styles.modele, { color: choisi ? c.accentTexte : c.texte }]}>
                         {item.favori ? '★ ' : ''}
                         {nomCourt(item.modele)}
                       </Text>
