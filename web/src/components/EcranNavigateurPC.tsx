@@ -11,9 +11,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AvatarAgent } from "@/components/ecran/AvatarAgent";
 import { JournalGestes } from "@/components/ecran/JournalGestes";
 import { SceneNavigateur } from "@/components/ecran/SceneNavigateur";
-import { useFicheCollegue, useLecture, useRecit } from "@/components/ecran/useCollegue";
+import { collegue, useLecture, useRecit } from "@/components/ecran/useCollegue";
 import { authedFetch, fetchJSON } from "@/lib/api";
-import { dureeTravail, lireScene, type Scene } from "@/lib/ecran-scene";
+import { dureeTravail, lireScene, type Scene } from "@mbiling/shared";
 import { cn } from "@/lib/utils";
 
 interface Onglet {
@@ -129,7 +129,7 @@ export function EcranNavigateurPC({
   useHorloge();
 
   const { recit, charge } = useRecit(enDirect);
-  const fiche = useFicheCollegue(recit.profil);
+  const fiche = collegue(recit);
   const { courant, joues } = useLecture(recit.gestes, charge);
   const scene = useScene(choisi, enDirect);
 

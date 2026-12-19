@@ -1,7 +1,7 @@
 /** « Ce que je fais » : le journal des gestes de l'agent, à la première personne, le plus récent en haut. */
 import { Check, Globe, Keyboard, Loader2, MousePointerClick, MoveVertical, ScanEye, TriangleAlert } from "lucide-react";
 
-import type { Geste, GenreGeste } from "@/lib/ecran-scene";
+import type { Geste, GenreGeste } from "@mbiling/shared";
 import { cn } from "@/lib/utils";
 
 const ICONES: Partial<Record<GenreGeste, typeof Globe>> = {

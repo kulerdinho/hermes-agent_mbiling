@@ -13,6 +13,8 @@ describe("écran de l'agent : récit et curseur", () => {
       { n: 2, genre: "inconnu", texte: "Je fais autre chose" },
     ] });
     expect(r.profil).toBe("ada");
+    expect(r.agent).toBeNull();
+    expect(lireRecit({ agent: { nom: "Ada", role: "Recherche", photo: true } }).agent).toEqual({ nom: "Ada", role: "Recherche", photo: true });
     expect(r.gestes.map((g) => [g.n, g.genre, g.etat])).toEqual([[1, "cliquer", "fait"], [2, "agir", "en_cours"]]);
     expect(lireRecit({ actif: true, vue: false }).actif).toBe(false);
     expect(lireRecit(null).gestes).toEqual([]);

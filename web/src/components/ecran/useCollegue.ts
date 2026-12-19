@@ -4,10 +4,12 @@
  */
 import { useEffect, useState } from "react";
 
-import { accueilApi, adressePhoto } from "@/lib/accueil";
+import { adressePhoto } from "@/lib/accueil";
 import { fetchJSON } from "@/lib/api";
 import { ROUTE_ACTIVITE } from "@/lib/ecran-activite";
-import { delaiGeste, type Geste, lireRecit, prochainAJouer, type Recit, RECIT_VIDE } from "@/lib/ecran-scene";
+import { delaiGeste, type Geste, lireRecit, prochainAJouer, type Recit, RECIT_VIDE } from "@mbiling/shared";
+
+const RYTHME_RECIT_MS = 1_500;
 
 export interface Collegue {
   nom: string;
@@ -15,23 +17,15 @@ export interface Collegue {
   photo: string | null;
 }
 
-const RYTHME_RECIT_MS = 1_500;
-const SANS_FICHE: Collegue = { nom: "Votre agent", role: "", photo: null };
-
-export function useFicheCollegue(profil: string): Collegue {
-  const [fiche, setFiche] = useState<Collegue>(SANS_FICHE);
-  useEffect(() => {
-    const agent = profil || "default";
-    let actif = true;
-    accueilApi
-      .fiche(agent)
-      .then((f) => actif && setFiche({ nom: f.nom || SANS_FICHE.nom, role: f.role || "", photo: f.photo ? adressePhoto(agent) : null }))
-      .catch(() => actif && setFiche(SANS_FICHE));
-    return () => {
-      actif = false;
-    };
-  }, [profil]);
-  return fiche;
+/** Qui est l'agent à l'écran : servi avec l'activité ; sans fiche (cellule plus ancienne), « Votre agent ». */
+export function collegue(recit: Recit): Collegue {
+  const agent = recit.agent;
+  const profil = recit.profil || "default";
+  return {
+    nom: agent?.nom || "Votre agent",
+    role: agent?.role || "",
+    photo: agent?.photo ? adressePhoto(profil) : null,
+  };
 }
 
 export function useRecit(enDirect: boolean): { recit: Recit; charge: boolean } {

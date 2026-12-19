@@ -1,0 +1,310 @@
+/*
+ * Écran de l'agent dans Mbiling Desktop : mêmes formes et animations que Mbiling Web
+ * (web/src/index.css, section « Écran de l'agent »), sur les couleurs du Desktop et l'or Mbiling.
+ */
+.mb-ecran {
+  --mb-accent: #e3ad6a;
+  --mb-accent-soft: color-mix(in srgb, #e3ad6a 16%, transparent);
+  --mb-accent-text: color-mix(in srgb, #e3ad6a 72%, var(--ui-text-primary));
+  --mb-line: var(--ui-stroke-secondary);
+  --mb-card: var(--ui-bg-card, var(--ui-bg-secondary));
+  --mb-panel: var(--ui-bg-editor);
+  --mb-raised: var(--ui-bg-chrome);
+  --mb-ok: var(--ui-green, #4ade80);
+  --background-base: var(--ui-bg-elevated);
+}
+
+.mb-ecran {
+  --mb-ecran-barre: 36px;
+  --mb-ecran-or: linear-gradient(135deg, #f7dcae 0%, #e3ad6a 55%, #b9813f 100%);
+}
+.mb-ecran-avatar {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  border-radius: 999px;
+  padding: 2px;
+  background: var(--mb-ecran-or);
+}
+.mb-ecran-avatar > img,
+.mb-ecran-initiales {
+  border-radius: 999px;
+  border: 2px solid var(--background-base);
+}
+.mb-ecran-initiales {
+  display: flex;
+  height: 100%;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  background: #141317;
+  color: #e3ad6a;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.mb-ecran-avatar-actif::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: 999px;
+  border: 2px solid var(--mb-accent);
+  opacity: 0;
+  animation: mb-ecran-respire 2.4s ease-in-out infinite;
+}
+.mb-ecran-presence {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  height: 28%;
+  width: 28%;
+  min-height: 9px;
+  min-width: 9px;
+  border-radius: 999px;
+  background: var(--mb-ok, #3fb37f);
+  border: 2px solid var(--background-base);
+}
+@keyframes mb-ecran-respire {
+  0% { transform: scale(0.92); opacity: 0.75; }
+  70% { transform: scale(1.12); opacity: 0; }
+  100% { transform: scale(1.12); opacity: 0; }
+}
+
+.mb-ecran-statut {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--mb-accent-text, var(--mb-accent));
+}
+.mb-ecran-points {
+  display: inline-flex;
+  gap: 3px;
+}
+.mb-ecran-points i {
+  height: 4px;
+  width: 4px;
+  border-radius: 999px;
+  background: currentColor;
+  animation: mb-ecran-point 1.2s ease-in-out infinite;
+}
+.mb-ecran-points i:nth-child(2) { animation-delay: 0.15s; }
+.mb-ecran-points i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes mb-ecran-point {
+  0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-2px); }
+}
+
+/* La fenêtre du navigateur, comme sur l'écran d'un collègue. */
+.mb-ecran-fenetre {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid var(--mb-line);
+  background: var(--mb-panel, var(--mb-card));
+  box-shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.55);
+  transition: box-shadow 0.3s, border-color 0.3s;
+}
+.mb-ecran-fenetre-main {
+  border-color: var(--mb-accent);
+  box-shadow: 0 0 0 3px var(--mb-accent-soft), 0 18px 40px -24px rgba(0, 0, 0, 0.55);
+}
+.mb-ecran-barre {
+  display: flex;
+  height: var(--mb-ecran-barre);
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0 0.7rem;
+  border-bottom: 1px solid var(--mb-line);
+  background: var(--mb-raised, var(--mb-card));
+}
+.mb-ecran-feux {
+  display: inline-flex;
+  gap: 5px;
+}
+.mb-ecran-feux i {
+  height: 9px;
+  width: 9px;
+  border-radius: 999px;
+  background: var(--mb-line);
+}
+.mb-ecran-adresse {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 0.4rem;
+  height: 24px;
+  padding: 0 0.65rem;
+  border-radius: 999px;
+  background: var(--background-base);
+  font-size: 12px;
+}
+.mb-ecran-direct {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--mb-accent-text, var(--mb-accent));
+}
+.mb-ecran-point {
+  height: 7px;
+  width: 7px;
+  border-radius: 999px;
+  background: #e5484d;
+  box-shadow: 0 0 0 0 rgba(229, 72, 77, 0.6);
+  animation: mb-ecran-rec 1.6s ease-out infinite;
+}
+@keyframes mb-ecran-rec {
+  0% { box-shadow: 0 0 0 0 rgba(229, 72, 77, 0.55); }
+  100% { box-shadow: 0 0 0 8px rgba(229, 72, 77, 0); }
+}
+.mb-ecran-page {
+  position: relative;
+  overflow: hidden;
+  outline: none;
+}
+.mb-ecran-fondu { animation: mb-ecran-fondu 0.35s ease-out both; }
+@keyframes mb-ecran-fondu { from { opacity: 0; } to { opacity: 1; } }
+
+/* L'agent lit : un voile doré balaie la page de haut en bas. */
+.mb-ecran-balayage {
+  pointer-events: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 28%;
+  background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, #e3ad6a 16%, transparent) 70%, color-mix(in srgb, #e3ad6a 55%, transparent) 100%);
+  border-bottom: 1.5px solid color-mix(in srgb, #e3ad6a 80%, transparent);
+  animation: mb-ecran-balayage 2.2s cubic-bezier(0.45, 0, 0.55, 1) 2;
+  opacity: 0;
+}
+@keyframes mb-ecran-balayage {
+  0% { transform: translateY(-100%); opacity: 0; }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translateY(360%); opacity: 0; }
+}
+
+/* Le curseur de l'agent, à son nom : il glisse jusqu'à son geste. */
+.mb-ecran-curseur {
+  pointer-events: none;
+  position: absolute;
+  z-index: 3;
+  transition: left 0.75s cubic-bezier(0.22, 1, 0.36, 1), top 0.75s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.35));
+}
+.mb-ecran-curseur-observe { opacity: 0.55; }
+.mb-ecran-fleche { display: block; margin: -2px 0 0 -2px; }
+.mb-ecran-etiquette {
+  position: absolute;
+  left: 16px;
+  top: 18px;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  padding: 2px 8px;
+  border-radius: 7px 999px 999px 999px;
+  background: var(--mb-ecran-or);
+  color: #141317;
+  font-size: 11px;
+  font-weight: 700;
+}
+.mb-ecran-bulle {
+  position: absolute;
+  left: 16px;
+  top: 42px;
+  width: max-content;
+  max-width: 260px;
+  padding: 6px 10px;
+  border-radius: 4px 12px 12px 12px;
+  background: #141317;
+  color: #ece8ee;
+  border: 1px solid color-mix(in srgb, #e3ad6a 55%, transparent);
+  font-size: 12px;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  word-break: break-word;
+  animation: mb-ecran-apparait 0.25s ease-out both;
+}
+.mb-ecran-caret {
+  display: inline-block;
+  height: 1em;
+  width: 2px;
+  margin-left: 1px;
+  vertical-align: -0.15em;
+  background: var(--mb-accent);
+  animation: mb-ecran-caret 0.9s steps(1) infinite;
+}
+@keyframes mb-ecran-caret { 50% { opacity: 0; } }
+.mb-ecran-onde {
+  position: absolute;
+  left: -14px;
+  top: -14px;
+  height: 28px;
+  width: 28px;
+  border-radius: 999px;
+  border: 2px solid var(--mb-accent);
+  background: color-mix(in srgb, #e3ad6a 25%, transparent);
+  animation: mb-ecran-onde 0.9s ease-out 0.55s both;
+}
+@keyframes mb-ecran-onde {
+  0% { transform: scale(0.3); opacity: 1; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+@keyframes mb-ecran-apparait {
+  from { opacity: 0; transform: translateY(4px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+/* « Ce que je fais » */
+.mb-ecran-journal {
+  min-height: 0;
+  max-height: 520px;
+  overflow-y: auto;
+}
+.mb-ecran-journal-compact { max-height: none; }
+.mb-ecran-ligne {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: 10px;
+}
+.mb-ecran-ligne-neuve {
+  background: var(--mb-accent-soft);
+  animation: mb-ecran-apparait 0.35s ease-out both;
+}
+.mb-ecran-ligne-icone {
+  display: inline-flex;
+  height: 24px;
+  width: 24px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: var(--mb-card);
+  color: var(--mb-accent-text, var(--mb-accent));
+}
+.mb-ecran-repos {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mb-ecran-avatar-actif::before,
+  .mb-ecran-points i,
+  .mb-ecran-point,
+  .mb-ecran-balayage,
+  .mb-ecran-onde,
+  .mb-ecran-caret,
+  .mb-ecran-fondu,
+  .mb-ecran-bulle,
+  .mb-ecran-ligne-neuve { animation: none; }
+  .mb-ecran-curseur { transition: none; }
+}

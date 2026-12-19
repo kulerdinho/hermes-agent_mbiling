@@ -102,7 +102,24 @@ async def ecran_activite(request: Request) -> dict[str, Any]:
     from plugins.mbiling_mains import ecran
     if not _connecte(request):
         raise HTTPException(status_code=401, detail="connexion requise")
-    return await asyncio.to_thread(ecran.activite)
+    etat = await asyncio.to_thread(ecran.activite)
+    if etat.get("profil"):
+        etat["agent"] = await asyncio.to_thread(ecran.fiche_agent, etat["profil"])
+    return etat
+
+
+@router.get("/ecran/agent/{profil}/photo")
+async def ecran_photo_agent(profil: str, request: Request) -> dict[str, Any]:
+    """La photo de l'agent en JSON (base64), pour les clients dont la porte REST ne lit que du JSON."""
+    import base64
+
+    from plugins.mbiling_mains import ecran
+    if not _connecte(request):
+        raise HTTPException(status_code=401, detail="connexion requise")
+    photo = await asyncio.to_thread(ecran.photo_agent, profil)
+    if photo is None:
+        raise HTTPException(status_code=404, detail="Pas de photo.")
+    return {"type": photo[0], "image": base64.b64encode(photo[1]).decode("ascii")}
 
 
 @router.get("/ecran/onglets")

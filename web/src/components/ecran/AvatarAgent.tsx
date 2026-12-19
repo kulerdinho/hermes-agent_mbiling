@@ -1,7 +1,7 @@
 /** Le visage de l'agent : sa photo (ou ses initiales sur l'or Mbiling), avec un halo qui respire quand il travaille. */
 import { useState } from "react";
 
-import { initiales } from "@/lib/ecran-scene";
+import { initiales } from "@mbiling/shared";
 import { cn } from "@/lib/utils";
 
 export function AvatarAgent({

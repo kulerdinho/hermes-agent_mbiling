@@ -6,7 +6,7 @@
 import { Loader2, Lock } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { type Geste, positionCurseur, type Scene, valeurVisible } from "@/lib/ecran-scene";
+import { type Geste, positionCurseur, type Scene, valeurVisible } from "@mbiling/shared";
 import { cn } from "@/lib/utils";
 
 /** Le texte apparaît lettre par lettre, comme tapé. */

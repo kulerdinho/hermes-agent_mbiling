@@ -26,6 +26,15 @@ export type MainsMessages = {
   premiereImage: string
   alt: string
   aide: string
+  votreAgent: string
+  ceQueJeFais: string
+  laisseMain: string
+  vousRegarde: string
+  disponible: string
+  journalVide: string
+  echec: string
+  auTravail: string
+  fige: string
 }
 
 const fr: MainsMessages = {
@@ -47,7 +56,16 @@ const fr: MainsMessages = {
   indisponible: raison => `Navigateur du PC indisponible : ${raison}`,
   premiereImage: 'Première image…',
   alt: 'Vue en direct du navigateur du PC',
-  aide: 'Vous avez la main : cliquez dans l’image, faites défiler, tapez au clavier. L’agent continue en parallèle.'
+  aide: 'Vous avez la main : cliquez dans l’image, faites défiler, tapez au clavier. L’agent continue en parallèle.',
+  votreAgent: 'Votre agent',
+  ceQueJeFais: 'Ce que je fais',
+  laisseMain: 'Je vous laisse la main, je regarde.',
+  vousRegarde: 'vous regarde',
+  disponible: 'Disponible : je n’utilise pas le navigateur en ce moment.',
+  journalVide: 'Le récit apparaîtra ici, geste par geste.',
+  echec: 'Ça n’a pas marché, je m’adapte.',
+  auTravail: 'au travail',
+  fige: 'Figé'
 }
 
 const en: MainsMessages = {
@@ -69,7 +87,16 @@ const en: MainsMessages = {
   indisponible: raison => `PC browser unavailable: ${raison}`,
   premiereImage: 'First frame…',
   alt: 'Live view of the PC browser',
-  aide: 'You have control: click in the image, scroll, type on the keyboard. The agent keeps working alongside.'
+  aide: 'You have control: click in the image, scroll, type on the keyboard. The agent keeps working alongside.',
+  votreAgent: 'Your agent',
+  ceQueJeFais: 'What I’m doing',
+  laisseMain: 'You have control, I’m watching.',
+  vousRegarde: 'is watching',
+  disponible: 'Available: not using the browser right now.',
+  journalVide: 'The story will appear here, step by step.',
+  echec: 'That didn’t work, adjusting.',
+  auTravail: 'working',
+  fige: 'Frozen'
 }
 
 const es: MainsMessages = {
@@ -91,7 +118,16 @@ const es: MainsMessages = {
   indisponible: raison => `Navegador del PC no disponible: ${raison}`,
   premiereImage: 'Primera imagen…',
   alt: 'Vista en directo del navegador del PC',
-  aide: 'Tiene el control: haga clic en la imagen, desplácese, escriba con el teclado. El agente sigue trabajando.'
+  aide: 'Tiene el control: haga clic en la imagen, desplácese, escriba con el teclado. El agente sigue trabajando.',
+  votreAgent: 'Su agente',
+  ceQueJeFais: 'Lo que hago',
+  laisseMain: 'Le dejo el control, estoy mirando.',
+  vousRegarde: 'le mira',
+  disponible: 'Disponible: no uso el navegador ahora.',
+  journalVide: 'El relato aparecerá aquí, paso a paso.',
+  echec: 'No funcionó, me adapto.',
+  auTravail: 'trabajando',
+  fige: 'Congelado'
 }
 
 const de: MainsMessages = {
@@ -113,7 +149,16 @@ const de: MainsMessages = {
   indisponible: raison => `PC-Browser nicht verfügbar: ${raison}`,
   premiereImage: 'Erstes Bild…',
   alt: 'Live-Ansicht des PC-Browsers',
-  aide: 'Sie haben die Steuerung: ins Bild klicken, scrollen, tippen. Der Agent arbeitet parallel weiter.'
+  aide: 'Sie haben die Steuerung: ins Bild klicken, scrollen, tippen. Der Agent arbeitet parallel weiter.',
+  votreAgent: 'Ihr Agent',
+  ceQueJeFais: 'Was ich gerade tue',
+  laisseMain: 'Sie haben die Steuerung, ich sehe zu.',
+  vousRegarde: 'sieht zu',
+  disponible: 'Verfügbar: Ich nutze den Browser gerade nicht.',
+  journalVide: 'Hier erscheint der Verlauf, Schritt für Schritt.',
+  echec: 'Das hat nicht geklappt, ich passe mich an.',
+  auTravail: 'bei der Arbeit',
+  fige: 'Angehalten'
 }
 
 export const MAINS_LOCALES: PluginLocaleBundles = { fr, en, es, de }

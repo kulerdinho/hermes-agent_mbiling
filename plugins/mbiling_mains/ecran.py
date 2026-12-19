@@ -329,3 +329,34 @@ def apres_outil_navigateur(tool_name: str = "", tool_call_id: str = "", status: 
     except Exception:  # noqa: BLE001
         pass
     return None
+
+
+# ---- Qui est l'agent à l'écran : nom, rôle et photo, pour tous les clients ------------------------------
+
+def fiche_agent(profil: str) -> dict[str, Any]:
+    """Nom, rôle et présence d'une photo de l'agent (fiche de « Premiers pas » / page Agents). Les clients
+    qui ne joignent que les routes de ce plugin (Desktop, mobile) l'ont ainsi avec l'activité."""
+    if not profil:
+        return {"nom": "", "role": "", "photo": False}
+    try:
+        from mbiling_cli.web_routers.accueil import lire_fiche
+        fiche = lire_fiche(profil)
+    except Exception:  # noqa: BLE001 — profil supprimé ou illisible : l'écran garde « Votre agent »
+        return {"nom": "", "role": "", "photo": False}
+    return {"nom": str(fiche.get("nom") or "")[:80], "role": str(fiche.get("role") or "")[:120],
+            "photo": bool(fiche.get("photo"))}
+
+
+def photo_agent(profil: str) -> Optional[tuple[str, bytes]]:
+    """La photo de l'agent (type, octets), ou None."""
+    if not profil:
+        return None
+    try:
+        from mbiling_cli.web_routers.accueil import _dossier_agent, photo_de
+        chemin = photo_de(_dossier_agent(profil))
+    except Exception:  # noqa: BLE001
+        return None
+    if chemin is None:
+        return None
+    types = {".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp"}
+    return types.get(chemin.suffix.lower(), "image/jpeg"), chemin.read_bytes()

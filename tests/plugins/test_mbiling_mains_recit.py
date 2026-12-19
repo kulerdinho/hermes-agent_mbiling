@@ -1,6 +1,8 @@
 """Récit des gestes de l'agent : l'écran raconte à la première personne ce qu'il fait dans le navigateur."""
 from __future__ import annotations
 
+import pytest
+
 from plugins.mbiling_mains import ecran, recit
 
 
@@ -84,3 +86,39 @@ def test_crochets_avant_et_apres(monkeypatch, tmp_path):
     ecran.apres_outil_navigateur(tool_name="terminal", tool_call_id="t9", status="error")
     gestes = ecran.activite(chemin=fichier, config={})["gestes"]
     assert [(g["texte"], g["etat"]) for g in gestes] == [("Je clique", "fait")]
+
+
+def test_fiche_et_photo_de_l_agent_pour_tous_les_clients(monkeypatch, tmp_path):
+    """L'activité dit qui agit (nom, rôle, photo) : Desktop et mobile n'ont que les routes de ce plugin."""
+    import asyncio
+    import base64
+    from types import SimpleNamespace
+
+    from fastapi import HTTPException
+
+    from mbiling_cli.web_routers import accueil
+    from plugins.mbiling_mains.dashboard import plugin_api
+
+    dossier = tmp_path / "ada"
+    dossier.mkdir()
+    (dossier / "photo.png").write_bytes(b"PNG")
+    monkeypatch.setattr(accueil, "lire_fiche", lambda p: {"nom": "Ada", "role": "Recherche", "photo": True})
+    monkeypatch.setattr(accueil, "_dossier_agent", lambda p: dossier)
+    monkeypatch.setattr(ecran, "activite", lambda: {"actif": True, "profil": "ada", "gestes": []})
+    connecte = SimpleNamespace(state=SimpleNamespace(session=object()), headers={})
+
+    etat = asyncio.run(plugin_api.ecran_activite(connecte))
+    assert etat["agent"] == {"nom": "Ada", "role": "Recherche", "photo": True}
+    photo = asyncio.run(plugin_api.ecran_photo_agent("ada", connecte))
+    assert photo["type"] == "image/png" and base64.b64decode(photo["image"]) == b"PNG"
+
+    (dossier / "photo.png").unlink()
+    with pytest.raises(HTTPException) as absente:
+        asyncio.run(plugin_api.ecran_photo_agent("ada", connecte))
+    assert absente.value.status_code == 404
+
+    def illisible(_p):
+        raise FileNotFoundError("profil supprimé")
+
+    monkeypatch.setattr(accueil, "lire_fiche", illisible)
+    assert ecran.fiche_agent("ada") == {"nom": "", "role": "", "photo": False}
