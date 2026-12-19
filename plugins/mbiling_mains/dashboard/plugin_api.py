@@ -67,9 +67,19 @@ def _compte_et_session(session: Any) -> tuple[str, str]:
 
 # ---- Écran du navigateur du PC (1c.7, 1c.8) : vue en direct et reprise de main --------------------
 
+def _connecte(request: Request) -> bool:
+    """Compte connecté (nuage), jeton d'appareil, ticket de Mbiling Desktop, ou jeton de session du
+    tableau de bord lui-même (installation locale, sans compte) : les mêmes portes que le reste de /api."""
+    if getattr(request.state, "session", None) is not None or getattr(request.state, "token_authenticated", False) \
+            or getattr(request.state, "native_http_principal", None):
+        return True
+    from mbiling_cli.web_server import _has_valid_session_token
+    return _has_valid_session_token(request)
+
+
 def _exiger_vue(request: Request) -> None:
     from plugins.mbiling_mains import ecran
-    if getattr(request.state, "session", None) is None and not getattr(request.state, "token_authenticated", False):
+    if not _connecte(request):
         raise HTTPException(status_code=401, detail="connexion requise")
     if not ecran.vue_permise():
         raise HTTPException(status_code=403, detail="vue du navigateur du PC coupée par votre organisation")
@@ -90,7 +100,7 @@ async def ecran_activite(request: Request) -> dict[str, Any]:
     et mobile pour ouvrir la fenêtre flottante sur toutes leurs pages. Jamais 403 : une vue coupée
     répond simplement ``actif: false``."""
     from plugins.mbiling_mains import ecran
-    if getattr(request.state, "session", None) is None and not getattr(request.state, "token_authenticated", False):
+    if not _connecte(request):
         raise HTTPException(status_code=401, detail="connexion requise")
     return await asyncio.to_thread(ecran.activite)
 
@@ -130,6 +140,18 @@ async def ecran_image(onglet: str, request: Request) -> dict[str, Any]:
     except (MainsIndisponibles, OSError, asyncio.TimeoutError) as exc:
         raise HTTPException(status_code=503, detail=str(exc) or "navigateur du PC injoignable") from exc
     return {"type": "image/jpeg", "image": base64.b64encode(image).decode("ascii")}
+
+
+@router.get("/ecran/{onglet}/scene")
+async def ecran_scene(onglet: str, request: Request) -> dict[str, Any]:
+    """L'image (base64) avec la taille de la vue et le champ qui a le focus : l'écran y dessine le
+    curseur de l'agent, ses clics et ce qu'il écrit."""
+    from plugins.mbiling_mains import ecran
+    _exiger_vue(request)
+    try:
+        return await ecran.scene(onglet)
+    except (MainsIndisponibles, OSError, asyncio.TimeoutError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc) or "navigateur du PC injoignable") from exc
 
 
 @router.post("/ecran/{onglet}/geste")

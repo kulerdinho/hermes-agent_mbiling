@@ -27,6 +27,9 @@ class FauxNavigateur:
                          "cssLayoutViewport": {"clientWidth": 1000, "clientHeight": 500}}
                 elif m["method"] == "Page.captureScreenshot":
                     r = {"data": base64.b64encode(b"JPEG").decode()}
+                elif m["method"] == "Runtime.evaluate":
+                    r = {"result": {"type": "object", "value": {
+                        "l": 1000, "h": 500, "champ": {"x": 10, "y": 20, "l": 200, "h": 30, "secret": False}}}}
                 else:
                     r = {}
                 await ws.send(json.dumps({"id": m["id"], "result": r}))
@@ -129,7 +132,7 @@ def test_image_en_json_pour_desktop_et_mobile(monkeypatch):
     corps = asyncio.run(plugin_api.ecran_image("P1", connecte))
     assert corps == {"type": "image/jpeg", "image": base64.b64encode(b"JPEG").decode()}
 
-    anonyme = SimpleNamespace(state=SimpleNamespace())
+    anonyme = SimpleNamespace(state=SimpleNamespace(), headers={})
     with pytest.raises(HTTPException) as refus:
         asyncio.run(plugin_api.ecran_image("P1", anonyme))
     assert refus.value.status_code == 401
@@ -149,8 +152,8 @@ def test_activite_du_navigateur_pour_la_fenetre_flottante(tmp_path):
     ecran.noter_activite("browser_navigate", maintenant=1000.0, chemin=fichier, config={})
     ecran.noter_activite("browser_click", maintenant=1030.0, chemin=fichier, config={})
     etat = ecran.activite(maintenant=1100.0, chemin=fichier, config={})
-    assert etat == {"actif": True, "vue": True, "flottant": True, "debut": 1000.0, "derniere": 1030.0,
-                    "outil": "browser_click"}
+    assert {k: etat[k] for k in ("actif", "vue", "flottant", "debut", "derniere", "outil")} == {
+        "actif": True, "vue": True, "flottant": True, "debut": 1000.0, "derniere": 1030.0, "outil": "browser_click"}
     assert ecran.activite(maintenant=1030.0 + ecran.ACTIF_SECONDES_DEFAUT + 1, chemin=fichier, config={})["actif"] is False
 
     ecran.noter_activite("browser_type", maintenant=2000.0, chemin=fichier, config={})
@@ -195,8 +198,37 @@ def test_route_activite(monkeypatch):
 
     monkeypatch.setattr(ecran, "activite", lambda: {"actif": False, "vue": False, "flottant": True,
                                                     "debut": None, "derniere": None, "outil": ""})
-    connecte = SimpleNamespace(state=SimpleNamespace(session=object()))
+    connecte = SimpleNamespace(state=SimpleNamespace(session=object()), headers={})
     assert asyncio.run(plugin_api.ecran_activite(connecte))["vue"] is False
     with pytest.raises(HTTPException) as refus:
-        asyncio.run(plugin_api.ecran_activite(SimpleNamespace(state=SimpleNamespace())))
+        asyncio.run(plugin_api.ecran_activite(SimpleNamespace(state=SimpleNamespace(), headers={})))
     assert refus.value.status_code == 401
+
+
+def test_routes_de_l_ecran_sur_un_tableau_de_bord_local(monkeypatch):
+    """Installation locale, sans compte : le jeton de session du tableau de bord ouvre l'écran comme le
+    reste de /api ; un mauvais jeton reste refusé."""
+    from types import SimpleNamespace
+
+    from fastapi import HTTPException
+
+    from mbiling_cli import web_server
+    from plugins.mbiling_mains.dashboard import plugin_api
+
+    monkeypatch.setattr(ecran, "activite", lambda: {"actif": False})
+    entete = web_server._SESSION_HEADER_NAME
+    local = SimpleNamespace(state=SimpleNamespace(), headers={entete: web_server._SESSION_TOKEN})
+    assert asyncio.run(plugin_api.ecran_activite(local)) == {"actif": False}
+    with pytest.raises(HTTPException) as refus:
+        asyncio.run(plugin_api.ecran_activite(SimpleNamespace(state=SimpleNamespace(), headers={entete: "faux"})))
+    assert refus.value.status_code == 401
+
+
+def test_scene_image_taille_et_champ(navigateur):
+    """La scène donne l'image, la taille de la vue et le champ qui a le focus, lus sans rien modifier."""
+    vue = asyncio.run(ecran.scene("P1"))
+    assert base64.b64decode(vue["image"]) == b"JPEG"
+    assert (vue["largeur"], vue["hauteur"]) == (1000, 500)
+    assert vue["champ"] == {"x": 10, "y": 20, "l": 200, "h": 30, "secret": False}
+    sonde = [m for m in navigateur.recues if m["method"] == "Runtime.evaluate"][0]
+    assert sonde["params"]["returnByValue"] is True and "activeElement" in sonde["params"]["expression"]

@@ -1,12 +1,20 @@
 /**
- * Écran du navigateur du PC (points 1c.7 et 1c.8) : vue en direct de l'onglet que l'agent pilote
- * sur le PC de l'utilisateur, et reprise de main (clic, saisie, touches, défilement).
- * Routes de la cellule : /api/plugins/mbiling_mains/ecran/… (plugins/mbiling_mains/ecran.py).
+ * Écran de l'agent (points 1c.7 et 1c.8) : l'onglet qu'il pilote sur le PC de l'utilisateur, montré comme
+ * l'écran d'un collègue au travail. Son visage et son nom, ce qu'il est en train de faire à la première
+ * personne, son curseur à son nom qui va cliquer, ce qu'il écrit, et le journal « Ce que je fais ».
+ * L'utilisateur peut figer l'image ou prendre la main (clic, saisie, touches, défilement).
+ * Routes de la cellule : /api/plugins/mbiling_mains/ecran/… (plugins/mbiling_mains/ecran.py, recit.py).
  */
-import { Download, Hand, Loader2, MonitorPlay, Pause, Play } from "lucide-react";
+import { Download, Hand, Loader2, Pause, Play } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { AvatarAgent } from "@/components/ecran/AvatarAgent";
+import { JournalGestes } from "@/components/ecran/JournalGestes";
+import { SceneNavigateur } from "@/components/ecran/SceneNavigateur";
+import { useFicheCollegue, useLecture, useRecit } from "@/components/ecran/useCollegue";
 import { authedFetch, fetchJSON } from "@/lib/api";
+import { dureeTravail, lireScene, type Scene } from "@/lib/ecran-scene";
+import { cn } from "@/lib/utils";
 
 interface Onglet {
   id: string;
@@ -15,7 +23,7 @@ interface Onglet {
 }
 
 const BASE = "/api/plugins/mbiling_mains/ecran";
-const RYTHME_IMAGE_MS = 1_200;
+const RYTHME_IMAGE_MS = 1_000;
 const RYTHME_ONGLETS_MS = 5_000;
 const TOUCHES = new Set(["Enter", "Backspace", "Tab", "Escape", "Delete", "ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown", "PageUp", "PageDown", "Home", "End"]);
 
@@ -39,6 +47,71 @@ function AucunPC({ detail }: { detail: string }) {
   );
 }
 
+/** L'image et ce qu'il faut pour y dessiner l'agent ; une cellule plus ancienne n'a que la capture JPEG. */
+function useScene(onglet: string, enDirect: boolean): Scene | null {
+  const [scene, setScene] = useState<Scene | null>(null);
+  const urlObjet = useRef("");
+  const sansScene = useRef(false);
+
+  useEffect(() => {
+    setScene(null);
+  }, [onglet]);
+
+  useEffect(() => {
+    if (!onglet || !enDirect) return;
+    let vivant = true;
+    let enCours = false;
+    const rafraichir = async () => {
+      if (enCours || document.visibilityState !== "visible") return;
+      enCours = true;
+      try {
+        if (!sansScene.current) {
+          try {
+            const s = lireScene(await fetchJSON<unknown>(`${BASE}/${encodeURIComponent(onglet)}/scene`));
+            if (s && vivant) setScene(s);
+            return;
+          } catch (e) {
+            // Une cellule plus ancienne n'a pas la route : on se contente de la capture JPEG.
+            if ((e as { status?: number })?.status !== 404) return; // le prochain tour réessaie
+            sansScene.current = true;
+          }
+        }
+        const r = await authedFetch(`${BASE}/${encodeURIComponent(onglet)}/capture`, { cache: "no-store" });
+        if (r.ok && vivant) {
+          const url = URL.createObjectURL(await r.blob());
+          if (urlObjet.current) URL.revokeObjectURL(urlObjet.current);
+          urlObjet.current = url;
+          setScene({ image: url, largeur: null, hauteur: null, champ: null });
+        }
+      } catch {
+        /* le prochain tour réessaie */
+      } finally {
+        enCours = false;
+      }
+    };
+    void rafraichir();
+    const minuteur = window.setInterval(() => void rafraichir(), RYTHME_IMAGE_MS);
+    return () => {
+      vivant = false;
+      window.clearInterval(minuteur);
+    };
+  }, [onglet, enDirect]);
+
+  useEffect(() => () => {
+    if (urlObjet.current) URL.revokeObjectURL(urlObjet.current);
+  }, []);
+  return scene;
+}
+
+/** Re-rendu chaque minute pour « au travail depuis … ». */
+function useHorloge(ms = 30_000) {
+  const [, setT] = useState(0);
+  useEffect(() => {
+    const m = window.setInterval(() => setT((t) => t + 1), ms);
+    return () => window.clearInterval(m);
+  }, [ms]);
+}
+
 /**
  * `compact` : sans cadre ni titre, pour la fenêtre flottante (FenetreEcranPC).
  * `titre` et `action` permettent de le reprendre ailleurs (tableau de bord : « Écran de l'agent »).
@@ -50,11 +123,15 @@ export function EcranNavigateurPC({
 }: { compact?: boolean; titre?: string; action?: React.ReactNode } = {}) {
   const [onglets, setOnglets] = useState<Onglet[] | null>(null);
   const [choisi, setChoisi] = useState<string>("");
-  const [image, setImage] = useState<string>("");
   const [erreur, setErreur] = useState<string>("");
   const [enDirect, setEnDirect] = useState(true);
   const [main, setMain] = useState(false);
-  const imageRef = useRef<string>("");
+  useHorloge();
+
+  const { recit, charge } = useRecit(enDirect);
+  const fiche = useFicheCollegue(recit.profil);
+  const { courant, joues } = useLecture(recit.gestes, charge);
+  const scene = useScene(choisi, enDirect);
 
   const chargerOnglets = useCallback(async () => {
     try {
@@ -74,39 +151,6 @@ export function EcranNavigateurPC({
     return () => window.clearInterval(minuteur);
   }, [chargerOnglets]);
 
-  useEffect(() => {
-    if (!choisi || !enDirect) return;
-    let vivant = true;
-    let enCours = false;
-    const rafraichir = async () => {
-      if (enCours) return;
-      enCours = true;
-      try {
-        const r = await authedFetch(`${BASE}/${encodeURIComponent(choisi)}/capture`, { cache: "no-store" });
-        if (r.ok && vivant) {
-          const url = URL.createObjectURL(await r.blob());
-          if (imageRef.current) URL.revokeObjectURL(imageRef.current);
-          imageRef.current = url;
-          setImage(url);
-        }
-      } catch {
-        /* le prochain tour réessaie */
-      } finally {
-        enCours = false;
-      }
-    };
-    void rafraichir();
-    const minuteur = window.setInterval(() => void rafraichir(), RYTHME_IMAGE_MS);
-    return () => {
-      vivant = false;
-      window.clearInterval(minuteur);
-    };
-  }, [choisi, enDirect]);
-
-  useEffect(() => () => {
-    if (imageRef.current) URL.revokeObjectURL(imageRef.current);
-  }, []);
-
   const geste = useCallback(
     async (corps: Record<string, unknown>) => {
       if (!choisi) return;
@@ -123,51 +167,68 @@ export function EcranNavigateurPC({
     [choisi],
   );
 
-  const position = (e: React.MouseEvent<HTMLImageElement> | React.WheelEvent<HTMLImageElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
-  };
-
   const onglet = onglets?.find((o) => o.id === choisi);
+  const auTravail = recit.actif && !!choisi;
+  const prenom = fiche.nom.split(/\s+/)[0] || fiche.nom;
+  const statut = !choisi
+    ? onglets === null ? "Je cherche le navigateur du PC…" : erreur ? "Hors ligne" : "Disponible"
+    : main
+      ? "Je vous laisse la main, je regarde."
+      : auTravail && courant
+        ? courant.texte
+        : "Disponible : je n'utilise pas le navigateur en ce moment.";
 
   return (
-    <section className={compact ? "flex min-h-0 flex-col" : "mb-card flex min-h-0 flex-col p-4"}>
-      <div className={compact ? "mb-2 flex flex-wrap items-center justify-end gap-2" : "mb-3 flex flex-wrap items-center justify-end gap-2"}>
-        {!compact && (
-          <h2 className="mr-auto flex items-center gap-2 text-[14px] font-semibold text-foreground">
-            <MonitorPlay className="h-4 w-4" /> {titre}
-          </h2>
-        )}
+    <section className={cn("mb-ecran", compact ? "flex min-h-0 flex-col gap-2" : "mb-card flex min-h-0 flex-col gap-3 p-4")}>
+      {/* Présence : qui travaille, et ce qu'il fait, à la première personne. */}
+      <header className="flex flex-wrap items-center gap-3">
+        <AvatarAgent nom={fiche.nom} photo={fiche.photo} taille={compact ? 34 : 44} auTravail={auTravail && !main} />
+        <div className="min-w-0 flex-1">
+          <p className="flex flex-wrap items-baseline gap-x-2 text-[14px] font-semibold leading-tight text-foreground">
+            <span className="truncate">{fiche.nom}</span>
+            {!compact && (fiche.role || titre) && (
+              <span className="truncate text-xs font-normal text-muted-foreground">{fiche.role || titre}</span>
+            )}
+          </p>
+          <p className="mb-ecran-statut" aria-live="polite">
+            <span className="truncate">{statut}</span>
+            {auTravail && !main && courant?.etat === "en_cours" && (
+              <span className="mb-ecran-points" aria-hidden><i /><i /><i /></span>
+            )}
+            {auTravail && recit.debut && !compact && (
+              <span className="shrink-0 text-muted-foreground">· au travail {dureeTravail(recit.debut)}</span>
+            )}
+          </p>
+        </div>
         {action}
         {choisi && (
-        <div className="flex flex-wrap items-center gap-2">
-          {onglets && onglets.length > 1 && (
-            <select
-              className="rounded-lg border border-border bg-background-base px-2 py-1 text-xs"
-              value={choisi}
-              onChange={(e) => setChoisi(e.target.value)}
-              aria-label="Onglet affiché"
+          <div className="flex flex-wrap items-center gap-2">
+            {onglets && onglets.length > 1 && (
+              <select
+                className="max-w-[180px] rounded-lg border border-border bg-background-base px-2 py-1 text-xs"
+                value={choisi}
+                onChange={(e) => setChoisi(e.target.value)}
+                aria-label="Onglet affiché"
+              >
+                {onglets.map((o) => (
+                  <option key={o.id} value={o.id}>{o.titre || o.adresse}</option>
+                ))}
+              </select>
+            )}
+            <button type="button" className="mb-btn-ghost inline-flex items-center gap-1 text-xs" onClick={() => setEnDirect((v) => !v)}>
+              {enDirect ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+              {enDirect ? "Figer" : "En direct"}
+            </button>
+            <button
+              type="button"
+              className={main ? "mb-btn-accent inline-flex items-center gap-1 text-xs" : "mb-btn-ghost inline-flex items-center gap-1 text-xs"}
+              onClick={() => setMain((v) => !v)}
             >
-              {onglets.map((o) => (
-                <option key={o.id} value={o.id}>{o.titre || o.adresse}</option>
-              ))}
-            </select>
-          )}
-          <button type="button" className="mb-btn-ghost inline-flex items-center gap-1 text-xs" onClick={() => setEnDirect((v) => !v)}>
-            {enDirect ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-            {enDirect ? "Figer" : "En direct"}
-          </button>
-          <button
-            type="button"
-            className={main ? "mb-btn-accent inline-flex items-center gap-1 text-xs" : "mb-btn-ghost inline-flex items-center gap-1 text-xs"}
-            onClick={() => setMain((v) => !v)}
-            disabled={!choisi}
-          >
-            <Hand className="h-3.5 w-3.5" /> {main ? "Rendre la main" : "Prendre la main"}
-          </button>
-        </div>
+              <Hand className="h-3.5 w-3.5" /> {main ? "Rendre la main" : "Prendre la main"}
+            </button>
+          </div>
         )}
-      </div>
+      </header>
 
       {onglets === null ? (
         <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Recherche du navigateur du PC…</p>
@@ -175,40 +236,44 @@ export function EcranNavigateurPC({
         erreur ? (
           <AucunPC detail={erreur} />
         ) : (
-          <p className="text-sm text-muted-foreground">
-            Votre PC est relié. Aucune page n'est ouverte par l'agent pour l'instant : elle s'affichera ici dès qu'il se servira du navigateur.
-          </p>
+          <div className="mb-ecran-repos">
+            <AvatarAgent nom={fiche.nom} photo={fiche.photo} taille={compact ? 48 : 64} />
+            <p className="text-sm text-muted-foreground">
+              Votre PC est relié. {prenom} n'a ouvert aucune page pour l'instant : dès qu'une page s'ouvrira, vous verrez{" "}
+              {prenom} y travailler ici, en direct.
+            </p>
+          </div>
         )
       ) : (
-        <div className="flex flex-col gap-2">
-          {onglet && <p className="truncate text-xs text-muted-foreground">{onglet.titre} · {onglet.adresse}</p>}
-          {image ? (
-            <img
-              src={image}
-              alt="Vue en direct du navigateur du PC"
-              tabIndex={main ? 0 : -1}
-              className={main ? "w-full cursor-crosshair rounded-xl border-2 outline-none" : "w-full rounded-xl border border-border"}
-              style={main ? { borderColor: "var(--mb-accent)" } : undefined}
-              onClick={(e) => main && void geste({ type: "clic", ...position(e) })}
-              onWheel={(e) => main && void geste({ type: "defiler", ...position(e), dy: e.deltaY })}
-              onKeyDown={(e) => {
-                if (!main) return;
-                if (TOUCHES.has(e.key)) {
-                  e.preventDefault();
-                  void geste({ type: "touche", touche: e.key });
-                } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-                  e.preventDefault();
-                  void geste({ type: "texte", texte: e.key });
-                }
-              }}
-            />
-          ) : (
-            <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Première image…</p>
-          )}
-          {main && <p className="text-xs text-muted-foreground">Vous avez la main : cliquez dans l'image, faites défiler, tapez au clavier. L'agent continue en parallèle.</p>}
-          {erreur && <p className="text-xs text-destructive">{erreur}</p>}
+        <div className={cn("grid gap-3", !compact && "xl:grid-cols-[minmax(0,1fr)_260px]")}>
+          <SceneNavigateur
+            scene={scene}
+            adresse={onglet?.adresse ?? ""}
+            titre={onglet?.titre ?? ""}
+            nom={prenom}
+            courant={auTravail ? courant : null}
+            main={main}
+            enDirect={enDirect}
+            surClic={(x, y) => void geste({ type: "clic", x, y })}
+            surDefiler={(x, y, dy) => void geste({ type: "defiler", x, y, dy })}
+            surTouche={(e) => {
+              if (TOUCHES.has(e.key)) {
+                e.preventDefault();
+                void geste({ type: "touche", touche: e.key });
+              } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                e.preventDefault();
+                void geste({ type: "texte", texte: e.key });
+              }
+            }}
+          />
+          <aside className={cn("mb-ecran-journal", compact && "mb-ecran-journal-compact")}>
+            {!compact && <h3 className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">Ce que je fais</h3>}
+            <JournalGestes gestes={joues} max={compact ? 3 : 14} nom={prenom} />
+          </aside>
         </div>
       )}
+      {main && <p className="text-xs text-muted-foreground">Vous avez la main : cliquez dans l'image, faites défiler, tapez au clavier. {prenom} continue en parallèle.</p>}
+      {erreur && choisi && <p className="text-xs text-destructive">{erreur}</p>}
     </section>
   );
 }

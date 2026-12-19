@@ -75,7 +75,7 @@ export function FenetreEcranPC({ enHaut = false }: { enHaut?: boolean }) {
           title={reduite ? "Afficher la vue" : "Réduire"}
         >
           <MonitorPlay className="h-3.5 w-3.5 shrink-0" />
-          <span className="truncate">L'agent utilise le navigateur du PC</span>
+          <span className="truncate">Écran de l'agent · en direct</span>
         </button>
         <button type="button" className="mb-btn-ghost p-1" onClick={() => setReduite((v) => !v)} aria-label={reduite ? "Afficher la vue" : "Réduire"}>
           <Minus className="h-3.5 w-3.5" />

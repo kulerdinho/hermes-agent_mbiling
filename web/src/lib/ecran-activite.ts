@@ -6,8 +6,8 @@
  */
 export const ROUTE_ACTIVITE = "/api/plugins/mbiling_mains/ecran/activite";
 export const RYTHME_ACTIVITE_MS = 4_000;
-/** Pages qui montrent déjà l'écran complet : la fenêtre flottante s'y efface. */
-export const PAGES_ECRAN = new Set(["/controle"]);
+/** Pages qui montrent déjà l'écran (Centre de contrôle, tableau de bord) : la fenêtre flottante s'y efface. */
+export const PAGES_ECRAN = new Set(["/controle", "/"]);
 /** Clé de session du navigateur : série d'actions pour laquelle l'utilisateur a fermé la fenêtre. */
 export const CLE_FERMEE = "mbiling.ecran.fermeePour";
 
