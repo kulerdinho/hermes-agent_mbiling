@@ -5,7 +5,8 @@ crée l'agent principal (nom, rôle, instructions, photo), branche son cerveau (
 fournisseur, abonnement ChatGPT ou autre API compatible), puis mène un court entretien avec l'agent.
 
 Le réglage vient de Management, par la couche imposée de la cellule (``mbiling.accueil``) ; l'état
-(fait, mission) est gardé dans ``accueil.json`` à la racine de l'espace. Hors d'une cellule Mbiling
+(étape atteinte, fait, mission) est gardé dans ``accueil.json`` à la racine de l'espace : un autre
+navigateur ou appareil du même compte reprend donc là où le parcours en est. Hors d'une cellule Mbiling
 (pas de ``MBILING_ORGANISATION``) ou sans réglage, l'accueil n'existe pas. Un espace déjà utilisé (au
 moins une conversation enregistrée) est considéré comme fait : personne n'est jamais bloqué.
 """
@@ -18,6 +19,7 @@ import logging
 import os
 import re
 import sqlite3
+import threading
 import time
 from pathlib import Path
 from typing import Any, Optional
@@ -100,6 +102,20 @@ def ecrire_etat(etat: dict[str, Any], base: Optional[Path] = None) -> None:
     from utils import atomic_write_text
     atomic_write_text((base or racine()) / ETAT, json.dumps(etat, ensure_ascii=False, indent=2) + "\n",
                       create_mode=0o644)
+
+
+_VERROU_ETAT = threading.Lock()
+
+
+def avancer(etape: int, base: Optional[Path] = None) -> int:
+    """Note l'étape atteinte (jamais en arrière : « Retour » dans un navigateur ne recule pas les autres)."""
+    with _VERROU_ETAT:
+        etat = lire_etat(base)
+        atteinte = max(int(etat.get("etape") or 1), etape)
+        if atteinte != etat.get("etape"):
+            etat["etape"] = atteinte
+            ecrire_etat(etat, base)
+        return atteinte
 
 
 def _exiger_actif() -> dict[str, Any]:
@@ -206,6 +222,10 @@ class AgentPropose(BaseModel):
     role: str = Field(default="", max_length=200)
 
 
+class EtapeAccueil(BaseModel):
+    etape: int = Field(ge=1, le=4)
+
+
 class FinAccueil(BaseModel):
     passe: bool = False
     organisation: str = Field(default="", max_length=120)
@@ -223,11 +243,19 @@ async def etat_accueil() -> dict[str, Any]:
         return {"actif": False, "fait": True}
     etat = await run_in_threadpool(lire_etat)
     reponse: dict[str, Any] = {"actif": True, "fait": bool(etat.get("fait")), "reglages": r,
+                               "etape": int(etat.get("etape") or 1),
                                "agent": await run_in_threadpool(_agent_principal)}
     # Après l'accueil, un rappel invite à compléter l'agent principal jusqu'à ce qu'il soit ouvert.
     reponse["rappel"] = bool(etat.get("fait") and etat.get("rappel_agent")
                              and (r.get("rappel_agent") or {}).get("actif", True))
     return reponse
+
+
+@router.post("/api/accueil/etape")
+async def noter_etape(body: EtapeAccueil) -> dict[str, Any]:
+    """L'organisation est nommée hors de la cellule (orchestrateur) : la page signale l'étape atteinte."""
+    _exiger_actif()
+    return {"ok": True, "etape": await run_in_threadpool(avancer, body.etape)}
 
 
 @router.post("/api/accueil/rappel-vu")
@@ -277,6 +305,7 @@ async def creer_agent_principal(body: AgentAccueil) -> dict[str, Any]:
                           create_mode=0o644)
 
     await run_in_threadpool(_ecrire)
+    await run_in_threadpool(avancer, 3)
     return {"ok": True, "nom": nom, "role": role}
 
 
@@ -400,6 +429,13 @@ def _choisir_ia_mbiling(modele: str) -> None:
 
 @router.post("/api/accueil/cerveau")
 async def brancher_cerveau(body: CerveauAccueil) -> dict[str, Any]:
+    reponse = await _brancher_cerveau(body)
+    if reponse.get("applique"):
+        await run_in_threadpool(avancer, 4)
+    return reponse
+
+
+async def _brancher_cerveau(body: CerveauAccueil) -> dict[str, Any]:
     r = _exiger_actif()
     mode, fournisseur = body.mode, body.fournisseur
     proposes = {f.get("id"): set(f.get("modes") or []) for f in r.get("fournisseurs") or []}

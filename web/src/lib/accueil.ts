@@ -33,6 +33,8 @@ export interface ReglageAccueil {
 export interface EtatAccueil {
   actif: boolean;
   fait: boolean;
+  /** Étape atteinte, gardée par l'espace : un autre navigateur du même compte reprend là. */
+  etape?: number;
   reglages?: ReglageAccueil;
   agent?: { nom: string; role: string; photo: boolean };
   /** Après l'accueil : rappeler de compléter l'agent principal (jusqu'à l'ouverture de sa fiche). */
@@ -80,6 +82,7 @@ export const accueilApi = {
   retirerPhoto: (agent = "default") =>
     fetchJSON<{ ok: boolean }>(`/api/profiles/${encodeURIComponent(agent)}/photo`, { method: "DELETE" }),
   cerveau: (corps: Record<string, string>) => fetchJSON<ReponseCerveau>("/api/accueil/cerveau", json(corps)),
+  noterEtape: (etape: number) => fetchJSON<{ ok: boolean; etape: number }>("/api/accueil/etape", json({ etape })),
   rappelVu: () => fetchJSON<{ ok: boolean }>("/api/accueil/rappel-vu", json({})),
   fiche: (agent: string) => fetchJSON<FicheAgent>(`/api/profiles/${encodeURIComponent(agent)}/fiche`),
   ecrireFiche: (agent: string, corps: { nom: string; role: string; instructions: string }) =>

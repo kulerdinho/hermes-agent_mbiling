@@ -207,3 +207,16 @@ def test_la_fiche_de_l_agent_se_lit_et_se_modifie_instructions_comprises(client,
     assert ame.startswith("# Alter 2\n\nRôle : Directeur commercial\n") and "Priorité : la prospection." in ame
     assert client.get("/api/accueil").json()["agent"]["role"] == "Directeur commercial"
     assert client.put("/api/profiles/default/fiche", json={"nom": "", "role": "x"}).status_code == 422
+
+
+def test_l_etape_atteinte_est_gardee_par_l_espace_pour_tous_les_navigateurs(client, espace):
+    # Un navigateur fait avancer le parcours ; un autre, en relisant l'état, sait où il en est.
+    assert client.get("/api/accueil").json()["etape"] == 1
+    assert client.post("/api/accueil/etape", json={"etape": 2}).json()["etape"] == 2
+    client.post("/api/accueil/agent", json={"nom": "Awa", "role": "CEO", "instructions": ""})
+    assert client.get("/api/accueil").json()["etape"] == 3
+    client.post("/api/accueil/cerveau", json={"mode": "mbiling", "modele": "mbiling-pro"})
+    assert client.get("/api/accueil").json()["etape"] == 4
+    # « Retour » dans un navigateur ne fait pas reculer les autres.
+    assert client.post("/api/accueil/etape", json={"etape": 2}).json()["etape"] == 4
+    assert client.post("/api/accueil/etape", json={"etape": 9}).status_code == 422
