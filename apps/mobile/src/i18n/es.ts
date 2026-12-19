@@ -304,4 +304,12 @@ export const es: Record<CleTexte, string> = {
   'navigateur.fenetreTitre': 'El agente navega en el PC',
   'navigateur.fenetreOuvrir': 'Abrir el navegador del PC en grande',
   'navigateur.fenetreFermer': 'Ocultar hasta la próxima vez',
+  'navigateur.fige': 'Congelado',
+  'navigateur.vousRegarde': 'le mira',
+  'navigateur.journalVide': 'El relato aparecerá aquí, paso a paso.',
+  'navigateur.ceQueJeFais': 'Lo que hago',
+  'navigateur.echec': 'No funcionó, me adapto.',
+  'navigateur.laisseMain': 'Le dejo el control, estoy mirando.',
+  'navigateur.disponible': 'Disponible: no uso el navegador ahora.',
+  'navigateur.votreAgent': 'Su agente',
 };

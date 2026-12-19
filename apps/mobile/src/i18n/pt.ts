@@ -304,4 +304,12 @@ export const pt: Record<CleTexte, string> = {
   'navigateur.fenetreTitre': 'O agente está navegando no PC',
   'navigateur.fenetreOuvrir': 'Abrir o navegador do PC em tela cheia',
   'navigateur.fenetreFermer': 'Ocultar até a próxima vez',
+  'navigateur.fige': 'Congelado',
+  'navigateur.vousRegarde': 'está a ver',
+  'navigateur.journalVide': 'O relato aparecerá aqui, passo a passo.',
+  'navigateur.ceQueJeFais': 'O que estou a fazer',
+  'navigateur.echec': 'Não funcionou, estou a adaptar-me.',
+  'navigateur.laisseMain': 'Deixo-lhe o controlo, estou a ver.',
+  'navigateur.disponible': 'Disponível: não estou a usar o navegador agora.',
+  'navigateur.votreAgent': 'O seu agente',
 };

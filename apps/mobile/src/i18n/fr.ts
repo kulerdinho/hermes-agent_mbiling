@@ -306,6 +306,14 @@ export const fr = {
   'navigateur.fenetreTitre': "L'agent navigue sur le PC",
   'navigateur.fenetreOuvrir': 'Ouvrir le navigateur du PC en grand',
   'navigateur.fenetreFermer': "Masquer jusqu'à la prochaine fois",
+  'navigateur.fige': 'Figé',
+  'navigateur.vousRegarde': 'vous regarde',
+  'navigateur.journalVide': 'Le récit apparaîtra ici, geste par geste.',
+  'navigateur.ceQueJeFais': 'Ce que je fais',
+  'navigateur.echec': "Ça n'a pas marché, je m'adapte.",
+  'navigateur.laisseMain': 'Je vous laisse la main, je regarde.',
+  'navigateur.disponible': "Disponible : je n'utilise pas le navigateur en ce moment.",
+  'navigateur.votreAgent': 'Votre agent',
 } as const;
 
 export type CleTexte = keyof typeof fr;

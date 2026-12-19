@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -16,10 +16,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { useGestionSession } from '@/auth/SessionContexte';
+import { AvatarAgent, JournalAgent, Points, SceneAgent, useLecture, usePhoto, useRecit } from '@/composants/EcranCollegue';
 import { t, type CleTexte } from '@/i18n';
+import { chargerScene, type Scene } from '@/navigateur/collegue';
 import {
   type Appel,
-  chargerImage,
   chargerOnglets,
   envoyerGeste,
   ErreurEcran,
@@ -41,9 +42,10 @@ function raison(e: unknown): CleTexte {
 }
 
 /**
- * Navigateur du PC : l'onglet que l'agent pilote sur le PC, en direct, et la reprise de main
- * (toucher = clic, défilement, saisie de texte, Entrée, Effacer). Même service que le Centre de
- * contrôle de Mbiling Web et que Mbiling Desktop.
+ * Écran de l'agent : l'onglet qu'il pilote sur le PC, montré comme l'écran d'un collègue au travail (son
+ * visage, ce qu'il fait à la première personne, son curseur à son nom, le journal « Ce que je fais »), et la
+ * reprise de main (toucher = clic, défilement, saisie de texte, Entrée, Effacer). Même service que le
+ * Centre de contrôle de Mbiling Web et que Mbiling Desktop.
  */
 export default function EcranNavigateur() {
   const c = usePalette();
@@ -55,7 +57,8 @@ export default function EcranNavigateur() {
   const [onglets, setOnglets] = useState<Onglet[] | null>(null);
   const [choisi, setChoisi] = useState('');
   // L'image garde son onglet : jamais la capture d'un autre onglet à l'écran.
-  const [capture, setCapture] = useState<{ onglet: string; uri: string } | null>(null);
+  const [capture, setCapture] = useState<{ onglet: string; scene: Scene } | null>(null);
+  const sansScene = useRef({ vrai: false });
   const [proportion, setProportion] = useState(16 / 10);
   const [cadre, setCadre] = useState({ largeur: 0, hauteur: 0 });
   const [erreur, setErreur] = useState<CleTexte | null>(null);
@@ -95,8 +98,8 @@ export default function EcranNavigateur() {
       if (enCours) return;
       enCours = true;
       try {
-        const suivante = await chargerImage(appel, choisi);
-        if (vivant && suivante) setCapture({ onglet: choisi, uri: suivante });
+        const suivante = await chargerScene(appel, choisi, sansScene.current);
+        if (vivant && suivante) setCapture({ onglet: choisi, scene: suivante });
       } catch {
         // Le prochain tour réessaie ; la liste des onglets dit si le navigateur a disparu.
       } finally {
@@ -127,8 +130,21 @@ export default function EcranNavigateur() {
     setTexte('');
   };
 
+  const { recit, charge } = useRecit(appel, premierPlan && enDirect);
+  const { courant, joues } = useLecture(recit.gestes, charge);
+  const nom = recit.agent?.nom || t('navigateur.votreAgent');
+  const prenom = nom.split(/\s+/)[0] || nom;
+  const photo = usePhoto(appel, recit.profil, recit.agent?.photo === true);
+
   const onglet = onglets?.find((o) => o.id === choisi);
-  const image = capture?.onglet === choisi ? capture.uri : null;
+  const scene = capture?.onglet === choisi ? capture.scene : null;
+  const image = scene?.image ?? null;
+  const auTravail = recit.actif && !!choisi;
+  const statut = main
+    ? t('navigateur.laisseMain')
+    : auTravail && courant
+      ? courant.texte
+      : t(onglets === null ? 'navigateur.recherche' : 'navigateur.disponible');
   const surCadre = (e: LayoutChangeEvent) =>
     setCadre({ largeur: e.nativeEvent.layout.width, hauteur: e.nativeEvent.layout.height });
 
@@ -146,15 +162,18 @@ export default function EcranNavigateur() {
             <Path d="M19 12H5M11 6l-6 6 6 6" />
           </Svg>
         </Pressable>
+        <AvatarAgent nom={nom} photo={photo} taille={40} auTravail={auTravail && !main} />
         <View style={styles.enteteTextes}>
           <Text accessibilityRole="header" numberOfLines={1} style={[styles.titre, { color: c.texte }]}>
-            {t('navigateur.titre')}
+            {nom}
+            {recit.agent?.role ? <Text style={[styles.role, { color: c.texteDiscret }]}>{`  ${recit.agent.role}`}</Text> : null}
           </Text>
-          {onglet ? (
-            <Text numberOfLines={1} style={[styles.sousTitre, { color: c.texteDiscret }]}>
-              {onglet.titre || onglet.adresse}
+          <View style={styles.statut} accessibilityLiveRegion="polite">
+            <Text numberOfLines={1} style={[styles.sousTitre, { color: c.accentTexte, flexShrink: 1 }]}>
+              {statut}
             </Text>
-          ) : null}
+            {auTravail && !main && courant?.etat === 'en_cours' ? <Points /> : null}
+          </View>
         </View>
       </View>
 
@@ -191,42 +210,58 @@ export default function EcranNavigateur() {
           </View>
         ) : (
           <>
-            <Pressable
-              accessibilityRole={main ? 'button' : 'image'}
-              accessibilityLabel={t('navigateur.alt')}
-              disabled={!main}
-              onLayout={surCadre}
-              onPress={(e) =>
-                void geste({ type: 'clic', ...fraction(e.nativeEvent.locationX, e.nativeEvent.locationY, cadre.largeur, cadre.hauteur) })
-              }
-              style={[
-                styles.ecran,
-                { aspectRatio: proportion, borderColor: main ? c.accent : c.bordure, borderWidth: main ? 2 : 1, backgroundColor: c.surface },
-              ]}
+            <SceneAgent
+              scene={scene}
+              adresse={onglet?.adresse || onglet?.titre || ''}
+              nom={prenom}
+              courant={auTravail ? courant : null}
+              main={main}
+              enDirect={enDirect}
             >
-              {image ? (
-                <Image
-                  source={{ uri: image }}
-                  fadeDuration={0}
-                  resizeMode="contain"
-                  style={styles.image}
-                  onLoad={(e) => {
-                    const { width, height } = e.nativeEvent.source;
-                    if (width > 0 && height > 0) setProportion(width / height);
-                  }}
-                />
-              ) : (
-                <View style={styles.attente}>
-                  <ActivityIndicator color={c.accentTexte} />
-                  <Text style={[styles.message, { color: c.texteDoux }]}>{t('navigateur.premiereImage')}</Text>
-                </View>
-              )}
-            </Pressable>
+              <Pressable
+                accessibilityRole={main ? 'button' : 'image'}
+                accessibilityLabel={t('navigateur.alt')}
+                disabled={!main}
+                onLayout={surCadre}
+                onPress={(e) =>
+                  void geste({ type: 'clic', ...fraction(e.nativeEvent.locationX, e.nativeEvent.locationY, cadre.largeur, cadre.hauteur) })
+                }
+                style={[
+                  styles.ecran,
+                  { aspectRatio: proportion, backgroundColor: c.surface },
+                ]}
+              >
+                {image ? (
+                  <Image
+                    source={{ uri: image }}
+                    fadeDuration={0}
+                    resizeMode="contain"
+                    style={styles.image}
+                    onLoad={(e) => {
+                      const { width, height } = e.nativeEvent.source;
+                      if (width > 0 && height > 0) setProportion(width / height);
+                    }}
+                  />
+                ) : (
+                  <View style={styles.attente}>
+                    <ActivityIndicator color={c.accentTexte} />
+                    <Text style={[styles.message, { color: c.texteDoux }]}>{t('navigateur.premiereImage')}</Text>
+                  </View>
+                )}
+              </Pressable>
+            </SceneAgent>
 
             <View style={styles.rangee}>
               <Bouton libelle={t(enDirect ? 'navigateur.figer' : 'navigateur.enDirect')} onPress={() => setEnDirect((v) => !v)} />
               <Bouton libelle={t(main ? 'navigateur.rendreMain' : 'navigateur.prendreMain')} actif={main} onPress={() => setMain((v) => !v)} />
             </View>
+
+            {!main ? (
+              <View style={[styles.carte, { backgroundColor: c.surface, borderColor: c.bordure }]}>
+                <Text style={[styles.journalTitre, { color: c.texteDiscret }]}>{t('navigateur.ceQueJeFais').toUpperCase()}</Text>
+                <JournalAgent gestes={joues} max={8} />
+              </View>
+            ) : null}
 
             {main ? (
               <View style={[styles.carte, { backgroundColor: c.surface, borderColor: c.bordure }]}>
@@ -294,7 +329,10 @@ const styles = StyleSheet.create({
   attente: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 24 },
   carte: { borderWidth: 1, borderRadius: 22, padding: 16, gap: 12 },
   message: { fontFamily: famille.texte, fontSize: 15, lineHeight: 22, textAlign: 'center' },
-  ecran: { width: '100%', borderRadius: 14, overflow: 'hidden' },
+  ecran: { width: '100%', overflow: 'hidden' },
+  role: { fontFamily: famille.texte, fontSize: 13 },
+  statut: { flexDirection: 'row', alignItems: 'center' },
+  journalTitre: { fontFamily: famille.texteFort, fontSize: 11, letterSpacing: 0.6 },
   image: { width: '100%', height: '100%' },
   rangee: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   bouton: { flexGrow: 1, minHeight: 44, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },

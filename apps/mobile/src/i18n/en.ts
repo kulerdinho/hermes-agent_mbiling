@@ -304,4 +304,12 @@ export const en: Record<CleTexte, string> = {
   'navigateur.fenetreTitre': 'The agent is browsing on the PC',
   'navigateur.fenetreOuvrir': 'Open the PC browser full screen',
   'navigateur.fenetreFermer': 'Hide until next time',
+  'navigateur.fige': 'Frozen',
+  'navigateur.vousRegarde': 'is watching',
+  'navigateur.journalVide': 'The story will appear here, step by step.',
+  'navigateur.ceQueJeFais': "What I'm doing",
+  'navigateur.echec': "That didn't work, adjusting.",
+  'navigateur.laisseMain': "You have control, I'm watching.",
+  'navigateur.disponible': 'Available: not using the browser right now.',
+  'navigateur.votreAgent': 'Your agent',
 };

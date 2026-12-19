@@ -304,4 +304,12 @@ export const de: Record<CleTexte, string> = {
   'navigateur.fenetreTitre': 'Der Agent surft auf dem PC',
   'navigateur.fenetreOuvrir': 'PC-Browser groß öffnen',
   'navigateur.fenetreFermer': 'Bis zum nächsten Mal ausblenden',
+  'navigateur.fige': 'Angehalten',
+  'navigateur.vousRegarde': 'sieht zu',
+  'navigateur.journalVide': 'Hier erscheint der Verlauf, Schritt für Schritt.',
+  'navigateur.ceQueJeFais': 'Was ich gerade tue',
+  'navigateur.echec': 'Das hat nicht geklappt, ich passe mich an.',
+  'navigateur.laisseMain': 'Sie haben die Steuerung, ich sehe zu.',
+  'navigateur.disponible': 'Verfügbar: Ich nutze den Browser gerade nicht.',
+  'navigateur.votreAgent': 'Ihr Agent',
 };
