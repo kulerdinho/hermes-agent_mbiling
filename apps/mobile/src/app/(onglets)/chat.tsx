@@ -6,10 +6,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Agent } from '@/cloud/agents';
 import { useAgents, useConversations } from '@/cloud/CanalContexte';
 import type { ResumeSession } from '@/cloud/dialecte';
+import { ActionsConversation, type ConversationCiblee } from '@/composants/ActionsConversation';
 import { AvatarAgent } from '@/composants/AvatarAgent';
 import { BoutonPrincipal } from '@/composants/BoutonPrincipal';
 import { dateCourte } from '@/discussion/libelles';
+import { routes as routesGroupes } from '@/groupes/useGroupes';
 import { t } from '@/i18n';
+import { Marque } from '@/composants/Marque';
 import { usePalette } from '@/theme/theme';
 import { famille } from '@/theme/typographie';
 
@@ -29,6 +32,8 @@ export default function EcranChat() {
     return liste.find((a) => a.nom === choisi) ?? liste[0] ?? null;
   }, [agents.donnees, choisi]);
   const conversations = useConversations(agent?.nom ?? null);
+  // Appui long sur une conversation : renommer, dupliquer, supprimer.
+  const [ciblee, setCiblee] = useState<ConversationCiblee | null>(null);
 
   const recharger = () => {
     agents.recharger();
@@ -37,15 +42,31 @@ export default function EcranChat() {
 
   const entete = (
     <View style={styles.entete}>
+      <Marque />
       <Text accessibilityRole="header" style={[styles.titre, { color: c.texte }]}>
         {t('chat.titre')}
       </Text>
+
+      {/* Comme Mbiling Web (Chat → Discussion, Groupes) : les groupes à côté des discussions directes. */}
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push(routesGroupes.liste)}
+        style={({ pressed }) => [styles.ligne, { backgroundColor: c.surface, borderColor: c.bordure, opacity: pressed ? 0.85 : 1 }]}
+      >
+        <View style={styles.ligneTextes}>
+          <Text style={[styles.ligneTitre, { color: c.texte }]}>{t('groupes.titre')}</Text>
+          <Text numberOfLines={1} style={[styles.ligneApercu, { color: c.texteDiscret }]}>
+            {t('groupes.accroche')}
+          </Text>
+        </View>
+        <Text style={[styles.lien, { color: c.accentTexte }]}>›</Text>
+      </Pressable>
 
       <Text style={[styles.section, { color: c.texteDiscret }]}>{t('agents.titre')}</Text>
       {agents.erreur ? (
         <Erreur texte={t('agents.erreur')} onReessayer={agents.recharger} />
       ) : !agents.donnees ? (
-        <ActivityIndicator color={c.accent} accessibilityLabel={t('agents.chargement')} />
+        <ActivityIndicator color={c.accentTexte} accessibilityLabel={t('agents.chargement')} />
       ) : agents.donnees.length === 0 ? (
         <Text style={[styles.vide, { color: c.texteDiscret }]}>{t('agents.aucun')}</Text>
       ) : (
@@ -80,45 +101,57 @@ export default function EcranChat() {
           <BoutonPrincipal libelle={t('conversations.nouvelle')} onPress={() => ouvrir(agent, 'nouvelle')} />
           <Text style={[styles.section, { color: c.texteDiscret }]}>{t('conversations.titre')}</Text>
           {conversations.erreur ? <Erreur texte={t('conversations.erreur')} onReessayer={conversations.recharger} /> : null}
-          {!conversations.erreur && !conversations.donnees ? <ActivityIndicator color={c.accent} /> : null}
+          {!conversations.erreur && !conversations.donnees ? <ActivityIndicator color={c.accentTexte} /> : null}
         </>
       ) : null}
     </View>
   );
 
   return (
-    <FlatList<ResumeSession>
-      style={{ backgroundColor: c.fond }}
-      contentContainerStyle={[styles.contenu, { paddingTop: marges.top + 22 }]}
-      data={agent && conversations.donnees ? conversations.donnees : []}
-      keyExtractor={(s) => s.id}
-      ListHeaderComponent={entete}
-      ListEmptyComponent={
-        agent && conversations.donnees ? (
-          <Text style={[styles.vide, { color: c.texteDiscret }]}>{t('conversations.aucune')}</Text>
-        ) : undefined
-      }
-      refreshControl={<RefreshControl refreshing={false} onRefresh={recharger} tintColor={c.accent} />}
-      renderItem={({ item }) => (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => agent && ouvrir(agent, item.id)}
-          style={({ pressed }) => [styles.ligne, { backgroundColor: c.surface, borderColor: c.bordure, opacity: pressed ? 0.85 : 1 }]}
-        >
-          <View style={styles.ligneTextes}>
-            <Text numberOfLines={1} style={[styles.ligneTitre, { color: c.texte }]}>
-              {item.titre || item.apercu || t('conversations.sansTitre')}
-            </Text>
-            {item.titre && item.apercu ? (
-              <Text numberOfLines={1} style={[styles.ligneApercu, { color: c.texteDiscret }]}>
-                {item.apercu}
+    <>
+      <FlatList<ResumeSession>
+        style={{ backgroundColor: c.fond }}
+        contentContainerStyle={[styles.contenu, { paddingTop: marges.top + 22 }]}
+        data={agent && conversations.donnees ? conversations.donnees : []}
+        keyExtractor={(s) => s.id}
+        ListHeaderComponent={entete}
+        ListEmptyComponent={
+          agent && conversations.donnees ? (
+            <Text style={[styles.vide, { color: c.texteDiscret }]}>{t('conversations.aucune')}</Text>
+          ) : undefined
+        }
+        refreshControl={<RefreshControl refreshing={false} onRefresh={recharger} tintColor={c.accentTexte} />}
+        renderItem={({ item }) => (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => agent && ouvrir(agent, item.id)}
+            onLongPress={() => agent && setCiblee({ id: item.id, titre: item.titre || item.apercu || '', profil: agent.nom })}
+            accessibilityHint={t('conversation.aide')}
+            style={({ pressed }) => [styles.ligne, { backgroundColor: c.surface, borderColor: c.bordure, opacity: pressed ? 0.85 : 1 }]}
+          >
+            <View style={styles.ligneTextes}>
+              <Text numberOfLines={1} style={[styles.ligneTitre, { color: c.texte }]}>
+                {item.titre || item.apercu || t('conversations.sansTitre')}
               </Text>
-            ) : null}
-          </View>
-          <Text style={[styles.ligneDate, { color: c.texteDiscret }]}>{dateCourte(item.activite)}</Text>
-        </Pressable>
-      )}
-    />
+              {item.titre && item.apercu ? (
+                <Text numberOfLines={1} style={[styles.ligneApercu, { color: c.texteDiscret }]}>
+                  {item.apercu}
+                </Text>
+              ) : null}
+            </View>
+            <Text style={[styles.ligneDate, { color: c.texteDiscret }]}>{dateCourte(item.activite)}</Text>
+          </Pressable>
+        )}
+      />
+      <ActionsConversation
+        conversation={ciblee}
+        onFermer={() => setCiblee(null)}
+        onChange={(copie) => {
+          conversations.recharger();
+          if (copie && agent) ouvrir(agent, copie);
+        }}
+      />
+    </>
   );
 }
 
@@ -128,7 +161,7 @@ function Erreur({ texte, onReessayer }: { texte: string; onReessayer(): void }) 
     <View style={styles.erreur}>
       <Text style={[styles.vide, { color: c.danger }]}>{texte}</Text>
       <Pressable accessibilityRole="button" onPress={onReessayer} hitSlop={8}>
-        <Text style={[styles.lien, { color: c.accent }]}>{t('commun.reessayer')}</Text>
+        <Text style={[styles.lien, { color: c.accentTexte }]}>{t('commun.reessayer')}</Text>
       </Pressable>
     </View>
   );

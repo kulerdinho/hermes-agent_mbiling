@@ -612,6 +612,30 @@ STEER_CHANNEL_NOTE = (
 )
 
 
+# Live conversation while working (Mbiling). Complements STEER_CHANNEL_NOTE, which only says the marker is
+# trusted: this says how to TALK when it arrives — answer short questions at once without dropping the task,
+# keep arrival order, stop only on an explicit request — the way a person keeps chatting while working.
+# Attached files reach a steer as paths (clients upload first), so it also names the tools that open them.
+# Gated by agent.live_conversation_guidance (default on).
+LIVE_CONVERSATION_GUIDANCE = (
+    "## Talking with the user while you work\n"
+    "The user may keep writing while you work, as in a live conversation; each message reaches you as an "
+    "out-of-band user message (several may arrive together, in the order they were sent).\n"
+    "- Handle every message, in arrival order; never drop or reorder them.\n"
+    "- A question, remark or urgent point that needs only a short answer: answer it right away in a sentence "
+    "or two at the start of your next message, then keep working on the current task in the same turn.\n"
+    "- A change to the task (correction, new constraint, extra item): acknowledge it in one short sentence "
+    "and fold it into the work in progress, without restarting finished steps.\n"
+    "- Keep going on the current task unless the user explicitly asks you to stop, cancel or switch to "
+    "something else; then stop cleanly and say where you left off.\n"
+    "- If a message lists attached files by path, open them before relying on them: vision_analyze for "
+    "images, video_analyze for videos, read_file for documents.\n"
+    "- Reply in the user's language and match how they write (tone, length, vocabulary); keep learning "
+    "their habits and preferences as the conversation goes, and save lasting ones to memory when a memory "
+    "tool is available."
+)
+
+
 def hud_surface_note(valid_tool_names: set[str] | None = None,
                      deferred_tool_names: frozenset[str] | set[str] = frozenset()) -> str:
     """Per-turn note for a message typed into the desktop's floating HUD ("this"/"here" = the app behind it).

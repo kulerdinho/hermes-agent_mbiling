@@ -554,6 +554,8 @@ export function useComposerSubmit({
   // tool boundary. If the turn already ended, queue the words instead.
   const steerDraft = (mode: 'interrupt' | 'steer' = 'interrupt') => {
     const text = draftRef.current.trim()
+    // Files ride an explicit Steer only; a redirect (busy Enter) still leaves them to the queue.
+    const files = mode === 'steer' ? cloneAttachments(attachments) : []
     // The Steer action on a restored send: queued under its id like a busy Enter (see queueRetry).
     const retry = attachments.length ? undefined : takeDraftRetry?.(draftRef.current, [])
 
@@ -565,7 +567,12 @@ export function useComposerSubmit({
 
     // Guard on live editor state, not the render-lagged `canSteer`: a redirect
     // fired on a fast Enter must not be dropped because state hasn't synced.
-    if (!onSteer || !text || attachments.length > 0 || SLASH_COMMAND_RE.test(text)) {
+    if (
+      !onSteer ||
+      (!text && !files.length) ||
+      (attachments.length > 0 && !files.length) ||
+      SLASH_COMMAND_RE.test(text)
+    ) {
       return
     }
 
@@ -586,6 +593,11 @@ export function useComposerSubmit({
     triggerHaptic('submit')
     clearDraft()
 
+    if (files.length) {
+      // Keep blob: previews for the restore below (see submit's clear).
+      scope.attachments.clear({ retainPreviewUrls: true })
+    }
+
     const submittedScope = activeQueueSessionKeyRef.current
 
     // The draft is already cleared, so a refused or failed redirect must keep
@@ -599,11 +611,11 @@ export function useComposerSubmit({
 
     const keep = () => {
       if (!activeQueueSessionKey) {
-        loadIntoComposer(frozen.displayText, [])
-        stashAt(submittedScope, frozen.displayText, [])
+        loadIntoComposer(frozen.displayText, files)
+        stashAt(submittedScope, frozen.displayText, files)
       } else if (canonical) {
         // `fromQueue` skips the submit-side freeze, so hand it the frozen transport.
-        dispatchSubmit(frozen.transportText, [], undefined, {
+        dispatchSubmit(frozen.transportText, files, undefined, {
           ...(hasTerminalTransport ? { displayText: frozen.displayText } : {}),
           fromQueue: true,
           sessionId: sessionId ?? null,
@@ -612,14 +624,14 @@ export function useComposerSubmit({
       } else {
         enqueueQueuedPrompt(activeQueueSessionKey, {
           text: frozen.displayText,
-          attachments: [],
+          attachments: files,
           ...(hasTerminalTransport ? { displayText: frozen.displayText, frozenTransport: frozen.transportText } : {})
         })
       }
     }
 
     void Promise.resolve()
-      .then(() => onSteer(frozen.transportText, mode))
+      .then(() => onSteer(frozen.transportText, mode, files))
       .then(accepted => {
         if (!accepted) {
           keep()

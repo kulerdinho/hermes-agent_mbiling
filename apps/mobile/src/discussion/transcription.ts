@@ -4,14 +4,24 @@
  */
 import type { MessageHistorique } from '@/cloud/dialecte';
 
+import type { ApercuPiece } from './pieces';
+
 export type EtatEnvoi = 'envoi' | 'envoye' | 'incertain' | 'echec';
 
+/**
+ * Message envoyé pendant que l'agent travaille : `normal` l'interrompt et le réoriente (réglage de
+ * la cellule), `apres` attend la fin de sa réponse, `glisser` lui est passé sans l'arrêter.
+ */
+export type ModeEnvoi = 'normal' | 'apres' | 'glisser';
+
 export type Bulle =
-  | { cle: string; type: 'utilisateur'; texte: string; etat: EtatEnvoi }
+  | { cle: string; type: 'utilisateur'; texte: string; etat: EtatEnvoi; pieces?: ApercuPiece[]; mode?: Exclude<ModeEnvoi, 'normal'> }
   | { cle: string; type: 'agent'; texte: string; enCours: boolean }
   | { cle: string; type: 'outil'; idOutil: string; nom: string; contexte: string; resume: string; enCours: boolean }
   | { cle: string; type: 'erreur'; texte: string }
   | { cle: string; type: 'info'; code: 'arrete' }
+  /** Résultat d'une commande « / » (aide, état, réglage…). */
+  | { cle: string; type: 'sortie'; commande: string; texte: string }
   | {
       cle: string;
       type: 'approbation';
@@ -19,6 +29,17 @@ export type Bulle =
       commande: string;
       description: string;
       choix: string[];
+      reponse?: string;
+    }
+  | {
+      cle: string;
+      type: 'question';
+      /** `prompt_id` (canonique) ou `<id de la demande>:<qid>` (ancien). */
+      idQuestion: string;
+      question: string;
+      choix: string[];
+      multiple: boolean;
+      /** Réponse donnée ; '' = passée ; 'reglee' = réglée ailleurs. */
       reponse?: string;
     };
 
@@ -172,6 +193,18 @@ export function appliquerEvenement(t: Transcription, type: string, payload: Reco
         choix: Array.isArray(payload.choices) ? payload.choices.map(String) : [],
       });
 
+    case 'clarify.request':
+      return ajouterQuestion(t, {
+        idQuestion: chaine(payload.prompt_id),
+        question: chaine(payload.question),
+        choix: Array.isArray(payload.choices) ? payload.choices.map(String) : [],
+        multiple: payload.multi_select === true,
+      });
+
+    case 'clarify.settled':
+    case 'clarify.cancelled':
+      return marquerQuestion(t, chaine(payload.prompt_id), (r) => r ?? 'reglee');
+
     case 'approval.settled':
     case 'approval.cancelled':
       return marquerApprobation(t, chaine(payload.prompt_id), (r) => r ?? 'reglee');
@@ -189,6 +222,28 @@ export function ajouterApprobation(
   return { ...t, bulles: [...fermerTexteOuvert(t.bulles), { cle: nouvelleCle('q'), type: 'approbation', ...q }] };
 }
 
+export function ajouterQuestion(
+  t: Transcription,
+  q: { idQuestion: string; question: string; choix: string[]; multiple: boolean },
+): Transcription {
+  if (!q.idQuestion || t.bulles.some((b) => b.type === 'question' && b.idQuestion === q.idQuestion)) return t;
+  return {
+    ...t,
+    bulles: [...fermerTexteOuvert(t.bulles), { cle: nouvelleCle('c'), type: 'question', ...q, multiple: q.multiple && q.choix.length > 0 }],
+  };
+}
+
+export function marquerQuestion(
+  t: Transcription,
+  idQuestion: string,
+  reponse: (actuelle: string | undefined) => string | undefined,
+): Transcription {
+  return {
+    ...t,
+    bulles: t.bulles.map((b) => (b.type === 'question' && b.idQuestion === idQuestion ? { ...b, reponse: reponse(b.reponse) } : b)),
+  };
+}
+
 export function marquerApprobation(
   t: Transcription,
   idQuestion: string,
@@ -204,8 +259,27 @@ export function marquerApprobation(
 
 // --- Envois de l'utilisateur ---------------------------------------------------------------------
 
-export function ajouterEnvoi(t: Transcription, cle: string, texteEnvoi: string, etat: EtatEnvoi): Transcription {
-  return { ...t, bulles: [...t.bulles, { cle, type: 'utilisateur', texte: texteEnvoi, etat }] };
+export function ajouterEnvoi(
+  t: Transcription,
+  cle: string,
+  texteEnvoi: string,
+  etat: EtatEnvoi,
+  pieces?: ApercuPiece[],
+  mode: ModeEnvoi = 'normal',
+): Transcription {
+  const bulle: Bulle = {
+    cle,
+    type: 'utilisateur',
+    texte: texteEnvoi,
+    etat,
+    ...(pieces?.length ? { pieces } : {}),
+    ...(mode !== 'normal' ? { mode } : {}),
+  };
+  return { ...t, bulles: [...t.bulles, bulle] };
+}
+
+export function ajouterSortie(t: Transcription, cle: string, commande: string, texteSortie: string): Transcription {
+  return { ...t, bulles: [...t.bulles, { cle, type: 'sortie', commande, texte: texteSortie }] };
 }
 
 export function changerEnvoi(t: Transcription, cle: string, etat: EtatEnvoi): Transcription {

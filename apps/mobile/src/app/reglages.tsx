@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useGestionSession, useSession } from '@/auth/SessionContexte';
 import { useCanal, useEtatCanal } from '@/cloud/CanalContexte';
 import { BoutonPrincipal } from '@/composants/BoutonPrincipal';
+import { SectionConfiguration } from '@/composants/configuration/SectionConfiguration';
 import { SectionNotifications } from '@/composants/SectionNotifications';
 import { t } from '@/i18n';
 import { desinscrireTelephone } from '@/notifications/inscription';
@@ -66,7 +67,7 @@ export default function EcranReglages() {
           {t('reglages.titre')}
         </Text>
         <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={10} style={styles.fermer}>
-          <Text style={[styles.fermerTexte, { color: c.accent }]}>{t('reglages.fermer')}</Text>
+          <Text style={[styles.fermerTexte, { color: c.accentTexte }]}>{t('reglages.fermer')}</Text>
         </Pressable>
       </View>
 
@@ -75,6 +76,9 @@ export default function EcranReglages() {
         {profil?.nom ? <Text style={[styles.nom, { color: c.texte }]}>{profil.nom}</Text> : null}
         <Text style={[styles.email, { color: c.texteDiscret }]}>{profil?.email || '…'}</Text>
       </View>
+
+      <Text style={[styles.section, { color: c.texteDiscret }]}>{t('configuration.groupe')}</Text>
+      <SectionConfiguration />
 
       <Text style={[styles.section, { color: c.texteDiscret }]}>{t('reglages.securite')}</Text>
       <View style={[styles.carte, styles.ligne, { backgroundColor: c.surface, borderColor: c.bordure }]}>
@@ -85,6 +89,7 @@ export default function EcranReglages() {
           </Text>
         </View>
         <Switch
+          {...({ activeThumbColor: '#FFFFFF' } as object)}
           accessibilityLabel={t('reglages.verrou')}
           value={!!verrou.actif}
           disabled={!verrou.disponible}
@@ -107,7 +112,7 @@ export default function EcranReglages() {
                 accessibilityState={{ selected: choisi }}
                 onPress={() => affichage.changer(valeur)}
                 style={[styles.mode, { borderColor: choisi ? c.accent : c.bordure }]}>
-                <Text style={[styles.libelle, { color: choisi ? c.accent : c.texte }]}>{t(cle)}</Text>
+                <Text style={[styles.libelle, { color: choisi ? c.accentTexte : c.texte }]}>{t(cle)}</Text>
               </Pressable>
             );
           })}
@@ -127,7 +132,7 @@ export default function EcranReglages() {
                 accessibilityState={{ selected: choisie }}
                 onPress={() => langue.changer(code)}
                 style={[styles.mode, styles.langue, { borderColor: choisie ? c.accent : c.bordure }]}>
-                <Text style={[styles.libelle, { color: choisie ? c.accent : c.texte }]}>{nom}</Text>
+                <Text style={[styles.libelle, { color: choisie ? c.accentTexte : c.texte }]}>{nom}</Text>
               </Pressable>
             );
           })}

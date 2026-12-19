@@ -25,7 +25,7 @@ import { useIncrementalExternalStoreRuntime } from '@/lib/incremental-external-s
 import { useStoreSelector } from '@/lib/use-session-slice'
 import { cn } from '@/lib/utils'
 import { type MbilingGateway, type ResolvedOwner } from '@/mbiling'
-import { migrateSessionDraft } from '@/store/composer'
+import { type ComposerAttachment, migrateSessionDraft } from '@/store/composer'
 import { migrateQueuedPrompts, parkQueuedPrompts } from '@/store/composer-queue'
 import { $introSplash } from '@/store/intro-splash'
 import { $pinnedSessionIds } from '@/store/layout'
@@ -113,7 +113,7 @@ interface ChatViewProps extends Omit<React.ComponentProps<'div'>, 'onSubmit'> {
   onPickFolders: () => void
   onPickImages: () => void
   onRemoveAttachment: (id: string) => void
-  onSteer: (text: string, mode?: 'interrupt' | 'steer') => Promise<boolean> | boolean
+  onSteer: (text: string, mode?: 'interrupt' | 'steer', attachments?: ComposerAttachment[]) => Promise<boolean> | boolean
   onSteerHidden?: (text: string) => Promise<boolean> | boolean
   onSubmit: (text: string, options?: SubmitTextOptions) => Promise<boolean> | boolean
   onThreadMessagesChange: (messages: readonly ThreadMessage[]) => void

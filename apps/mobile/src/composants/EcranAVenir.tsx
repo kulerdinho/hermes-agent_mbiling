@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Marque } from '@/composants/Marque';
 import { t, type CleTexte } from '@/i18n';
 import { usePalette } from '@/theme/theme';
 import { famille } from '@/theme/typographie';
@@ -23,6 +24,7 @@ export function EcranAVenir({ titre, description, titreTexte, action, contenu }:
   const marges = useSafeAreaInsets();
   return (
     <View style={[styles.racine, { backgroundColor: c.fond, paddingTop: marges.top + 22 }]}>
+      <Marque />
       <View style={styles.entete}>
         <Text accessibilityRole="header" style={[styles.titre, { color: c.texte }]} numberOfLines={1}>
           {titreTexte || t(titre)}

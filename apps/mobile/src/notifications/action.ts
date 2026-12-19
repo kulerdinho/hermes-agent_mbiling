@@ -56,7 +56,7 @@ export async function repondreDepuisNotification(
 /** Où mène un toucher sur la notification. */
 export function destination(donnees: DonneesNotification): { pathname: string; params?: Record<string, string> } {
   if (donnees.type === 'approbation') return { pathname: '/approbations' };
-  if ((donnees.type === 'fin' || donnees.type === 'echec') && donnees.profil && donnees.sessionId) {
+  if ((donnees.type === 'fin' || donnees.type === 'resultat' || donnees.type === 'echec') && donnees.profil && donnees.sessionId) {
     return { pathname: '/discussion/[profil]/[session]', params: { profil: donnees.profil, session: donnees.sessionId } };
   }
   return { pathname: '/' };

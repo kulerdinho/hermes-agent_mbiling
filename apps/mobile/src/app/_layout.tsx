@@ -42,7 +42,7 @@ export default function Racine() {
 }
 
 /**
- * Sans session : seulement l'écran de connexion. Avec une session : les onglets et les réglages.
+ * Sans session : seulement la connexion et l'inscription. Avec une session : les onglets et les réglages.
  * L'écran de démarrage reste affiché tant que les polices, la session et le verrou ne sont pas prêts.
  */
 function Navigation() {
@@ -69,9 +69,27 @@ function Navigation() {
           <Stack.Screen name="reglages" options={{ presentation: 'modal' }} />
           <Stack.Screen name="discussion/[profil]/[session]" />
           <Stack.Screen name="navigateur" />
+          <Stack.Screen name="premiers-pas" options={{ gestureEnabled: false }} />
+          <Stack.Screen name="agent/nouveau" />
+          <Stack.Screen name="agent/fiche/[nom]" />
+          <Stack.Screen name="groupes/index" />
+          <Stack.Screen name="groupes/nouveau" />
+          <Stack.Screen name="groupes/[salon]" />
+          <Stack.Screen name="tache/[id]" />
+          <Stack.Screen name="tache/nouvelle" />
+          <Stack.Screen name="configuration/modeles" />
+          <Stack.Screen name="configuration/taches-auxiliaires" />
+          <Stack.Screen name="configuration/melange" />
+          <Stack.Screen name="configuration/competences" />
+          <Stack.Screen name="configuration/competence-editeur" />
+          <Stack.Screen name="configuration/mcp" />
+          <Stack.Screen name="configuration/mcp-ajout" />
+          <Stack.Screen name="configuration/messageries" />
+          <Stack.Screen name="configuration/messagerie/[id]" />
         </Stack.Protected>
         <Stack.Protected guard={!connecte}>
           <Stack.Screen name="connexion" />
+          <Stack.Screen name="inscription" />
         </Stack.Protected>
       </Stack>
       {/* L'agent se sert du navigateur du PC : vignette en direct sur toutes les pages. */}

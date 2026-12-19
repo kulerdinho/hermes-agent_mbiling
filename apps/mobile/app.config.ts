@@ -76,6 +76,21 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   plugins: [
     'expo-router',
     [
+      'expo-image-picker',
+      {
+        photosPermission: 'Mbiling accède à vos photos pour les envoyer à vos agents.',
+        cameraPermission: 'Mbiling utilise l’appareil photo pour envoyer une photo à vos agents.',
+        microphonePermission: false,
+      },
+    ],
+    [
+      'expo-audio',
+      {
+        microphonePermission: 'Mbiling utilise le micro pour dicter vos messages et parler à vos agents.',
+        enableBackgroundRecording: false,
+      },
+    ],
+    [
       'expo-splash-screen',
       {
         image: './assets/demarrage.png',

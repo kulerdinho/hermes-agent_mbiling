@@ -1,16 +1,23 @@
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { extraireMedias } from '@/discussion/medias';
 import { libelleChoix, libelleOutil, libelleReponse, morceauxTexte } from '@/discussion/libelles';
 import type { Bulle } from '@/discussion/transcription';
+import { CarteQuestion } from './CarteQuestion';
+import { MediasAgent } from './MediasAgent';
+import { PiecesBulle } from './PiecesJointes';
 import { t } from '@/i18n';
 import { usePalette } from '@/theme/theme';
 import { famille } from '@/theme/typographie';
 
 type Props = {
   bulle: Bulle;
+  /** L'agent de la conversation : ses fichiers se lisent dans son profil. */
+  profil: string;
   onRenvoyer(cle: string): void;
   onRepondre(idQuestion: string, choix: string): void;
+  onRepondreQuestion(idQuestion: string, reponse: string | string[] | null): void;
 };
 
 const POLICE_CODE = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' });
@@ -34,27 +41,40 @@ function TexteRiche({ texte, couleur, fondCode }: { texte: string; couleur: stri
 }
 
 /** Une bulle de la conversation, selon son type. */
-export function BulleDiscussion({ bulle, onRenvoyer, onRepondre }: Props) {
+export function BulleDiscussion({ bulle, profil, onRenvoyer, onRepondre, onRepondreQuestion }: Props) {
   const c = usePalette();
 
   switch (bulle.type) {
     case 'utilisateur': {
       const statut =
-        bulle.etat === 'envoi' ? t('discussion.envoi') : bulle.etat === 'incertain' ? t('discussion.incertain') : bulle.etat === 'echec' ? t('discussion.echec') : '';
+        bulle.etat === 'envoi'
+          ? t('discussion.envoi')
+          : bulle.etat === 'incertain'
+            ? t('discussion.incertain')
+            : bulle.etat === 'echec'
+              ? t('discussion.echec')
+              : bulle.mode === 'apres'
+                ? t('pendant.noteApres')
+                : bulle.mode === 'glisser'
+                  ? t('pendant.noteGlisser')
+                  : '';
       const aRenvoyer = bulle.etat === 'incertain' || bulle.etat === 'echec';
       return (
         <View style={styles.droite}>
           <View style={[styles.bulleUtilisateur, { backgroundColor: c.bulleUtilisateur, borderColor: c.bulleUtilisateurBordure }]}>
-            <Text selectable style={[styles.texte, { color: c.texte }]}>
-              {bulle.texte}
-            </Text>
+            {bulle.pieces?.length ? <PiecesBulle pieces={bulle.pieces} /> : null}
+            {bulle.texte ? (
+              <Text selectable style={[styles.texte, { color: c.texte }]}>
+                {bulle.texte}
+              </Text>
+            ) : null}
           </View>
           {statut ? (
             <View style={styles.ligneStatut}>
               <Text style={[styles.statut, { color: aRenvoyer ? c.danger : c.texteDiscret }]}>{statut}</Text>
               {aRenvoyer ? (
                 <Pressable accessibilityRole="button" hitSlop={8} onPress={() => onRenvoyer(bulle.cle)}>
-                  <Text style={[styles.statutLien, { color: c.accent }]}>{t('discussion.renvoyer')}</Text>
+                  <Text style={[styles.statutLien, { color: c.accentTexte }]}>{t('discussion.renvoyer')}</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -63,18 +83,22 @@ export function BulleDiscussion({ bulle, onRenvoyer, onRepondre }: Props) {
       );
     }
 
-    case 'agent':
+    case 'agent': {
+      // Les fichiers annoncés (MEDIA:…) s'affichent sous la réponse, une fois celle-ci finie.
+      const { texte, medias } = extraireMedias(bulle.texte);
       return (
         <View style={[styles.bulleAgent, { backgroundColor: c.surface, borderColor: c.bordure }]}>
-          <TexteRiche texte={bulle.texte} couleur={c.texte} fondCode={c.fond} />
+          {texte ? <TexteRiche texte={texte} couleur={c.texte} fondCode={c.fond} /> : null}
+          {!bulle.enCours && medias.length ? <MediasAgent medias={medias} profil={profil} /> : null}
         </View>
       );
+    }
 
     case 'outil':
       return (
         <View style={[styles.pastilleOutil, { backgroundColor: c.surface, borderColor: c.bordure }]}>
           {bulle.enCours ? (
-            <ActivityIndicator size="small" color={c.accent} />
+            <ActivityIndicator size="small" color={c.accentTexte} />
           ) : (
             <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke={c.succes} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
               <Path d="m5 12.5 4.5 4.5L19 7.5" />
@@ -100,8 +124,20 @@ export function BulleDiscussion({ bulle, onRenvoyer, onRepondre }: Props) {
         </View>
       );
 
+    case 'sortie':
+      return (
+        <View style={[styles.bulleAgent, { backgroundColor: c.surface, borderColor: c.bordure }]}>
+          <Text selectable style={[styles.code, { color: c.texte, padding: 0 }]}>
+            {bulle.texte.trim() || t('commandes.sansSortie')}
+          </Text>
+        </View>
+      );
+
     case 'info':
       return <Text style={[styles.info, { color: c.texteDiscret }]}>{t('discussion.arrete')}</Text>;
+
+    case 'question':
+      return <CarteQuestion bulle={bulle} onRepondre={onRepondreQuestion} />;
 
     case 'approbation':
       return (

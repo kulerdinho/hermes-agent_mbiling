@@ -1,7 +1,10 @@
-import { Tabs } from 'expo-router';
+import { Redirect, Tabs, type Href } from 'expo-router';
+import { useCallback } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { doitOuvrirPremiersPas, useGardeAccueil } from '@/accueil/garde';
 import { useApprobations } from '@/approbations/ApprobationsContexte';
+import { useGestionSession } from '@/auth/SessionContexte';
 import { BoutonCentral } from '@/composants/BoutonCentral';
 import { IconeApprobations, IconeAujourdhui, IconeEquipe, IconeTaches } from '@/composants/Icones';
 import { t } from '@/i18n';
@@ -17,13 +20,19 @@ export default function Onglets() {
   const c = usePalette();
   const marges = useSafeAreaInsets();
   const enAttente = useApprobations().cartes.length;
+  // Premiers pas : un espace Mbiling neuf passe par eux avant le tableau de bord (comme le web).
+  const gestion = useGestionSession();
+  const appel = useCallback((chemin: string, init?: RequestInit) => gestion.appel(chemin, init), [gestion]);
+  const garde = useGardeAccueil(appel);
+
+  if (doitOuvrirPremiersPas(garde)) return <Redirect href={'/premiers-pas' as Href} />;
 
   return (
     <Tabs
       screenListeners={{ tabPress: () => vibrationLegere() }}
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: c.accent,
+        tabBarActiveTintColor: c.accentTexte,
         tabBarInactiveTintColor: c.texteDiscret,
         tabBarLabelStyle: { fontFamily: famille.texteFort, fontSize: 10, lineHeight: 14, letterSpacing: -0.1 },
         tabBarItemStyle: { paddingHorizontal: 0 },

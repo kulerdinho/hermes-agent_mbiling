@@ -12689,6 +12689,23 @@ def test_session_steer_calls_agent_steer_when_agent_supports_it():
     assert "interrupt_called" not in calls  # must NOT interrupt
 
 
+def test_session_steer_passes_attached_file_list_through_unchanged():
+    """Mobile/Desktop "glisser" with photos or videos: the files are staged with file.attach and
+    listed by path in the steer text; the RPC must hand that multi-line text to agent.steer intact."""
+    text = "Regarde ça\n\nAttached files:\n- ticket.jpg: /opt/data/uploads/ticket.jpg"
+    agent = _RecordingSteerAgent()
+    server._sessions["sid"] = _session(agent=agent, running=True)
+    try:
+        resp = server.handle_request(
+            {"id": "1", "method": "session.steer", "params": {"session_id": "sid", "text": text}}
+        )
+    finally:
+        server._sessions.pop("sid", None)
+
+    assert resp["result"]["status"] == "queued", resp
+    assert agent.steered == [text]
+
+
 class _RecordingSteerAgent:
     def __init__(self):
         self.steered = []
