@@ -29,6 +29,11 @@ import { MiseEnPlace } from "@/components/accueil/MiseEnPlace";
 
 const AUTRE_ROLE = "__autre__";
 const INSTRUCTIONS_MAX = 4000;
+/** Toutes les combien de secondes la page relit l'avancement gardé par l'espace (autre navigateur). */
+const RELECTURE_MS = 10_000;
+const REPRISE_DEFAUT = "Vous avez avancé depuis un autre navigateur ou appareil : on reprend à l'étape {etape}.";
+
+const etapeServeur = (e: EtatAccueil) => Math.min(Math.max(Number(e.etape) || 1, 1), 4);
 
 export default function AccueilPage() {
   const navigate = useNavigate();
@@ -46,7 +51,34 @@ export default function AccueilPage() {
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState("");
   const [fin, setFin] = useState<{ mission: Mission | null; passe: boolean } | null>(null);
+  const [reprise, setReprise] = useState(0);
   const champPhoto = useRef<HTMLInputElement | null>(null);
+  // Dernière étape connue de l'espace : seule une avance faite ailleurs fait sauter cette page.
+  const vuServeur = useRef(1);
+  const etapeIci = useRef(etape);
+  etapeIci.current = etape;
+  const envoiIci = useRef(false);
+  envoiIci.current = envoi;
+
+  /** Reprend les valeurs déjà enregistrées par l'espace (nom de l'organisation, fiche de l'agent). */
+  const reprendre = async (e: EtatAccueil, serveur: number) => {
+    const [org, fiche] = await Promise.all([
+      serveur > 1 ? lireOrganisation() : Promise.resolve(null),
+      serveur > 2 ? accueilApi.fiche("default").catch(() => null) : Promise.resolve(null),
+    ]);
+    if (org?.nom) setOrganisation(org.nom);
+    if (fiche) {
+      if (fiche.nom) setNom(fiche.nom);
+      if (fiche.role) setRoleChoisi(fiche.role);
+      if (fiche.instructions) setInstructions(fiche.instructions);
+    }
+    if (e.agent?.photo) setPhoto(adressePhoto("default", Date.now()));
+  };
+
+  const avancerIci = (n: number) => {
+    vuServeur.current = Math.max(vuServeur.current, n);
+    setEtape(n);
+  };
 
   useEffect(() => {
     let vivant = true;
@@ -66,12 +98,67 @@ export default function AccueilPage() {
         setRoleChoisi((x) => x || e.agent?.role || r.agent.role);
         setInstructions((x) => x || remplir(r.agent.instructions, { organisation: org?.nom || "" }));
         if (e.agent?.photo) setPhoto(adressePhoto("default", Date.now()));
+        const serveur = etapeServeur(e);
+        vuServeur.current = serveur;
+        if (serveur > etapeIci.current) {
+          // Le parcours a déjà avancé ailleurs (autre navigateur, autre appareil) : on y reprend.
+          void reprendre(e, serveur).finally(() => {
+            if (!vivant) return;
+            setEtape(serveur);
+            setReprise(serveur);
+          });
+        }
       })
       .catch((err: unknown) => vivant && setErreurChargement(err instanceof Error ? err.message : String(err)));
     return () => {
       vivant = false;
     };
   }, [navigate]);
+
+  // Tant que la page est ouverte, elle relit l'avancement (minuterie, retour sur l'onglet) : ce qui est
+  // fait dans un autre navigateur la fait avancer, et un parcours terminé ailleurs mène au tableau de bord.
+  const charge = !!etat;
+  const termine = !!fin;
+  useEffect(() => {
+    if (!charge || termine) return;
+    let vivant = true;
+    const relire = async () => {
+      if (document.visibilityState === "hidden" || envoiIci.current) return;
+      let e: EtatAccueil;
+      try {
+        e = await accueilApi.etat();
+      } catch {
+        return; // coupure passagère : la prochaine relecture rattrapera
+      }
+      if (!vivant) return;
+      if (!e.actif || e.fait) {
+        oublierBrouillon();
+        marquerAccueilFait();
+        navigate("/", { replace: true });
+        return;
+      }
+      const serveur = etapeServeur(e);
+      if (serveur <= vuServeur.current) return;
+      vuServeur.current = serveur;
+      if (serveur <= etapeIci.current) return;
+      await reprendre(e, serveur);
+      if (!vivant) return;
+      setErreur("");
+      setEtape(serveur);
+      setReprise(serveur);
+    };
+    const minuterie = window.setInterval(() => void relire(), RELECTURE_MS);
+    const auRetour = () => void relire();
+    window.addEventListener("focus", auRetour);
+    document.addEventListener("visibilitychange", auRetour);
+    return () => {
+      vivant = false;
+      window.clearInterval(minuterie);
+      window.removeEventListener("focus", auRetour);
+      document.removeEventListener("visibilitychange", auRetour);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `reprendre` ne lit que des setters stables
+  }, [charge, termine, navigate]);
 
   useEffect(() => {
     ecrireBrouillon({ etape, organisation, nom, role: roleChoisi === AUTRE_ROLE ? roleLibre : roleChoisi, instructions });
@@ -115,7 +202,9 @@ export default function AccueilPage() {
     setErreur("");
     try {
       setOrganisation(await nommerOrganisation(propre));
-      setEtape(2);
+      // L'organisation vit hors de la cellule : on dit à l'espace que l'étape 1 est faite.
+      void accueilApi.noterEtape(2).catch(() => undefined);
+      avancerIci(2);
     } catch (e) {
       setErreur(e instanceof Error ? e.message : String(e));
     } finally {
@@ -132,7 +221,7 @@ export default function AccueilPage() {
     setErreur("");
     try {
       await accueilApi.agent({ nom: nom.trim(), role, instructions: instructions.trim() });
-      setEtape(3);
+      avancerIci(3);
     } catch (e) {
       setErreur(e instanceof Error ? e.message : String(e));
     } finally {
@@ -176,6 +265,9 @@ export default function AccueilPage() {
   return (
     <div className="acc">
       <div className="acc-tete-page"><img src="/mbiling-logo.png" alt="" />Mbiling</div>
+      {reprise > 0 && !fin && (
+        <p className="acc-reprise" role="status">{remplir(t.reprise ?? REPRISE_DEFAUT, { etape: reprise })}</p>
+      )}
 
       {fin ? (
         <div className="acc-carte">
@@ -256,7 +348,7 @@ export default function AccueilPage() {
         <div className="acc-carte">
           {barre(3)}
           <div className="acc-num">Étape 3 sur 4</div>
-          <EtapeCerveau reglages={r} agent={nom} retour={() => setEtape(2)} suivant={() => setEtape(4)} />
+          <EtapeCerveau reglages={r} agent={nom} retour={() => setEtape(2)} suivant={() => avancerIci(4)} />
         </div>
       ) : (
         <div className="acc-carte large">

@@ -23,6 +23,7 @@
 }
 .acc-tete-page { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; font-weight: 700; letter-spacing: 0.01em; }
 .acc-tete-page img { width: 30px; height: 30px; }
+.acc-reprise { max-width: 484px; margin: -8px 0 14px; padding: 10px 14px; border-radius: 10px; font-size: 13px; line-height: 1.45; color: #e3ad6a; background: rgba(230, 179, 106, 0.08); border: 1px solid rgba(230, 179, 106, 0.28); }
 .acc-carte {
   width: min(560px, 100%);
   background: var(--acc-carte);

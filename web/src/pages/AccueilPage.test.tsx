@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const appels = vi.hoisted(() => ({
@@ -9,15 +9,30 @@ const appels = vi.hoisted(() => ({
   agent: vi.fn(),
   cerveau: vi.fn(),
   nommer: vi.fn(),
+  noterEtape: vi.fn(),
+  fiche: vi.fn(),
+  organisation: vi.fn(),
 }));
 
-vi.mock("@/lib/api", () => ({ api: { getAuthMe: () => Promise.resolve({ display_name: "Kule Mbili" }) }, MBILING_BASE_PATH: "" }));
+vi.mock("@/lib/api", () => ({
+  api: { getAuthMe: () => Promise.resolve({ display_name: "Kule Mbili" }) },
+  MBILING_BASE_PATH: "",
+  // La garde de l'application relit l'état quand le parcours se termine.
+  fetchJSON: () => Promise.resolve({ actif: true, fait: true }),
+}));
 vi.mock("@/lib/accueil", async (original) => {
   const vrai = await original<typeof import("@/lib/accueil")>();
   return {
     ...vrai,
-    accueilApi: { ...vrai.accueilApi, etat: appels.etat, agent: appels.agent, cerveau: appels.cerveau },
-    lireOrganisation: () => Promise.resolve({ nom: "Espace de Kule", utilisateur: "Kule" }),
+    accueilApi: {
+      ...vrai.accueilApi,
+      etat: appels.etat,
+      agent: appels.agent,
+      cerveau: appels.cerveau,
+      noterEtape: appels.noterEtape,
+      fiche: appels.fiche,
+    },
+    lireOrganisation: appels.organisation,
     nommerOrganisation: appels.nommer,
   };
 });
@@ -78,6 +93,9 @@ beforeEach(() => {
   appels.nommer.mockImplementation((nom: string) => Promise.resolve(nom));
   appels.agent.mockResolvedValue({ ok: true });
   appels.cerveau.mockResolvedValue({ ok: true, applique: true });
+  appels.noterEtape.mockResolvedValue({ ok: true, etape: 2 });
+  appels.fiche.mockResolvedValue({ agent: "default", nom: "Directeur", role: "CEO", instructions: "Dirige.", photo: false });
+  appels.organisation.mockResolvedValue({ nom: "Espace de Kule", utilisateur: "Kule" });
   conteneur = document.createElement("div");
   document.body.append(conteneur);
   root = createRoot(conteneur);
@@ -98,6 +116,7 @@ it("mène de l'organisation au cerveau, avec l'IA Mbiling choisie par défaut", 
   expect(conteneur.querySelector<HTMLInputElement>("input")?.value).toBe("Espace de Kule");
   await cliquer(bouton("Continuer"));
   expect(appels.nommer).toHaveBeenCalledWith("Espace de Kule");
+  expect(appels.noterEtape).toHaveBeenCalledWith(2);
 
   // Étape 2 : agent principal proposé, Retour et Continuer sur la même ligne.
   expect(conteneur.textContent).toContain("Votre agent principal");
@@ -144,4 +163,57 @@ it("une clé collée sur la tuile est vérifiée puis le modèle se choisit", as
   expect(appels.cerveau).toHaveBeenLastCalledWith({ mode: "cle", fournisseur: "deepseek", modele: "deepseek-reasoner" });
   // La clé n'est jamais gardée dans le brouillon.
   expect(window.localStorage.getItem("mbiling.accueil.brouillon")).not.toContain("sk-test");
+});
+
+const afficher = async () => {
+  await act(async () => {
+    root.render(
+      <MemoryRouter initialEntries={["/accueil"]}>
+        <Routes>
+          <Route path="/accueil" element={<AccueilPage />} />
+          <Route path="/" element={<div>tableau de bord</div>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+  });
+};
+const revenirSurLOnglet = async () => {
+  await act(async () => {
+    window.dispatchEvent(new Event("focus"));
+  });
+};
+
+it("un autre navigateur reprend à l'étape atteinte par l'espace, avec ce qui y a été saisi", async () => {
+  // Navigateur neuf (aucun brouillon), mais l'organisation et l'agent ont été faits ailleurs.
+  appels.etat.mockResolvedValue({ actif: true, fait: false, etape: 3, reglages, agent: { nom: "Awa", role: "Assistante", photo: false } });
+  appels.organisation.mockResolvedValue({ nom: "Atelier Kule", utilisateur: "Kule" });
+  appels.fiche.mockResolvedValue({ agent: "default", nom: "Awa", role: "Assistante", instructions: "Sois brève.", photo: false });
+  await afficher();
+  expect(conteneur.textContent).toContain("Étape 3 sur 4");
+  expect(conteneur.textContent).toContain("L'IA qui fait réfléchir Awa");
+  expect(conteneur.textContent).toContain("on reprend à l'étape 3");
+  // « Retour » montre l'agent tel qu'il a été enregistré, pas l'agent proposé par défaut.
+  await cliquer(bouton("Retour"));
+  expect(conteneur.querySelector<HTMLInputElement>("input:not([type=file])")?.value).toBe("Awa");
+  expect(conteneur.querySelector("textarea")?.value).toBe("Sois brève.");
+});
+
+it("une page restée ouverte avance quand le parcours progresse ailleurs, sans reculer après « Retour »", async () => {
+  await afficher();
+  expect(conteneur.textContent).toContain("Étape 1 sur 4");
+  appels.etat.mockResolvedValue({ actif: true, fait: false, etape: 2, reglages, agent: { nom: "", role: "", photo: false } });
+  await revenirSurLOnglet();
+  expect(conteneur.textContent).toContain("Étape 2 sur 4");
+  // L'utilisateur revient en arrière ici : la relecture suivante ne le renvoie pas de force à l'étape 2.
+  await cliquer(bouton("Retour"));
+  await revenirSurLOnglet();
+  expect(conteneur.textContent).toContain("Étape 1 sur 4");
+});
+
+it("un parcours terminé dans un autre navigateur mène au tableau de bord", async () => {
+  await afficher();
+  appels.etat.mockResolvedValue({ actif: true, fait: true, etape: 4, reglages });
+  await revenirSurLOnglet();
+  expect(conteneur.textContent).toContain("tableau de bord");
+  expect(window.localStorage.getItem("mbiling.accueil.brouillon")).toBeNull();
 });
