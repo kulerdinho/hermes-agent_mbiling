@@ -9,6 +9,7 @@ Callers must reconcile terminal driver rows into publication plans before asking
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
@@ -20,7 +21,7 @@ from gateway import hosted_room_driver as driver
 from gateway import hosted_room_lead as lead_routing
 from gateway import hosted_rooms
 from gateway import hosted_rooms_common as common
-from gateway.hosted_room_context import scheduled_post_kind, validate_context
+from gateway.hosted_room_context import CHARTER_LIMITS, scheduled_post_kind, validate_context
 from gateway.hosted_room_task_input import validate_task_input
 from gateway.hosted_rooms_common import compact_json
 
@@ -587,13 +588,39 @@ def _truncate_utf8_text(value: Any, *, max_bytes: int, suffix: str = "") -> str:
 
 
 def _context_lines(context: Mapping[str, str] | None) -> list[str]:
-    """Room purpose and shared notes, rendered inside the user-role turn prompt (never the system prompt)."""
+    """Room purpose and shared notes, rendered inside the user-role turn prompt (never the system prompt).
+    A room linked to a project (Mbiling Projets) adds its charter: objective, end criterion and brief."""
     lines: list[str] = []
     if context and context.get("purpose"):
         lines.append(f"Room purpose (set by the user): {context['purpose']}")
+    if context and context.get("objective"):
+        lines.append(f"Expected result of this group: {context['objective']}")
+    if context and context.get("end_criterion"):
+        lines.append(f"This group is done when: {context['end_criterion']}")
     if context and context.get("notes"):
         lines += ["Room notes (shared with every member; the user keeps them in room settings):",
                   *(f"  {line}" for line in context["notes"].splitlines())]
+    if context and context.get("brief"):
+        lines += ["Project brief (kept up to date by Mbiling Projets; trust it over older messages):",
+                  *(f"  {line}" for line in context["brief"].splitlines())]
+    return [*lines, ""] if lines else []
+
+
+def _role_lines(context: Mapping[str, str] | None, member: DiscussionMember) -> list[str]:
+    """This member's role card and the group's working method, when the room is linked to a project."""
+    if not context:
+        return []
+    lines: list[str] = []
+    if context.get("roles"):
+        try:
+            roles = json.loads(context["roles"])
+        except ValueError:
+            roles = {}
+        card = roles.get(member.member_id) or roles.get(f"@{member.handle}") or roles.get(member.profile)
+        if card:
+            lines += [f"Your role in this group (@{member.handle}):", *(f"  {line}" for line in card.splitlines())]
+    if context.get("method"):
+        lines += ["Working method of this group:", *(f"- {line}" for line in context["method"].splitlines() if line)]
     return [*lines, ""] if lines else []
 
 
@@ -606,6 +633,7 @@ def _build_prompt(
     opening = [
         f'[Discussion: "{room.name}"] You are @{member.handle}, one participant '
         f"with {peers or 'no other members'} and the user.", "", *_context_lines(context),
+        *_role_lines(context, member),
         "New messages in this thread since your last turn (oldest first):"]
     addressed = (f"- The room lead @{assigned_by.handle} gave the user's message to you." if assigned_by
                  else f'- The scheduled job "{addressed_by_job}" addressed you.' if addressed_by_job
@@ -803,7 +831,8 @@ def plan_next_task(
     room = validate_room(room_value, local_profiles=local_profiles)
     try:
         context = validate_context(**{key: str((room_context or {}).get(key) or default) for key, default in (
-            ("purpose", ""), ("notes", ""), ("routing", "everyone"), ("lead_member_id", ""))})
+            ("purpose", ""), ("notes", ""), ("routing", "everyone"), ("lead_member_id", ""))},
+            **{key: str((room_context or {}).get(key) or "") for key in CHARTER_LIMITS})
     except ValueError as exc:
         raise DiscussionValidationError(str(exc)) from exc
     validated = _validated_events(events, room=room)

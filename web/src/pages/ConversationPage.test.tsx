@@ -39,6 +39,8 @@ vi.mock("@/lib/gatewayClient", () => ({
     async request(methode: string, params: Record<string, unknown> = {}) {
       faux.requetes.push({ methode, params });
       if (methode === "session.create") return { session_id: "s1", stored_session_id: "st1" };
+      if (methode === "image.attach_bytes") return { attached: true };
+      if (methode === "file.attach") return { attached: true, ref_text: `@file:attachments/${String(params.name)}` };
       return {};
     }
   },
@@ -75,12 +77,21 @@ const saisir = async (texte: string) => {
   });
 };
 
+/** Picks files with the paperclip, as the user does in the file dialog. */
+const joindre = async (...fichiers: File[]) => {
+  const entree = container.querySelector('[data-testid="choix-fichiers"]') as HTMLInputElement;
+  Object.defineProperty(entree, "files", { value: fichiers, configurable: true });
+  await act(async () => entree.dispatchEvent(new Event("change", { bubbles: true })));
+};
+
 const envois = () => faux.requetes.filter((r) => r.methode === "prompt.submit").map((r) => r.params);
 const roueVisible = () => container.querySelector('[role="status"]') !== null || container.querySelector(".animate-spin") !== null;
 
 beforeEach(async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   Element.prototype.scrollIntoView = vi.fn(); // not implemented by jsdom
+  URL.createObjectURL = vi.fn(() => "blob:apercu");
+  URL.revokeObjectURL = vi.fn();
   faux.gestionnaires.clear();
   faux.requetes.length = 0;
   container = document.createElement("div");
@@ -163,5 +174,48 @@ describe("ConversationPage", () => {
     expect(envois()[1].text).toBe("> Je peux auditer le site.\n\nVas-y");
     expect(container.textContent).not.toContain("> Je peux");
     expect(container.textContent).toContain("Vas-y");
+  });
+
+  it("envoie une photo et un fichier Excel avec le message", async () => {
+    await joindre(
+      new File(["png"], "photo.png", { type: "image/png" }),
+      new File(["xlsx"], "ventes.xlsx", { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+    );
+    expect(container.textContent).toContain("photo.png");
+    expect(container.textContent).toContain("ventes.xlsx");
+
+    await saisir("Analyse ces ventes");
+    await vi.waitFor(async () => {
+      await act(async () => new Promise((r) => setTimeout(r, 0)));
+      expect(envois()).toHaveLength(1);
+    });
+
+    const image = faux.requetes.find((r) => r.methode === "image.attach_bytes")!;
+    expect(image.params).toMatchObject({ session_id: "s1", filename: "photo.png", content_base64: btoa("png") });
+    const fichier = faux.requetes.find((r) => r.methode === "file.attach")!;
+    expect(fichier.params).toMatchObject({ session_id: "s1", name: "ventes.xlsx" });
+    expect(String(fichier.params.data_url)).toMatch(/^data:application\/vnd\.openxml.*;base64,/);
+    expect(envois()[0].text).toBe("Analyse ces ventes\n@file:attachments/ventes.xlsx");
+    // The files are sent before the message, and they leave the composer.
+    const ordre = faux.requetes.map((r) => r.methode);
+    expect(ordre.indexOf("file.attach")).toBeLessThan(ordre.indexOf("prompt.submit"));
+    expect(container.querySelector('[aria-label="Retirer ventes.xlsx"]')).toBeNull();
+  });
+
+  it("envoie un fichier seul, et garde ceux d'un message mis en attente", async () => {
+    await saisir("Première tâche");
+    await emettre("message.start");
+    await joindre(new File(["mp3"], "note.mp3", { type: "audio/mpeg" }));
+    await act(async () => (container.querySelector('[aria-label="Mettre en attente"]') as HTMLButtonElement).click());
+    expect(container.textContent).toContain("1 message en attente");
+    expect(container.textContent).toContain("note.mp3");
+    expect(faux.requetes.some((r) => r.methode === "file.attach")).toBe(false);
+
+    await emettre("message.complete", { text: "Fait." });
+    await vi.waitFor(async () => {
+      await act(async () => new Promise((r) => setTimeout(r, 0)));
+      expect(envois()).toHaveLength(2);
+    });
+    expect(envois()[1].text).toBe("Fichiers joints : note.mp3\n@file:attachments/note.mp3");
   });
 });

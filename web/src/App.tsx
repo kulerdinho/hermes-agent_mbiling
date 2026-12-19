@@ -23,6 +23,8 @@ import { useProfileScope } from "@/contexts/useProfileScope";
 import { ProfileScopeBanner } from "@/components/ProfileScopeBanner";
 import { MemoryPressureBanner } from "@/components/MemoryPressureBanner";
 import { BandeauAbonnement } from "@/components/mbiling/BandeauAbonnement";
+import { PropositionExtensions } from "@/components/mbiling/PropositionExtensions";
+import { RappelAgent } from "@/components/mbiling/RappelAgent";
 import { FenetreEcranPC } from "@/components/FenetreEcranPC";
 import { MultiplexStandaloneBanner } from "@/components/MultiplexStandaloneBanner";
 // Route pages are lazy-loaded so the initial dashboard shell does not pay for
@@ -38,6 +40,7 @@ const ModelsPage = lazy(() => import("@/pages/ModelsPage"));
 const CronPage = lazy(() => import("@/pages/CronPage"));
 const ProfilesPage = lazy(() => import("@/pages/ProfilesPage"));
 const ProfileBuilderPage = lazy(() => import("@/pages/ProfileBuilderPage"));
+const AgentPage = lazy(() => import("@/pages/AgentPage"));
 const SkillsPage = lazy(() => import("@/pages/SkillsPage"));
 const PluginsPage = lazy(() => import("@/pages/PluginsPage"));
 const McpPage = lazy(() => import("@/pages/McpPage"));
@@ -49,7 +52,9 @@ const ChatPage = lazy(() => import("@/pages/ChatPage"));
 const DashboardPage = lazy(() => import("@/pages/DashboardPage"));
 const ConversationPage = lazy(() => import("@/pages/ConversationPage"));
 const GroupesPage = lazy(() => import("@/pages/GroupesPage"));
+const ProjetsPage = lazy(() => import("@/pages/ProjetsPage"));
 const ControlePage = lazy(() => import("@/pages/ControlePage"));
+const AccueilPage = lazy(() => import("@/pages/AccueilPage"));
 const ManagementPage = lazy(() => import("@/pages/CadrePage").then((m) => ({ default: m.ManagementPage })));
 import { PluginPage, PluginSlot, usePlugins } from "@/plugins";
 import { BarreHaut, MenuMobile, Rail, groupesMenu } from "@/components/mbiling/Coquille";
@@ -60,6 +65,7 @@ import { useTheme } from "@/themes";
 import { isDashboardEmbeddedChatEnabled } from "@/lib/dashboard-flags";
 import { latchChatActivation } from "@/lib/chat-activation";
 import { api } from "@/lib/api";
+import { useGardeAccueil } from "@/lib/accueil";
 
 function RouteFallback({ label = "Loading…" }: { label?: string }) {
   return (
@@ -99,6 +105,7 @@ const BUILTIN_ROUTES_CORE: Record<string, ComponentType> = {
   "/": DashboardPage,
   "/chat": ConversationPage,
   "/chat/groupes": GroupesPage,
+  "/projets": ProjetsPage,
   "/controle": ControlePage,
   "/administration": ManagementPage,
   "/sessions": SessionsPage,
@@ -116,6 +123,7 @@ const BUILTIN_ROUTES_CORE: Record<string, ComponentType> = {
   "/system": SystemPage,
   "/profiles": ProfilesPage,
   "/profiles/new": ProfileBuilderPage,
+  "/profiles/:nom": AgentPage,
   "/config": ConfigPage,
   "/env": EnvPage,
   "/docs": DocsPage,
@@ -204,6 +212,8 @@ export default function App() {
   const sidebarStatus = useSidebarStatus();
   const isDocsRoute = pathname === "/docs" || pathname === "/docs/";
   const normalizedPath = pathname.replace(/\/$/, "") || "/";
+  // Premiers pas (lot 2) : un espace Mbiling neuf passe par /accueil avant le tableau de bord.
+  const gardeAccueil = useGardeAccueil();
   // Mbiling: the embedded terminal (real `mbiling --tui`) lives at /terminal;
   // /chat is the Mbiling chat page.
   const isChatRoute = normalizedPath === "/terminal";
@@ -320,6 +330,16 @@ export default function App() {
     return () => mql.removeEventListener("change", onChange);
   }, []);
 
+  if (normalizedPath === "/accueil") {
+    return (
+      <Suspense fallback={<div className="h-dvh bg-background-base" />}>
+        <AccueilPage />
+      </Suspense>
+    );
+  }
+  if (!gardeAccueil.charge) return <div className="h-dvh bg-background-base" />;
+  if (gardeAccueil.actif && !gardeAccueil.fait) return <Navigate to="/accueil" replace />;
+
   return (
     <div
       data-layout-variant={layoutVariant}
@@ -335,6 +355,12 @@ export default function App() {
       </div>
 
       <MenuMobile groupes={groupes} ouvert={mobileOpen} fermer={closeMobile} />
+
+      {/* Après l'accueil : « complétez votre agent principal », jusqu'à l'ouverture de sa fiche. */}
+      <RappelAgent />
+
+      {/* Une fonction demandée a besoin d'une extension absente : « Installer ? ». */}
+      <PropositionExtensions />
 
       <div className="relative z-1 flex min-h-0 min-w-0 flex-1">
         <Rail groupes={groupes} redemarrer={redemarrer} />

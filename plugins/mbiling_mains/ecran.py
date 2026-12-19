@@ -15,6 +15,7 @@ import base64
 import itertools
 import json
 import os
+import threading
 import time
 import urllib.request
 from pathlib import Path
@@ -39,11 +40,21 @@ def base_cdp() -> str:
     return f"{c.url}/cdp/{c.jeton}/{c.organisation}"
 
 
+# Où travaille l'agent : « pc » (navigateur du PC de l'utilisateur) ou « nuage » (navigateur du serveur,
+# quand aucun PC n'est relié et que le plan le permet). Dit par le Relais à chaque découverte.
+_LIEU = {"valeur": ""}
+
+
+def lieu() -> str:
+    return _LIEU["valeur"]
+
+
 def onglets(delai: float = 15) -> list[dict[str, Any]]:
-    """Onglets ouverts dans le navigateur piloté du PC (pages seulement)."""
+    """Onglets ouverts dans le navigateur piloté (celui du PC, ou celui du nuage ; pages seulement)."""
     try:
         with urllib.request.urlopen(f"{base_cdp()}/json/list", timeout=delai) as r:
             liste = json.loads(r.read() or b"[]")
+            _LIEU["valeur"] = {"pc": "pc", "nuage": "nuage"}.get(r.headers.get("X-Mbiling-Navigateur") or "", "")
     except MainsIndisponibles:
         raise
     except Exception as exc:  # Relais ou PC injoignable, navigateur fermé
@@ -90,6 +101,36 @@ async def capture(onglet: str) -> bytes:
                           "height": float(vue.get("clientHeight") or 800), "scale": echelle}
     image, = await _commandes(ws_url, [("Page.captureScreenshot", params)])
     return base64.b64decode(image.get("data") or "")
+
+
+# Ce que la page dit d'elle-même à chaque image : taille de la vue (pour placer le curseur de l'agent, dont
+# les clics sont en pixels de la page) et le champ qui a le focus (où l'agent écrit). Lecture seule.
+_SONDE = """(() => {
+  const e = document.activeElement;
+  let champ = null;
+  if (e && e !== document.body && e !== document.documentElement && e.getBoundingClientRect) {
+    const r = e.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) champ = {x: r.left, y: r.top, l: r.width, h: r.height,
+      secret: (e.type || '').toLowerCase() === 'password'};
+  }
+  return {l: window.innerWidth, h: window.innerHeight, champ};
+})()"""
+
+
+async def scene(onglet: str) -> dict[str, Any]:
+    """L'image de l'onglet et ce qu'il faut pour y dessiner l'agent : taille de la vue en pixels CSS
+    (``largeur``, ``hauteur``) et le champ qui a le focus (``champ`` : x, y, l, h en pixels, ``secret``)."""
+    image = await capture(onglet)
+    sonde: dict[str, Any] = {}
+    try:
+        ws_url = await asyncio.to_thread(_ws_de, onglet)
+        resultat, = await _commandes(ws_url, [("Runtime.evaluate", {"expression": _SONDE, "returnByValue": True})], 5)
+        valeur = (resultat.get("result") or {}).get("value")
+        sonde = valeur if isinstance(valeur, dict) else {}
+    except (MainsIndisponibles, OSError, asyncio.TimeoutError, ValueError):
+        sonde = {}  # page en plein chargement : l'image suffit
+    return {"type": "image/jpeg", "image": base64.b64encode(image).decode("ascii"),
+            "largeur": sonde.get("l"), "hauteur": sonde.get("h"), "champ": sonde.get("champ")}
 
 
 def gestes(action: dict[str, Any], largeur: float, hauteur: float) -> list[tuple[str, dict]]:
@@ -180,23 +221,67 @@ def _lire_activite(chemin: Path) -> dict[str, Any]:
     return brut if isinstance(brut, dict) else {}
 
 
+MAX_GESTES = 40  # journal « Ce que je fais » gardé pour les clients
+_VERROU = threading.Lock()  # crochets avant/après d'un même processus : pas d'écriture perdue
+
+
+def _ecrire_activite(chemin: Path, etat: dict[str, Any]) -> None:
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    provisoire = chemin.with_name(f"{chemin.name}.{os.getpid()}.tmp")
+    provisoire.write_text(json.dumps(etat, ensure_ascii=False), encoding="utf-8")
+    os.replace(provisoire, chemin)
+
+
 def noter_activite(outil: str, *, maintenant: Optional[float] = None, chemin: Optional[Path] = None,
-                   config: Optional[dict] = None) -> None:
+                   config: Optional[dict] = None, etapes: Optional[list[dict[str, Any]]] = None,
+                   profil: str = "", appel: str = "") -> None:
     """Note qu'un agent vient de se servir du navigateur du PC. Une pause plus longue que le délai
-    d'activité ouvre une nouvelle série : une fenêtre fermée par l'utilisateur se rouvre alors."""
+    d'activité ouvre une nouvelle série : une fenêtre fermée par l'utilisateur se rouvre alors.
+
+    ``etapes`` (voir ``recit.raconter``) s'ajoutent au journal des gestes que les clients racontent à la
+    première personne ; ``profil`` dit quel agent agit ; ``appel`` relie les étapes au résultat de l'outil."""
     chemin = chemin or _fichier_activite()
     maintenant = time.time() if maintenant is None else maintenant
+    with _VERROU:
+        _noter(chemin, outil, maintenant, config, etapes or [], profil, appel)
+
+
+def _noter(chemin: Path, outil: str, maintenant: float, config: Optional[dict], etapes: list[dict[str, Any]],
+           profil: str, appel: str) -> None:
     avant = _lire_activite(chemin)
     derniere = avant.get("derniere")
     debut = avant.get("debut")
-    if not isinstance(derniere, (int, float)) or not isinstance(debut, (int, float)) \
-            or maintenant - derniere > actif_secondes(config):
+    nouvelle_serie = not isinstance(derniere, (int, float)) or not isinstance(debut, (int, float)) \
+        or maintenant - derniere > actif_secondes(config)
+    if nouvelle_serie:
         debut = maintenant
-    chemin.parent.mkdir(parents=True, exist_ok=True)
-    provisoire = chemin.with_name(f"{chemin.name}.{os.getpid()}.tmp")
-    provisoire.write_text(json.dumps({"debut": debut, "derniere": maintenant, "outil": outil[:80]}),
-                          encoding="utf-8")
-    os.replace(provisoire, chemin)
+    gestes = [] if nouvelle_serie else [g for g in avant.get("gestes") or [] if isinstance(g, dict)]
+    numero = int(avant.get("numero") or 0)
+    for etape in etapes:
+        numero += 1
+        gestes.append({**etape, "n": numero, "t": maintenant, "appel": appel[:80], "etat": "en_cours"})
+    _ecrire_activite(chemin, {"debut": debut, "derniere": maintenant, "outil": outil[:80],
+                              "profil": (profil or str(avant.get("profil") or ""))[:80],
+                              "numero": numero, "gestes": gestes[-MAX_GESTES:]})
+
+
+def noter_resultat(appel: str, reussi: bool, *, chemin: Optional[Path] = None) -> None:
+    """Le résultat de l'outil coche les étapes de cet appel (réussies) ou les marque en échec."""
+    if not appel:
+        return
+    chemin = chemin or _fichier_activite()
+    with _VERROU:
+        etat = _lire_activite(chemin)
+        gestes = etat.get("gestes")
+        if not isinstance(gestes, list):
+            return
+        touche = False
+        for g in gestes:
+            if isinstance(g, dict) and g.get("appel") == appel and g.get("etat") == "en_cours":
+                g["etat"] = "fait" if reussi else "echec"
+                touche = True
+        if touche:
+            _ecrire_activite(chemin, etat)
 
 
 def activite(*, maintenant: Optional[float] = None, chemin: Optional[Path] = None,
@@ -211,18 +296,77 @@ def activite(*, maintenant: Optional[float] = None, chemin: Optional[Path] = Non
     debut = brut.get("debut")
     maintenant = time.time() if maintenant is None else maintenant
     actif = vue and isinstance(derniere, (int, float)) and maintenant - derniere <= actif_secondes(config)
+    gestes = [g for g in brut.get("gestes") or [] if isinstance(g, dict)] if vue else []
     return {"actif": bool(actif), "vue": vue, "flottant": flottant,
             "debut": debut if actif and isinstance(debut, (int, float)) else None,
             "derniere": derniere if isinstance(derniere, (int, float)) else None,
-            "outil": str(brut.get("outil") or "") if actif else ""}
+            "outil": str(brut.get("outil") or "") if actif else "",
+            # Qui agit et ce qu'il raconte : l'écran le montre comme un collègue au travail.
+            "profil": str(brut.get("profil") or "") if vue else "",
+            "gestes": [{k: g[k] for k in ("n", "t", "genre", "texte", "valeur", "x", "y", "adresse", "etat") if k in g}
+                       for g in gestes]}
 
 
-def avant_outil_navigateur(tool_name: str = "", args: Any = None, **_: Any) -> None:
-    """Crochet ``pre_tool_call`` : note l'activité pour chaque outil du navigateur. Ne bloque jamais l'outil."""
+def _profil_courant() -> str:
+    try:
+        from mbiling_constants import get_mbiling_home, profile_name_for_home
+        return profile_name_for_home(get_mbiling_home()) or "default"
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def avant_outil_navigateur(tool_name: str = "", args: Any = None, tool_call_id: str = "", **_: Any) -> None:
+    """Crochet ``pre_tool_call`` : note l'activité et le récit de chaque outil du navigateur.
+    Ne bloque jamais l'outil."""
     if not str(tool_name).startswith("browser_"):
         return None
     try:
-        noter_activite(str(tool_name))
+        from plugins.mbiling_mains.recit import raconter
+        noter_activite(str(tool_name), etapes=raconter(str(tool_name), args), profil=_profil_courant(),
+                       appel=str(tool_call_id or ""))
     except Exception:  # noqa: BLE001 — l'écran des clients ne doit jamais gêner l'agent
         pass
     return None
+
+
+def apres_outil_navigateur(tool_name: str = "", tool_call_id: str = "", status: Optional[str] = None,
+                           **_: Any) -> None:
+    """Crochet ``post_tool_call`` : coche les gestes de l'appel, ou les marque en échec."""
+    if not str(tool_name).startswith("browser_"):
+        return None
+    try:
+        noter_resultat(str(tool_call_id or ""), status != "error")
+    except Exception:  # noqa: BLE001
+        pass
+    return None
+
+
+# ---- Qui est l'agent à l'écran : nom, rôle et photo, pour tous les clients ------------------------------
+
+def fiche_agent(profil: str) -> dict[str, Any]:
+    """Nom, rôle et présence d'une photo de l'agent (fiche de « Premiers pas » / page Agents). Les clients
+    qui ne joignent que les routes de ce plugin (Desktop, mobile) l'ont ainsi avec l'activité."""
+    if not profil:
+        return {"nom": "", "role": "", "photo": False}
+    try:
+        from mbiling_cli.web_routers.accueil import lire_fiche
+        fiche = lire_fiche(profil)
+    except Exception:  # noqa: BLE001 — profil supprimé ou illisible : l'écran garde « Votre agent »
+        return {"nom": "", "role": "", "photo": False}
+    return {"nom": str(fiche.get("nom") or "")[:80], "role": str(fiche.get("role") or "")[:120],
+            "photo": bool(fiche.get("photo"))}
+
+
+def photo_agent(profil: str) -> Optional[tuple[str, bytes]]:
+    """La photo de l'agent (type, octets), ou None."""
+    if not profil:
+        return None
+    try:
+        from mbiling_cli.web_routers.accueil import _dossier_agent, photo_de
+        chemin = photo_de(_dossier_agent(profil))
+    except Exception:  # noqa: BLE001
+        return None
+    if chemin is None:
+        return None
+    types = {".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp"}
+    return types.get(chemin.suffix.lower(), "image/jpeg"), chemin.read_bytes()

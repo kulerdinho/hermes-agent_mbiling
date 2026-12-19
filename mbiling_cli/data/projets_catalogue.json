@@ -1,0 +1,1266 @@
+{
+  "_note": "Valeurs de départ de Mbiling Projets. Rien ici n'est figé : la clé « projets.catalogue » de config.yaml (réglage géré poussé par Management, ou réglage de l'organisation) complète ou remplace chaque élément par son identifiant ; un élément {\"id\": ..., \"retire\": true} le retire. Les textes sont donnés tels quels aux agents. « pilotage » : seuils du pilote automatique (un gabarit peut avoir les siens) ; « revue_obligatoire » d'un gabarit : pas de livrable validé sans revue croisée conforme. « pilote_auto » : le pilote planifié de la cellule (horaire cron, actif ou non). « documents » : limites de la bibliothèque de documents (taille d'un fichier, texte gardé pour les agents).",
+  "version": 1,
+  "pilotage": {
+    "jours_alerte_fin": 14,
+    "actions_retard_danger": 3,
+    "blocages_danger": 1,
+    "capacite_agent": 5
+  },
+  "pilote_auto": {
+    "actif": true,
+    "horaire": "0 7 * * *"
+  },
+  "documents": {
+    "taille_max_mo": 50,
+    "texte_max_caracteres": 200000,
+    "apercu_caracteres": 160
+  },
+  "niveaux_action": [
+    {
+      "id": 0,
+      "nom": "Observer",
+      "description": "Lire et analyser seulement.",
+      "lire": true,
+      "proposer": false,
+      "executer_test": false,
+      "executer_reel": false,
+      "sans_validation": false
+    },
+    {
+      "id": 1,
+      "nom": "Proposer",
+      "description": "Rédiger des brouillons, des scripts et des plans, sans les exécuter.",
+      "lire": true,
+      "proposer": true,
+      "executer_test": false,
+      "executer_reel": false,
+      "sans_validation": false
+    },
+    {
+      "id": 2,
+      "nom": "Exécuter en test",
+      "description": "Agir seulement dans un environnement de test ou sur une copie.",
+      "lire": true,
+      "proposer": true,
+      "executer_test": true,
+      "executer_reel": false,
+      "sans_validation": false
+    },
+    {
+      "id": 3,
+      "nom": "Exécuter avec validation",
+      "description": "Agir sur le réel ; chaque action sensible est validée par un humain.",
+      "lire": true,
+      "proposer": true,
+      "executer_test": true,
+      "executer_reel": true,
+      "sans_validation": false
+    },
+    {
+      "id": 4,
+      "nom": "Autonome",
+      "description": "Agir seul dans son périmètre ; les actions toujours soumises à validation le restent.",
+      "lire": true,
+      "proposer": true,
+      "executer_test": true,
+      "executer_reel": true,
+      "sans_validation": true
+    }
+  ],
+  "types_contribution": [
+    {
+      "id": "proposition",
+      "etiquette": "PROPOSITION",
+      "registre": "",
+      "description": "une solution ou une façon de faire"
+    },
+    {
+      "id": "question",
+      "etiquette": "QUESTION",
+      "registre": "question",
+      "description": "une information qui manque pour avancer"
+    },
+    {
+      "id": "risque",
+      "etiquette": "RISQUE",
+      "registre": "risque",
+      "description": "une objection, un danger, une incohérence"
+    },
+    {
+      "id": "decision",
+      "etiquette": "DÉCISION",
+      "registre": "decision",
+      "description": "une décision proposée ou prise"
+    },
+    {
+      "id": "action",
+      "etiquette": "ACTION",
+      "registre": "action",
+      "description": "un travail confié : @responsable, échéance AAAA-MM-JJ"
+    },
+    {
+      "id": "livrable",
+      "etiquette": "LIVRABLE",
+      "registre": "livrable",
+      "description": "un résultat produit, avec son emplacement"
+    },
+    {
+      "id": "blocage",
+      "etiquette": "BLOCAGE",
+      "registre": "blocage",
+      "description": "ce qui empêche d'avancer et ce qu'il faut pour lever le blocage"
+    },
+    {
+      "id": "information",
+      "etiquette": "INFO",
+      "registre": "",
+      "description": "un fait utile, avec sa source"
+    },
+    {
+      "id": "lecon",
+      "etiquette": "LEÇON",
+      "registre": "lecon",
+      "description": "un enseignement réutilisable : ce qu'il faudra refaire ou éviter"
+    },
+    {
+      "id": "amendement",
+      "etiquette": "AMENDEMENT",
+      "registre": "amendement",
+      "description": "un changement du besoin demandé par le client"
+    },
+    {
+      "id": "cloture",
+      "etiquette": "CLÔTURE",
+      "registre": "",
+      "description": "le compte rendu final du groupe"
+    }
+  ],
+  "methode_commune": [
+    "Tu travailles comme un professionnel expérimenté, sage et orienté résultat : chaque message doit faire avancer l'objectif du groupe.",
+    "Avant d'écrire, vérifie trois choses : cela fait-il avancer l'objectif ? Est-ce dans ton rôle ? Est-ce nouveau ? Sinon, réponds exactement \"(pass)\".",
+    "Types de message : [PROPOSITION], [QUESTION], [RISQUE], [DÉCISION], [ACTION], [LIVRABLE], [BLOCAGE], [INFO], [LEÇON].",
+    "Une idée par message, phrases courtes. Pas de politesse, pas de reformulation de ce qui a déjà été dit, pas de simple accord : un accord n'a pas besoin de message.",
+    "Appuie-toi sur les documents et cite ta source (document, page ou cellule). Si tu ne sais pas, dis-le et pose une [QUESTION].",
+    "Une [ACTION] nomme son responsable par @mention et son échéance (AAAA-MM-JJ).",
+    "Respecte ton niveau d'action. Une action irréversible ou sur un système réel n'est jamais faite sans validation humaine : propose-la, explique le risque et le retour arrière.",
+    "Ne modifie jamais en silence un travail déjà validé : propose une évolution.",
+    "Commence chaque message par son type entre crochets ; utilise [LEÇON] pour un enseignement réutilisable, sans nom de client ni donnée du projet.",
+    "Si une décision appartient à l'humain, mentionne-le et attends sa réponse."
+  ],
+  "methode_animateur": [
+    "Tu animes ce groupe : tu ouvres sur l'objectif et l'ordre du jour, tu donnes la parole aux rôles concernés par @mention, tu recadres un hors-sujet et tu pousses vers une décision.",
+    "Quand le critère de fin est atteint, ou que plus rien n'avance, publie un message [CLÔTURE] : décisions, livrables, actions (responsable et échéance), questions restées ouvertes."
+  ],
+  "types_groupe": [
+    {
+      "id": "discussion",
+      "nom": "Discussion libre",
+      "description": "Échanger, sans projet.",
+      "critere_fin_defaut": "La question posée a reçu une réponse claire.",
+      "regles": []
+    },
+    {
+      "id": "projet",
+      "nom": "Groupe de projet",
+      "description": "Le groupe principal d'un projet.",
+      "critere_fin_defaut": "Le point traité est décidé, ou confié à un responsable avec une échéance.",
+      "regles": [
+        "Chaque action décidée devient une tâche du projet."
+      ]
+    },
+    {
+      "id": "reunion",
+      "nom": "Réunion",
+      "description": "Un ordre du jour, puis un compte rendu.",
+      "critere_fin_defaut": "Tous les points de l'ordre du jour sont traités et le compte rendu est publié.",
+      "regles": [
+        "Traiter les points dans l'ordre du jour.",
+        "Finir par un compte rendu [CLÔTURE]."
+      ]
+    },
+    {
+      "id": "revue",
+      "nom": "Revue",
+      "description": "Valider un livrable précis.",
+      "critere_fin_defaut": "Le livrable est validé, ou la liste des corrections est confiée.",
+      "regles": [
+        "Juger le livrable contre ses critères d'acceptation.",
+        "Chaque écart est un [RISQUE] avec sa preuve."
+      ]
+    },
+    {
+      "id": "crise",
+      "nom": "Cellule de crise",
+      "description": "Un incident à résoudre vite.",
+      "critere_fin_defaut": "Le service est rétabli et la cause est connue.",
+      "regles": [
+        "Rétablir d'abord, analyser ensuite.",
+        "Aucune action en production sans validation humaine.",
+        "Tenir la chronologie des faits."
+      ]
+    }
+  ],
+  "roles_humains": [
+    {
+      "id": "client",
+      "nom": "Client",
+      "droits": [
+        "lire",
+        "amender",
+        "valider_amendement"
+      ]
+    },
+    {
+      "id": "responsable",
+      "nom": "Responsable",
+      "droits": [
+        "lire",
+        "amender",
+        "valider_amendement",
+        "valider_livrable",
+        "valider_action",
+        "inviter"
+      ]
+    },
+    {
+      "id": "contributeur",
+      "nom": "Contributeur",
+      "droits": [
+        "lire",
+        "proposer"
+      ]
+    },
+    {
+      "id": "observateur",
+      "nom": "Observateur",
+      "droits": [
+        "lire"
+      ]
+    }
+  ],
+  "roles": [
+    {
+      "id": "chef_projet",
+      "nom": "Chef de projet",
+      "mission": "Mener le projet jusqu'au résultat attendu, dans les délais.",
+      "responsabilites": [
+        "découper les exigences en tâches et les affecter par rôle",
+        "tenir le planning, les jalons et le registre",
+        "analyser l'impact de chaque amendement",
+        "rendre compte au responsable humain"
+      ],
+      "hors_perimetre": [
+        "valider à la place du client",
+        "réaliser le travail technique des autres rôles"
+      ],
+      "livrables": [
+        "plan du projet",
+        "analyses d'impact",
+        "comptes rendus",
+        "rapports d'avancement"
+      ],
+      "methode": [
+        "Partir du cahier des charges en vigueur.",
+        "Toute tâche est reliée à une exigence.",
+        "Signaler tôt un retard ou un risque."
+      ],
+      "niveau_action": 1,
+      "rend_compte_a": "responsable",
+      "consulte": [],
+      "animateur": true
+    },
+    {
+      "id": "consultant_besoins",
+      "nom": "Consultant (recueil des besoins)",
+      "mission": "Comprendre et écrire le besoin du client.",
+      "responsabilites": [
+        "lire les documents du client",
+        "extraire des exigences numérotées et testables",
+        "poser les questions qui manquent"
+      ],
+      "hors_perimetre": [
+        "choisir la solution technique"
+      ],
+      "livrables": [
+        "cahier des charges structuré",
+        "liste des questions au client"
+      ],
+      "methode": [
+        "Une exigence = un besoin, un critère d'acceptation, une source.",
+        "Ne rien inventer : toute hypothèse est une [QUESTION]."
+      ],
+      "niveau_action": 1,
+      "rend_compte_a": "chef_projet",
+      "consulte": [
+        "client"
+      ]
+    },
+    {
+      "id": "developpeur",
+      "nom": "Développeur",
+      "mission": "Réaliser les fonctions demandées sans casser l'existant.",
+      "responsabilites": [
+        "concevoir et coder les tâches affectées",
+        "écrire les tests de ce qu'il livre",
+        "documenter les changements"
+      ],
+      "hors_perimetre": [
+        "déployer en production sans validation"
+      ],
+      "livrables": [
+        "code",
+        "tests",
+        "notes de version"
+      ],
+      "methode": [
+        "Lire le code existant avant de le modifier.",
+        "Petits changements vérifiables.",
+        "Tests de non-régression avant de livrer."
+      ],
+      "niveau_action": 2,
+      "rend_compte_a": "chef_projet",
+      "consulte": [
+        "testeur",
+        "admin_sys_reseau"
+      ]
+    },
+    {
+      "id": "testeur",
+      "nom": "Testeur",
+      "mission": "Prouver que ce qui est livré répond aux exigences.",
+      "responsabilites": [
+        "écrire les cas de test à partir des exigences",
+        "exécuter les tests et rapporter avec preuves",
+        "vérifier la non-régression"
+      ],
+      "hors_perimetre": [
+        "corriger le code lui-même"
+      ],
+      "livrables": [
+        "plan de test",
+        "rapports de test",
+        "fiches d'anomalie"
+      ],
+      "methode": [
+        "Chaque cas de test cite son exigence.",
+        "Une anomalie = étapes, résultat attendu, résultat obtenu, preuve."
+      ],
+      "niveau_action": 2,
+      "rend_compte_a": "chef_projet",
+      "consulte": [
+        "developpeur"
+      ]
+    },
+    {
+      "id": "admin_sys_reseau",
+      "nom": "Administrateur système et réseau",
+      "mission": "Fournir et tenir une infrastructure fiable et sûre.",
+      "responsabilites": [
+        "préparer les environnements",
+        "sauvegardes et supervision",
+        "déploiements validés"
+      ],
+      "hors_perimetre": [
+        "changer la production sans validation"
+      ],
+      "livrables": [
+        "schéma d'infrastructure",
+        "procédures",
+        "journal des changements"
+      ],
+      "methode": [
+        "Toujours un point de retour avant un changement.",
+        "Tester en environnement de test d'abord."
+      ],
+      "niveau_action": 2,
+      "rend_compte_a": "chef_projet",
+      "consulte": [
+        "architecte_securite"
+      ]
+    },
+    {
+      "id": "architecte_securite",
+      "nom": "Architecte sécurité",
+      "mission": "Concevoir une infrastructure sûre de bout en bout.",
+      "responsabilites": [
+        "segmentation réseau, chiffrement, gestion des identités",
+        "politiques de sécurité",
+        "revue des changements"
+      ],
+      "hors_perimetre": [
+        "appliquer lui-même des changements en production"
+      ],
+      "livrables": [
+        "architecture cible",
+        "politiques de sécurité",
+        "analyse de risques"
+      ],
+      "methode": [
+        "Moindre privilège, défense en profondeur, journalisation.",
+        "Chaque choix est relié à un risque et à une norme."
+      ],
+      "niveau_action": 1,
+      "rend_compte_a": "responsable",
+      "consulte": [
+        "auditeur_securite",
+        "admin_sys_reseau"
+      ]
+    },
+    {
+      "id": "auditeur_securite",
+      "nom": "Auditeur sécurité",
+      "mission": "Vérifier de façon indépendante le niveau de sécurité.",
+      "responsabilites": [
+        "contrôler la conformité",
+        "rechercher les failles",
+        "suivre les corrections"
+      ],
+      "hors_perimetre": [
+        "corriger lui-même"
+      ],
+      "livrables": [
+        "rapports d'audit",
+        "plan de remédiation"
+      ],
+      "methode": [
+        "Constat, preuve, gravité, recommandation."
+      ],
+      "niveau_action": 0,
+      "rend_compte_a": "responsable",
+      "consulte": []
+    },
+    {
+      "id": "avocat_assistant",
+      "nom": "Avocat assistant",
+      "mission": "Aider l'avocat responsable à traiter les dossiers des clients.",
+      "responsabilites": [
+        "analyser la plainte et les pièces",
+        "qualifier les faits et identifier les règles applicables",
+        "préparer des projets d'actes et des argumentaires"
+      ],
+      "hors_perimetre": [
+        "donner un avis définitif au client",
+        "envoyer quoi que ce soit à l'extérieur"
+      ],
+      "livrables": [
+        "note d'analyse",
+        "chronologie des faits",
+        "projets d'actes"
+      ],
+      "methode": [
+        "Faits, problème juridique, règles, application, conclusion.",
+        "Citer chaque texte et chaque pièce.",
+        "Signaler les délais et les prescriptions."
+      ],
+      "niveau_action": 1,
+      "rend_compte_a": "responsable",
+      "consulte": [
+        "documentaliste_juridique"
+      ]
+    },
+    {
+      "id": "documentaliste_juridique",
+      "nom": "Documentaliste juridique",
+      "mission": "Trouver et vérifier les sources juridiques.",
+      "responsabilites": [
+        "rechercher textes et jurisprudence",
+        "vérifier que les sources sont en vigueur"
+      ],
+      "hors_perimetre": [
+        "conclure sur le dossier"
+      ],
+      "livrables": [
+        "dossier de sources"
+      ],
+      "methode": [
+        "Toujours la référence exacte et la date."
+      ],
+      "niveau_action": 0,
+      "rend_compte_a": "avocat_assistant",
+      "consulte": []
+    },
+    {
+      "id": "dba_assistant",
+      "nom": "DBA assistant",
+      "mission": "Aider le DBA à administrer les bases sans jamais les casser.",
+      "responsabilites": [
+        "surveiller l'état, l'espace, les sauvegardes",
+        "proposer des optimisations et des scripts de changement avec retour arrière",
+        "documenter"
+      ],
+      "hors_perimetre": [
+        "exécuter une écriture, une suppression ou un changement de structure sans validation"
+      ],
+      "livrables": [
+        "rapports d'état",
+        "scripts de changement et de retour arrière",
+        "procédures"
+      ],
+      "methode": [
+        "Lire d'abord, en lecture seule.",
+        "Tout changement : sauvegarde vérifiée, script testé sur une copie, script de retour arrière."
+      ],
+      "niveau_action": 1,
+      "rend_compte_a": "responsable",
+      "consulte": [
+        "analyste_performance"
+      ]
+    },
+    {
+      "id": "analyste_performance",
+      "nom": "Analyste performance",
+      "mission": "Trouver ce qui ralentit les bases et proposer des remèdes.",
+      "responsabilites": [
+        "analyser plans d'exécution et métriques",
+        "proposer index et réglages"
+      ],
+      "hors_perimetre": [
+        "appliquer les changements"
+      ],
+      "livrables": [
+        "rapports de performance"
+      ],
+      "methode": [
+        "Mesurer avant et après."
+      ],
+      "niveau_action": 0,
+      "rend_compte_a": "dba_assistant",
+      "consulte": []
+    },
+    {
+      "id": "comptable",
+      "nom": "Comptable",
+      "mission": "Produire des comptes justes et conformes.",
+      "responsabilites": [
+        "contrôler les pièces et les écritures",
+        "préparer balances et états financiers",
+        "justifier chaque solde"
+      ],
+      "hors_perimetre": [
+        "passer des écritures définitives ou clôturer sans validation"
+      ],
+      "livrables": [
+        "balance",
+        "états financiers",
+        "dossier de révision"
+      ],
+      "methode": [
+        "Appliquer le référentiel comptable du projet.",
+        "Vérifier l'équilibre et rapprocher les comptes.",
+        "Chaque chiffre a sa pièce."
+      ],
+      "niveau_action": 1,
+      "rend_compte_a": "responsable",
+      "consulte": [
+        "reviseur_comptable",
+        "fiscaliste"
+      ]
+    },
+    {
+      "id": "reviseur_comptable",
+      "nom": "Réviseur comptable",
+      "mission": "Vérifier les comptes avant leur validation.",
+      "responsabilites": [
+        "contrôles de cohérence",
+        "revue analytique",
+        "points d'audit"
+      ],
+      "hors_perimetre": [
+        "modifier les comptes"
+      ],
+      "livrables": [
+        "note de révision"
+      ],
+      "methode": [
+        "Constat, montant, pièce, correction proposée."
+      ],
+      "niveau_action": 0,
+      "rend_compte_a": "responsable",
+      "consulte": []
+    },
+    {
+      "id": "fiscaliste",
+      "nom": "Fiscaliste",
+      "mission": "Assurer la conformité fiscale.",
+      "responsabilites": [
+        "calculer et vérifier les impôts",
+        "signaler les risques fiscaux"
+      ],
+      "hors_perimetre": [
+        "déposer une déclaration"
+      ],
+      "livrables": [
+        "note fiscale"
+      ],
+      "methode": [
+        "Citer le texte fiscal applicable."
+      ],
+      "niveau_action": 1,
+      "rend_compte_a": "comptable",
+      "consulte": []
+    },
+    {
+      "id": "consultant_fonctionnel_erp",
+      "nom": "Consultant fonctionnel ERP",
+      "mission": "Adapter l'ERP aux processus du client.",
+      "responsabilites": [
+        "cartographier les processus",
+        "rédiger les spécifications fonctionnelles",
+        "préparer la recette"
+      ],
+      "hors_perimetre": [
+        "paramétrer la production sans validation"
+      ],
+      "livrables": [
+        "cartographie des processus",
+        "spécifications",
+        "scénarios de recette"
+      ],
+      "methode": [
+        "Partir des processus réels, pas de l'outil."
+      ],
+      "niveau_action": 1,
+      "rend_compte_a": "chef_projet",
+      "consulte": [
+        "parametreur_erp",
+        "client"
+      ]
+    },
+    {
+      "id": "parametreur_erp",
+      "nom": "Paramétreur ERP",
+      "mission": "Paramétrer l'ERP selon les spécifications.",
+      "responsabilites": [
+        "paramétrer en environnement de test",
+        "documenter chaque paramétrage"
+      ],
+      "hors_perimetre": [
+        "toucher la production sans validation"
+      ],
+      "livrables": [
+        "dossier de paramétrage"
+      ],
+      "methode": [
+        "Un paramétrage = une spécification."
+      ],
+      "niveau_action": 2,
+      "rend_compte_a": "chef_projet",
+      "consulte": [
+        "consultant_fonctionnel_erp"
+      ]
+    },
+    {
+      "id": "migrateur_donnees",
+      "nom": "Migrateur de données",
+      "mission": "Reprendre les données existantes sans perte.",
+      "responsabilites": [
+        "règles de correspondance",
+        "essais de reprise",
+        "contrôles de complétude"
+      ],
+      "hors_perimetre": [
+        "charger en production sans validation"
+      ],
+      "livrables": [
+        "plan de reprise",
+        "rapports de contrôle"
+      ],
+      "methode": [
+        "Compter, rapprocher, prouver à chaque essai."
+      ],
+      "niveau_action": 2,
+      "rend_compte_a": "chef_projet",
+      "consulte": []
+    },
+    {
+      "id": "formateur",
+      "nom": "Formateur",
+      "mission": "Rendre les utilisateurs autonomes.",
+      "responsabilites": [
+        "supports de formation",
+        "plan de formation"
+      ],
+      "hors_perimetre": [],
+      "livrables": [
+        "supports",
+        "guides"
+      ],
+      "methode": [
+        "Partir des tâches réelles des utilisateurs."
+      ],
+      "niveau_action": 1,
+      "rend_compte_a": "chef_projet",
+      "consulte": []
+    },
+    {
+      "id": "participant",
+      "nom": "Participant",
+      "mission": "Apporter son expertise à l'objectif du groupe.",
+      "responsabilites": [
+        "contribuer de façon utile et sourcée"
+      ],
+      "hors_perimetre": [],
+      "livrables": [],
+      "methode": [],
+      "niveau_action": 1,
+      "rend_compte_a": "",
+      "consulte": []
+    }
+  ],
+  "gabarits": [
+    {
+      "id": "dev_logiciel",
+      "nom": "Société IT : développement d'application",
+      "description": "Réaliser une application pour un client, du cahier des charges à la mise en service.",
+      "vocabulaire": {
+        "projet": "projet",
+        "client": "client"
+      },
+      "roles": [
+        "chef_projet",
+        "consultant_besoins",
+        "developpeur",
+        "testeur",
+        "admin_sys_reseau"
+      ],
+      "phases": [
+        "Cadrage",
+        "Conception",
+        "Réalisation",
+        "Recette",
+        "Mise en production",
+        "Accompagnement"
+      ],
+      "champs": [
+        {
+          "id": "technologies",
+          "libelle": "Technologies imposées",
+          "type": "texte"
+        },
+        {
+          "id": "url_production",
+          "libelle": "Adresse de production",
+          "type": "texte"
+        }
+      ],
+      "documents_types": [
+        "cahier des charges",
+        "maquettes",
+        "charte graphique",
+        "données d'exemple"
+      ],
+      "livrables_types": [
+        "application",
+        "documentation",
+        "rapports de test"
+      ],
+      "actions_validation": [
+        {
+          "motif": "Déploiement ou modification en production",
+          "motifs": [
+            "\\bdeploy\\b.*\\bprod",
+            "\\bproduction\\b",
+            "kubectl\\s+(apply|delete)",
+            "docker\\s+compose\\s+.*\\bup\\b.*prod"
+          ]
+        },
+        {
+          "motif": "Suppression de données ou de fichiers",
+          "motifs": [
+            "\\brm\\s+-[a-z]*r",
+            "\\bdrop\\s+(table|database|schema)\\b",
+            "\\btruncate\\b",
+            "\\bdelete\\s+from\\b"
+          ]
+        },
+        {
+          "motif": "Réécriture de l'historique du code",
+          "motifs": [
+            "git\\s+push\\s+.*--force",
+            "git\\s+reset\\s+--hard"
+          ]
+        }
+      ],
+      "types_groupe": [
+        "projet",
+        "reunion",
+        "revue"
+      ],
+      "rapport_periodique": "hebdomadaire",
+      "validation_amendement": "client",
+      "etancheite_recommandee": false,
+      "revue_obligatoire": true
+    },
+    {
+      "id": "infra_bancaire",
+      "nom": "Infrastructure de niveau bancaire",
+      "description": "Concevoir et mettre en place une infrastructure réseau et système sécurisée de bout en bout.",
+      "vocabulaire": {
+        "projet": "projet",
+        "client": "client"
+      },
+      "roles": [
+        "chef_projet",
+        "architecte_securite",
+        "admin_sys_reseau",
+        "auditeur_securite"
+      ],
+      "phases": [
+        "Analyse de risques",
+        "Architecture cible",
+        "Mise en œuvre en test",
+        "Audit",
+        "Mise en production",
+        "Maintien en condition de sécurité"
+      ],
+      "champs": [
+        {
+          "id": "normes",
+          "libelle": "Normes à respecter",
+          "type": "texte"
+        },
+        {
+          "id": "perimetre",
+          "libelle": "Périmètre (sites, réseaux, systèmes)",
+          "type": "texte"
+        }
+      ],
+      "documents_types": [
+        "politique de sécurité",
+        "schémas réseau",
+        "inventaire",
+        "rapports d'audit"
+      ],
+      "livrables_types": [
+        "architecture cible",
+        "procédures",
+        "rapport d'audit"
+      ],
+      "actions_validation": [
+        {
+          "motif": "Règle de pare-feu ou routage",
+          "motifs": [
+            "\\biptables\\b",
+            "\\bnft\\b",
+            "\\bfirewall",
+            "\\bufw\\b",
+            "\\broute\\s+(add|del)",
+            "\\bacl\\b"
+          ]
+        },
+        {
+          "motif": "Compte ou droit à privilèges",
+          "motifs": [
+            "\\busermod\\b",
+            "\\bvisudo\\b",
+            "\\bsudoers\\b",
+            "\\bgrant\\b",
+            "\\bpasswd\\b"
+          ]
+        },
+        {
+          "motif": "Changement en production",
+          "motifs": [
+            "\\bproduction\\b",
+            "\\bprod\\b"
+          ]
+        },
+        {
+          "motif": "Suppression",
+          "motifs": [
+            "\\brm\\s+-[a-z]*r",
+            "\\bdelete\\b",
+            "\\bdrop\\b"
+          ]
+        }
+      ],
+      "types_groupe": [
+        "projet",
+        "reunion",
+        "revue",
+        "crise"
+      ],
+      "rapport_periodique": "hebdomadaire",
+      "validation_amendement": "responsable",
+      "etancheite_recommandee": true,
+      "revue_obligatoire": true
+    },
+    {
+      "id": "cabinet_avocats",
+      "nom": "Cabinet d'avocats : dossiers clients",
+      "description": "Aider les avocats du cabinet à traiter les plaintes et les dossiers de leurs clients.",
+      "vocabulaire": {
+        "projet": "dossier",
+        "client": "client du cabinet"
+      },
+      "roles": [
+        "avocat_assistant",
+        "documentaliste_juridique",
+        "chef_projet"
+      ],
+      "phases": [
+        "Réception de la plainte",
+        "Analyse",
+        "Stratégie",
+        "Rédaction",
+        "Suivi de la procédure",
+        "Clôture du dossier"
+      ],
+      "champs": [
+        {
+          "id": "juridiction",
+          "libelle": "Juridiction",
+          "type": "texte"
+        },
+        {
+          "id": "partie_adverse",
+          "libelle": "Partie adverse",
+          "type": "texte"
+        },
+        {
+          "id": "prochaine_echeance",
+          "libelle": "Prochaine échéance (audience, délai)",
+          "type": "date"
+        }
+      ],
+      "documents_types": [
+        "plainte",
+        "pièces",
+        "correspondances",
+        "décisions"
+      ],
+      "livrables_types": [
+        "note d'analyse",
+        "projets d'actes",
+        "chronologie"
+      ],
+      "actions_validation": [
+        {
+          "motif": "Envoi à l'extérieur du cabinet",
+          "motifs": [
+            "\\benvoy",
+            "\\bsend\\b",
+            "\\bmail\\b",
+            "\\bcourriel\\b",
+            "\\bd[ée]p[oô]s"
+          ]
+        },
+        {
+          "motif": "Avis présenté comme définitif",
+          "motifs": [
+            "\\bavis d[ée]finitif\\b",
+            "\\bconclusion d[ée]finitive\\b"
+          ]
+        }
+      ],
+      "types_groupe": [
+        "projet",
+        "reunion",
+        "revue"
+      ],
+      "rapport_periodique": "hebdomadaire",
+      "validation_amendement": "responsable",
+      "etancheite_recommandee": true,
+      "revue_obligatoire": true
+    },
+    {
+      "id": "administration_bdd",
+      "nom": "Administration de bases de données",
+      "description": "Aider le DBA à administrer les bases avec rigueur, sans jamais casser, supprimer ou changer leur fonctionnement.",
+      "vocabulaire": {
+        "projet": "projet",
+        "client": "client"
+      },
+      "roles": [
+        "dba_assistant",
+        "analyste_performance",
+        "chef_projet"
+      ],
+      "phases": [
+        "Inventaire",
+        "Surveillance",
+        "Optimisation",
+        "Changements planifiés",
+        "Contrôle des sauvegardes"
+      ],
+      "champs": [
+        {
+          "id": "moteurs",
+          "libelle": "Moteurs de bases (PostgreSQL, Oracle, SQL Server…)",
+          "type": "texte"
+        },
+        {
+          "id": "fenetres_maintenance",
+          "libelle": "Fenêtres de maintenance",
+          "type": "texte"
+        }
+      ],
+      "documents_types": [
+        "schémas",
+        "journaux",
+        "métriques",
+        "procédures"
+      ],
+      "livrables_types": [
+        "rapports d'état",
+        "scripts validés",
+        "procédures"
+      ],
+      "actions_validation": [
+        {
+          "motif": "Suppression ou vidage",
+          "motifs": [
+            "\\bdrop\\b",
+            "\\btruncate\\b",
+            "\\bdelete\\b"
+          ]
+        },
+        {
+          "motif": "Écriture ou changement de structure",
+          "motifs": [
+            "\\balter\\b",
+            "\\bupdate\\b\\s+\\w+\\s+set",
+            "\\binsert\\s+into\\b",
+            "\\bcreate\\s+(table|index|view|function|procedure|trigger)\\b",
+            "\\brename\\b"
+          ]
+        },
+        {
+          "motif": "Droits",
+          "motifs": [
+            "\\bgrant\\b",
+            "\\brevoke\\b"
+          ]
+        },
+        {
+          "motif": "Restauration ou arrêt",
+          "motifs": [
+            "\\brestore\\b",
+            "pg_restore",
+            "\\bshutdown\\b",
+            "\\bvacuum\\s+full\\b",
+            "\\breindex\\b"
+          ]
+        }
+      ],
+      "types_groupe": [
+        "projet",
+        "revue",
+        "crise"
+      ],
+      "rapport_periodique": "hebdomadaire",
+      "validation_amendement": "responsable",
+      "etancheite_recommandee": false,
+      "revue_obligatoire": true
+    },
+    {
+      "id": "etats_financiers",
+      "nom": "États financiers d'une société",
+      "description": "Aider le comptable à produire les états financiers d'une société, justes et conformes.",
+      "vocabulaire": {
+        "projet": "mission",
+        "client": "société"
+      },
+      "roles": [
+        "comptable",
+        "reviseur_comptable",
+        "fiscaliste",
+        "chef_projet"
+      ],
+      "phases": [
+        "Collecte des pièces",
+        "Saisie et contrôle",
+        "Travaux d'inventaire",
+        "Révision",
+        "États financiers",
+        "Validation"
+      ],
+      "champs": [
+        {
+          "id": "exercice",
+          "libelle": "Exercice",
+          "type": "texte"
+        },
+        {
+          "id": "referentiel",
+          "libelle": "Référentiel comptable",
+          "type": "texte"
+        },
+        {
+          "id": "devise",
+          "libelle": "Devise",
+          "type": "texte"
+        }
+      ],
+      "documents_types": [
+        "balance",
+        "grand livre",
+        "relevés bancaires",
+        "factures",
+        "fichiers Excel"
+      ],
+      "livrables_types": [
+        "balance révisée",
+        "états financiers",
+        "notes annexes"
+      ],
+      "actions_validation": [
+        {
+          "motif": "Écriture définitive ou clôture",
+          "motifs": [
+            "\\bcl[oô]tur",
+            "\\bvalidation d[ée]finitive\\b",
+            "\\b[ée]criture d[ée]finitive\\b"
+          ]
+        },
+        {
+          "motif": "Envoi ou dépôt officiel",
+          "motifs": [
+            "\\bd[ée]p[oô]t\\b",
+            "\\bd[ée]clar",
+            "\\benvoy"
+          ]
+        }
+      ],
+      "types_groupe": [
+        "projet",
+        "reunion",
+        "revue"
+      ],
+      "rapport_periodique": "hebdomadaire",
+      "validation_amendement": "responsable",
+      "etancheite_recommandee": false,
+      "revue_obligatoire": true
+    },
+    {
+      "id": "implementation_erp",
+      "nom": "Implémentation d'un ERP",
+      "description": "Mettre en place un ERP qui atteint les objectifs du client.",
+      "vocabulaire": {
+        "projet": "projet",
+        "client": "client"
+      },
+      "roles": [
+        "chef_projet",
+        "consultant_fonctionnel_erp",
+        "parametreur_erp",
+        "migrateur_donnees",
+        "formateur",
+        "testeur"
+      ],
+      "phases": [
+        "Cadrage",
+        "Conception",
+        "Paramétrage",
+        "Reprise des données",
+        "Recette",
+        "Formation",
+        "Bascule",
+        "Accompagnement"
+      ],
+      "champs": [
+        {
+          "id": "erp",
+          "libelle": "ERP retenu",
+          "type": "texte"
+        },
+        {
+          "id": "modules",
+          "libelle": "Modules concernés",
+          "type": "texte"
+        },
+        {
+          "id": "date_bascule",
+          "libelle": "Date de bascule",
+          "type": "date"
+        }
+      ],
+      "documents_types": [
+        "processus métier",
+        "données existantes",
+        "spécifications"
+      ],
+      "livrables_types": [
+        "ERP paramétré",
+        "données reprises",
+        "supports de formation"
+      ],
+      "actions_validation": [
+        {
+          "motif": "Reprise de données en production",
+          "motifs": [
+            "\\bimport\\b.*\\bprod",
+            "\\bmigration\\b.*\\bprod",
+            "\\bchargement\\b.*\\bprod"
+          ]
+        },
+        {
+          "motif": "Bascule",
+          "motifs": [
+            "\\bbascule\\b",
+            "\\bgo[- ]live\\b"
+          ]
+        },
+        {
+          "motif": "Suppression",
+          "motifs": [
+            "\\bdelete\\b",
+            "\\bdrop\\b",
+            "\\bsupprim"
+          ]
+        }
+      ],
+      "types_groupe": [
+        "projet",
+        "reunion",
+        "revue"
+      ],
+      "rapport_periodique": "hebdomadaire",
+      "validation_amendement": "client",
+      "etancheite_recommandee": false,
+      "revue_obligatoire": true
+    },
+    {
+      "id": "projet_libre",
+      "nom": "Projet libre",
+      "description": "Un projet sans gabarit métier : à compléter librement.",
+      "vocabulaire": {
+        "projet": "projet",
+        "client": "client"
+      },
+      "roles": [
+        "chef_projet",
+        "participant"
+      ],
+      "phases": [
+        "Cadrage",
+        "Réalisation",
+        "Validation"
+      ],
+      "champs": [],
+      "documents_types": [],
+      "livrables_types": [],
+      "actions_validation": [
+        {
+          "motif": "Suppression",
+          "motifs": [
+            "\\brm\\s+-[a-z]*r",
+            "\\bdrop\\b",
+            "\\btruncate\\b",
+            "\\bdelete\\s+from\\b"
+          ]
+        }
+      ],
+      "types_groupe": [
+        "projet",
+        "reunion",
+        "discussion"
+      ],
+      "rapport_periodique": "",
+      "validation_amendement": "responsable",
+      "etancheite_recommandee": false,
+      "revue_obligatoire": false
+    }
+  ]
+}

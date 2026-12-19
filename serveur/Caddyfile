@@ -51,6 +51,14 @@
 	handle /site {
 		redir * /site/ 308
 	}
+	# Installeurs de Mbiling (page « Télécharger ») : simple dépôt de fichiers, sans liste du dossier.
+	handle /telechargements/* {
+		uri strip_prefix /telechargements
+		root * /srv/telechargements
+		header Content-Disposition attachment
+		header X-Content-Type-Options nosniff
+		file_server
+	}
 	handle /site/* {
 		# Sources des pages et script de construction : jamais servis (« uri » passe avant « respond »).
 		@prive path /site/sources/* /site/construire.py /sources/* /construire.py
@@ -94,6 +102,10 @@
 	}
 	# Paramètres du compte de Mbiling Web : plan, droits, abonnement et crédits de l'organisation.
 	handle /mbiling/compte {
+		reverse_proxy orchestrateur:8120
+	}
+	# Premiers pas (lot 2) : le compte connecté nomme son organisation.
+	handle /mbiling/organisation {
 		reverse_proxy orchestrateur:8120
 	}
 	@compte path /compte /compte/*

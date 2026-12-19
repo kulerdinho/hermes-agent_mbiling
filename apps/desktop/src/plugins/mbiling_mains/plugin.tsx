@@ -10,6 +10,7 @@
 
 import {
   Button,
+  cn,
   Codicon,
   host,
   type MbilingPlugin,
@@ -22,7 +23,8 @@ import {
   type SidebarNavContribution,
   TITLEBAR_AREAS
 } from '@mbiling/plugin-sdk'
-import { type KeyboardEvent, type MouseEvent, useCallback, useEffect, useState, type WheelEvent } from 'react'
+import { lireScene, type Scene } from '@mbiling/shared'
+import { type KeyboardEvent, useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import {
@@ -36,6 +38,8 @@ import {
   noterFermeePour,
   RYTHME_ACTIVITE_MS
 } from './activite'
+import { AvatarAgent, JournalGestes, SceneNavigateur, useLecture, usePhoto, useRecit } from './collegue'
+import './ecran.css'
 import { MAINS_LOCALES, type MainsMessages, useMains } from './i18n'
 
 type Rest = <T>(path: string, opts?: PluginRestOptions) => Promise<T>
@@ -46,7 +50,7 @@ interface Onglet {
   adresse: string
 }
 
-const RYTHME_IMAGE_MS = 1_200
+const RYTHME_IMAGE_MS = 1_000
 const RYTHME_ONGLETS_MS = 5_000
 
 export const TOUCHES = new Set([
@@ -82,20 +86,84 @@ function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
 }
 
-/** `compact` : sans titre ni marges, pour la fenêtre flottante. */
+/** L'image et ce qu'il faut pour y dessiner l'agent ; une cellule plus ancienne n'a que `/image`. */
+function useScene(rest: Rest, onglet: string, enDirect: boolean): null | Scene {
+  const [scene, setScene] = useState<null | Scene>(null)
+  const [sansScene, setSansScene] = useState(false)
+
+  useEffect(() => setScene(null), [onglet])
+
+  useEffect(() => {
+    if (!onglet || !enDirect) {
+      return
+    }
+
+    let vivant = true
+    let enCours = false
+
+    const rafraichir = async () => {
+      if (enCours || document.visibilityState !== 'visible') {
+        return
+      }
+
+      enCours = true
+
+      try {
+        const route = sansScene ? 'image' : 'scene'
+        const r = await rest<unknown>(`/ecran/${encodeURIComponent(onglet)}/${route}`)
+        const s = lireScene(r)
+
+        if (vivant && s) {
+          setScene(s)
+        }
+      } catch (e) {
+        // Une cellule plus ancienne n'a pas /scene : on se contente de l'image seule.
+        if (!sansScene && /404|not found/i.test(message(e))) {
+          setSansScene(true)
+        }
+      } finally {
+        enCours = false
+      }
+    }
+
+    void rafraichir()
+    const minuteur = window.setInterval(() => void rafraichir(), RYTHME_IMAGE_MS)
+
+    return () => {
+      vivant = false
+      window.clearInterval(minuteur)
+    }
+  }, [enDirect, onglet, rest, sansScene])
+
+  return scene
+}
+
+/**
+ * L'écran de l'agent, montré comme celui d'un collègue au travail : son visage et son nom, ce qu'il fait à la
+ * première personne, son curseur à son nom dans la fenêtre du navigateur, le journal « Ce que je fais ».
+ * `compact` : sans titre ni marges, pour la fenêtre flottante.
+ */
 export function NavigateurPC({ compact = false, rest }: { compact?: boolean; rest: Rest }) {
   const m = useMains()
   const [onglets, setOnglets] = useState<null | Onglet[]>(null)
+  const [lieu, setLieu] = useState<'' | 'nuage' | 'pc'>('')
   const [choisi, setChoisi] = useState('')
-  const [image, setImage] = useState('')
   const [erreur, setErreur] = useState('')
   const [enDirect, setEnDirect] = useState(true)
   const [main, setMain] = useState(false)
 
+  const { charge, recit } = useRecit(rest, enDirect)
+  const { courant, joues } = useLecture(recit.gestes, charge)
+  const scene = useScene(rest, choisi, enDirect)
+  const nom = recit.agent?.nom || m.votreAgent
+  const prenom = nom.split(/\s+/)[0] || nom
+  const photo = usePhoto(rest, recit.profil, recit.agent?.photo === true)
+
   const chargerOnglets = useCallback(async () => {
     try {
-      const r = await rest<{ onglets: Onglet[] }>('/ecran/onglets')
+      const r = await rest<{ lieu?: string; onglets: Onglet[] }>('/ecran/onglets')
       setOnglets(r.onglets)
+      setLieu(r.lieu === 'pc' || r.lieu === 'nuage' ? r.lieu : '')
       setErreur('')
       setChoisi(c => (c && r.onglets.some(o => o.id === c) ? c : (r.onglets[0]?.id ?? '')))
     } catch (e) {
@@ -110,43 +178,6 @@ export function NavigateurPC({ compact = false, rest }: { compact?: boolean; res
 
     return () => window.clearInterval(minuteur)
   }, [chargerOnglets])
-
-  useEffect(() => {
-    if (!choisi || !enDirect) {
-      return
-    }
-
-    let vivant = true
-    let enCours = false
-
-    const rafraichir = async () => {
-      if (enCours) {
-        return
-      }
-
-      enCours = true
-
-      try {
-        const r = await rest<{ image: string; type?: string }>(`/ecran/${encodeURIComponent(choisi)}/image`)
-
-        if (vivant && r.image) {
-          setImage(`data:${r.type || 'image/jpeg'};base64,${r.image}`)
-        }
-      } catch {
-        // Le prochain tour réessaie ; la liste des onglets dit si le navigateur a disparu.
-      } finally {
-        enCours = false
-      }
-    }
-
-    void rafraichir()
-    const minuteur = window.setInterval(() => void rafraichir(), RYTHME_IMAGE_MS)
-
-    return () => {
-      vivant = false
-      window.clearInterval(minuteur)
-    }
-  }, [choisi, enDirect, rest])
 
   const geste = useCallback(
     async (corps: Record<string, unknown>) => {
@@ -163,85 +194,108 @@ export function NavigateurPC({ compact = false, rest }: { compact?: boolean; res
     [choisi, rest]
   )
 
-  const position = (e: MouseEvent<HTMLImageElement> | WheelEvent<HTMLImageElement>) => {
-    const r = e.currentTarget.getBoundingClientRect()
-
-    return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }
-  }
-
   const onglet = onglets?.find(o => o.id === choisi)
+  const auTravail = recit.actif && !!choisi
+
+  const statut = !choisi
+    ? onglets === null
+      ? m.recherche
+      : erreur
+        ? m.indisponible(erreur)
+        : m.disponible
+    : main
+      ? m.laisseMain
+      : auTravail && courant
+        ? courant.texte
+        : m.disponible
 
   return (
-    <div className={compact ? 'flex min-h-0 flex-col gap-2' : 'flex h-full min-h-0 flex-col gap-3 overflow-auto p-4'}>
-      <div className={compact ? 'flex flex-wrap items-center justify-end gap-2' : 'flex flex-wrap items-center justify-between gap-2'}>
-        {!compact && (
-          <h1 className="flex items-center gap-2 text-sm font-semibold">
-            <Codicon name="globe" /> {m.titre}
-          </h1>
-        )}
-        <div className="flex flex-wrap items-center gap-2">
-          {onglets && onglets.length > 1 && (
-            <select
-              aria-label={m.ongletAffiche}
-              className="rounded-[4px] border border-(--ui-stroke-secondary) bg-transparent px-2 py-1 text-xs"
-              onChange={e => setChoisi(e.target.value)}
-              value={choisi}
-            >
-              {onglets.map(o => (
-                <option key={o.id} value={o.id}>
-                  {o.titre || o.adresse}
-                </option>
-              ))}
-            </select>
-          )}
-          <Button onClick={() => setEnDirect(v => !v)} size="xs" variant="secondary">
-            <Codicon name={enDirect ? 'debug-pause' : 'play'} /> {enDirect ? m.figer : m.enDirect}
-          </Button>
-          <Button disabled={!choisi} onClick={() => setMain(v => !v)} size="xs" variant={main ? 'default' : 'secondary'}>
-            <Codicon name="edit" /> {main ? m.rendreMain : m.prendreMain}
-          </Button>
+    <div className={cn('mb-ecran', compact ? 'flex min-h-0 flex-col gap-2' : 'flex h-full min-h-0 flex-col gap-3 overflow-auto p-4')}>
+      {!compact && (
+        <h1 className="flex items-center gap-2 text-sm font-semibold">
+          <Codicon name="globe" /> {m.titre}
+        </h1>
+      )}
+      <header className="flex flex-wrap items-center gap-3">
+        <AvatarAgent auTravail={auTravail && !main} nom={nom} photo={photo} taille={compact ? 34 : 44} />
+        <div className="min-w-0 flex-1">
+          <p className="flex flex-wrap items-baseline gap-x-2 text-[14px] leading-tight font-semibold">
+            <span className="truncate">{nom}</span>
+            {!compact && recit.agent?.role && <span className="truncate text-xs font-normal text-muted-foreground">{recit.agent.role}</span>}
+          </p>
+          <p aria-live="polite" className="mb-ecran-statut">
+            <span className="truncate">{statut}</span>
+            {auTravail && !main && courant?.etat === 'en_cours' && (
+              <span aria-hidden className="mb-ecran-points">
+                <i />
+                <i />
+                <i />
+              </span>
+            )}
+          </p>
         </div>
-      </div>
+        {choisi && (
+          <div className="flex flex-wrap items-center gap-2">
+            {onglets && onglets.length > 1 && (
+              <select
+                aria-label={m.ongletAffiche}
+                className="max-w-[180px] rounded-[4px] border border-(--ui-stroke-secondary) bg-transparent px-2 py-1 text-xs"
+                onChange={e => setChoisi(e.target.value)}
+                value={choisi}
+              >
+                {onglets.map(o => (
+                  <option key={o.id} value={o.id}>
+                    {o.titre || o.adresse}
+                  </option>
+                ))}
+              </select>
+            )}
+            <Button onClick={() => setEnDirect(v => !v)} size="xs" variant="secondary">
+              <Codicon name={enDirect ? 'debug-pause' : 'play'} /> {enDirect ? m.figer : m.enDirect}
+            </Button>
+            <Button onClick={() => setMain(v => !v)} size="xs" variant={main ? 'default' : 'secondary'}>
+              <Codicon name="edit" /> {main ? m.rendreMain : m.prendreMain}
+            </Button>
+          </div>
+        )}
+      </header>
 
-      {onglets === null ? (
-        <p className="text-sm text-muted-foreground">{m.recherche}</p>
-      ) : !choisi ? (
-        <p className="text-sm text-muted-foreground">{erreur ? m.indisponible(erreur) : m.aucunOnglet}</p>
+      {onglets === null ? null : !choisi ? (
+        <div className="mb-ecran-repos">
+          <AvatarAgent nom={nom} photo={photo} taille={compact ? 48 : 64} />
+          <p className="text-sm text-muted-foreground">{erreur ? m.indisponible(erreur) : m.aucunOnglet}</p>
+        </div>
       ) : (
-        <div className="flex min-h-0 flex-col gap-2">
-          {onglet && (
-            <p className="truncate text-xs text-muted-foreground">
-              {onglet.titre} · {onglet.adresse}
-            </p>
-          )}
-          {image ? (
-            <img
-              alt={m.alt}
-              className={
-                main
-                  ? 'w-full cursor-crosshair rounded-md border-2 border-primary outline-none'
-                  : 'w-full rounded-md border border-(--ui-stroke-secondary)'
-              }
-              onClick={e => main && void geste({ type: 'clic', ...position(e) })}
-              onKeyDown={e => {
-                const g = main ? gesteClavier(e) : null
+        <div className={cn('grid gap-3', !compact && 'xl:grid-cols-[minmax(0,1fr)_260px]')}>
+          <SceneNavigateur
+            adresse={onglet?.adresse ?? ''}
+            courant={auTravail ? courant : null}
+            enDirect={enDirect}
+            lieu={lieu}
+            m={m}
+            main={main}
+            nom={prenom}
+            scene={scene}
+            surClic={(x, y) => void geste({ type: 'clic', x, y })}
+            surDefiler={(x, y, dy) => void geste({ type: 'defiler', x, y, dy })}
+            surTouche={e => {
+              const g = gesteClavier(e)
 
-                if (g) {
-                  e.preventDefault()
-                  void geste(g)
-                }
-              }}
-              onWheel={e => main && void geste({ type: 'defiler', ...position(e), dy: e.deltaY })}
-              src={image}
-              tabIndex={main ? 0 : -1}
-            />
-          ) : (
-            <p className="text-sm text-muted-foreground">{m.premiereImage}</p>
-          )}
-          {main && <p className="text-xs text-muted-foreground">{m.aide}</p>}
-          {erreur && <p className="text-xs text-destructive">{erreur}</p>}
+              if (g) {
+                e.preventDefault()
+                void geste(g)
+              }
+            }}
+            titre={onglet?.titre ?? ''}
+          />
+          <aside className={cn('mb-ecran-journal', compact && 'mb-ecran-journal-compact')}>
+            {!compact && <h3 className="mb-2 text-[12px] font-semibold tracking-wide text-muted-foreground uppercase">{m.ceQueJeFais}</h3>}
+            <JournalGestes gestes={joues} m={m} max={compact ? 3 : 14} />
+          </aside>
         </div>
       )}
+      {main && <p className="text-xs text-muted-foreground">{m.aide}</p>}
+      {erreur && choisi && <p className="text-xs text-(--ui-red)">{erreur}</p>}
     </div>
   )
 }
@@ -331,7 +385,7 @@ export function FenetreFlottante({ rest }: { rest: Rest }) {
                 onClick={() => setReduite(v => !v)}
                 type="button"
               >
-                <Codicon name="globe" /> <span className="truncate">{m.agentNavigue}</span>
+                <span className="truncate">{m.agentNavigue}</span>
               </button>
               <Button aria-label={reduite ? m.afficher : m.reduire} onClick={() => setReduite(v => !v)} size="xs" variant="ghost">
                 <Codicon name={reduite ? 'chevron-up' : 'chevron-down'} />

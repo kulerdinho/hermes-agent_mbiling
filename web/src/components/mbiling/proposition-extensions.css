@@ -1,0 +1,72 @@
+/* Carte « Installer ? » : en haut à droite, sous la barre du haut (le rappel de l'agent est en bas). */
+.proposition-extensions {
+  position: fixed;
+  top: 64px;
+  right: 20px;
+  z-index: 91;
+  width: min(360px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.proposition-extension {
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: #17151b;
+  border: 1px solid #4b4453;
+  color: #ece8ee;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+}
+.proposition-extension-titre {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.proposition-extension-gratuit,
+.proposition-extension-payant {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.proposition-extension-gratuit {
+  background: rgba(98, 196, 140, 0.16);
+  color: #8ad9ab;
+}
+.proposition-extension-payant {
+  background: rgba(227, 173, 106, 0.16);
+  color: #f0c987;
+}
+.proposition-extension-texte {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #c9c3cd;
+}
+.proposition-extension-actions {
+  margin-top: 10px;
+  display: flex;
+  gap: 8px;
+}
+.proposition-extension-actions button {
+  padding: 6px 14px;
+  border-radius: 10px;
+  border: 1px solid #e3ad6a;
+  background: #e3ad6a;
+  color: #17151b;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.proposition-extension-actions button.secondaire {
+  background: transparent;
+  color: #ece8ee;
+  border-color: #4b4453;
+}
+.proposition-extension-actions button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

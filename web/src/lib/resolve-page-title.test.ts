@@ -43,4 +43,9 @@ describe("resolvePageTitle", () => {
     expect(resolvePageTitle("/", t, [])).toBe("Tableau de bord");
     expect(resolvePageTitle("/mcp/", t, [])).toBe("Connecteurs MCP");
   });
+
+  it("titles an agent's own page as Agents, never the technical path", () => {
+    expect(resolvePageTitle("/profiles/opsadmin", t, [])).toBe("Agents");
+    expect(resolvePageTitle("/profiles/new", t, [])).toBe("Nouveau profil");
+  });
 });

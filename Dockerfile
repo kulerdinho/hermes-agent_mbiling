@@ -290,6 +290,10 @@ FROM runtime_base AS python_deps
 # ~25 MB) is baked so the microsoft-office and pdf skills work out of the box:
 # this venv is sealed and has no pip, so the agent could not add them itself.
 #
+# Mbiling: the extensions every new cell gets (Management → Cellules → Extensions, "depart":
+# Edge voice, Whisper dictation, DuckDuckGo search, PDF reading) are baked too, so a new cell
+# starts with them instead of downloading them into its own volume at creation.
+#
 # Source binding is created after the source copy below.
 COPY pyproject.toml uv.lock ./
 RUN touch ./README.md
@@ -302,7 +306,8 @@ RUN python3 -m pm.build_env --source /opt/mbiling --python /usr/local/bin/python
     --cache /opt/mbiling/uv-cache \
     --out /opt/mbiling/.venv --no-install-project --sealed --record-selection \
     --extra all --extra messaging --extra otlp --extra anthropic --extra bedrock \
-    --extra azure-identity --extra matrix --extra google-chat --extra fal --extra documents
+    --extra azure-identity --extra matrix --extra google-chat --extra fal --extra documents \
+    --extra edge-tts --extra stt-whisper --extra ddgs --extra documents-pdf
 
 # Icons render on the runtime environment: Pillow and resvg-py are core
 # dependencies. A stage of its own so the frontend stage keeps building its

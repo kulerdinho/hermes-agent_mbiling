@@ -21,15 +21,42 @@ CLE_SITE = "site_public"
 CLE_PLANS = "plans"
 _EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,}$")
 _DEVISE = re.compile(r"^[A-Z]{3}$")
+# Systèmes de la page « Télécharger » : (clé, nom affiché, application). Un lien vide affiche
+# « Bientôt disponible » pour ce système.
+PLATEFORMES = (
+    ("windows", "Windows", "Mbiling Desktop"),
+    ("mac", "Mac", "Mbiling Desktop"),
+    ("linux", "Linux", "Mbiling Desktop"),
+    ("android", "Android", "Mbiling Mobile"),
+    ("iphone", "iPhone", "Mbiling Mobile"),
+)
+# Second fichier d'un système : (clé du champ, libellé).
+SECONDS_LIENS = {
+    "mac": ("mac_intel_url", "Mac — lien pour les Mac à puce Intel (le premier lien : puce Apple)"),
+    "linux": ("linux_deb_url", "Linux — lien du paquet .deb pour Ubuntu, Debian (le premier : AppImage)"),
+}
+
+
+def _champs_plateformes() -> dict[str, tuple[str, int, str]]:
+    champs: dict[str, tuple[str, int, str]] = {}
+    for cle, nom, appli in PLATEFORMES:
+        champs[f"{cle}_url"] = (f"{nom} — lien de téléchargement de {appli}", 500, "lien")
+        if cle in SECONDS_LIENS:
+            second, libelle = SECONDS_LIENS[cle]
+            champs[second] = (libelle, 500, "lien")
+        champs[f"{cle}_version"] = (f"{nom} — version proposée", 40, "texte")
+        champs[f"{cle}_taille"] = (f"{nom} — taille du fichier", 40, "texte")
+        champs[f"{cle}_systeme"] = (f"{nom} — systèmes pris en charge", 80, "texte")
+        champs[f"{cle}_note"] = (f"{nom} — remarque d'installation (ex. avertissement à la première ouverture)", 240, "texte")
+    return champs
+
+
 CHAMPS_SITE = {
     # clé : (libellé, longueur max, sorte) ; sorte : texte, lien (https:// ou /…), email, reseaux
     "contact_email": ("Adresse de contact", 254, "email"),
     "lien_connexion": ("Lien de « Se connecter » (ouvert dans la fenêtre de connexion du site)", 300, "lien"),
     "lien_commencer": ("Lien des boutons « Commencer » (vide : la fenêtre d'inscription de Mbiling)", 300, "lien"),
-    "windows_url": ("Lien de téléchargement de Mbiling Desktop pour Windows", 500, "lien"),
-    "windows_version": ("Version proposée", 40, "texte"),
-    "windows_taille": ("Taille du fichier", 40, "texte"),
-    "windows_systeme": ("Systèmes pris en charge", 80, "texte"),
+    **_champs_plateformes(),
     "commande_cli": ("Commande d'installation de Mbiling CLI", 300, "texte"),
     "reseaux": ("Réseaux sociaux (une ligne par réseau : Nom | https://…)", 2000, "reseaux"),
 }
@@ -114,6 +141,7 @@ def donnees_publiques(plans: dict[str, Any], catalogue: list[dict[str, Any]], si
     """Ce que lit le site public : rien d'autre ne sort (pas les plans masqués, pas les organisations)."""
     visibles = [(pid, p) for pid, p in plans.get("plans", {}).items() if (p.get("commercial") or {}).get("visible")]
     visibles.sort(key=lambda e: ((e[1].get("commercial") or {}).get("ordre", 0), e[1].get("libelle", "")))
+    catalogue = [e for e in catalogue if e.get("site", True)]  # droits techniques (extensions…) : pas sur le site
     return {
         "plans": [{"id": pid, "libelle": p.get("libelle", pid),
                    "droits": {e["cle"]: plans_droits.normaliser(e, p.get("droits", {}).get(e["cle"])) for e in catalogue},
@@ -144,7 +172,8 @@ def installer(app: FastAPI, *, stockage: Stockage, page: Callable[..., Response]
         contexte.setdefault("valeurs", valeurs)
         visibles = [p["libelle"] for p in (stockage.lire(CLE_PLANS) or {}).get("plans", {}).values()
                     if (p.get("commercial") or {}).get("visible")]
-        return page("site.html", session, statut, champs=CHAMPS_SITE, plans_visibles=visibles,
+        titres = {f"{cle}_url": f"{nom} ({appli})" for cle, nom, appli in PLATEFORMES}
+        return page("site.html", session, statut, champs=CHAMPS_SITE, titres_plateformes=titres, plans_visibles=visibles,
                     inscription_ouverte=inscription_ouverte(), **contexte)
 
     @app.get(f"{P}/site")

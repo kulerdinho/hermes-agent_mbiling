@@ -31,9 +31,15 @@ def test_les_plans_de_depart_sortent_sans_prix_invente(ecran):
     assert [p["id"] for p in donnees["plans"]] == ["essai", "solo", "equipe"]
     assert all(not p["commercial"].get("prix") for p in donnees["plans"])
     assert {e["cle"] for e in donnees["catalogue"]} >= {"credits_ia_mois", "messageries"}
+    # Droits techniques (extensions des cellules) : pas sur le site public.
+    assert not {e["cle"] for e in donnees["catalogue"]} & {"extensions_depart", "extensions_permises"}
+    assert all("extensions_depart" not in p["droits"] for p in donnees["plans"])
     assert donnees["catalogue"][0]["libelle_site"]
     assert donnees["site"] == {"lien_connexion": "/auth/login?provider=self-hosted",
-                               "windows_systeme": "Windows 10 ou 11, 64 bits", "inscription_ouverte": False}
+                               "windows_systeme": "Windows 10 ou 11, 64 bits",
+                               "mac_systeme": "macOS 13 ou plus récent, puce Apple ou Intel",
+                               "linux_systeme": "Ubuntu, Debian, Fedora… 64 bits",
+                               "android_systeme": "Android 7 ou plus récent", "inscription_ouverte": False}
 
 
 def test_un_plan_visible_sort_avec_son_prix(ecran):
@@ -96,3 +102,24 @@ def test_ecran_site_public(ecran):
                     "windows_taille": "180 Mo", "reseaux": [{"nom": "LinkedIn", "url": "https://linkedin.example/mbiling"}],
                     "inscription_ouverte": False}
     assert journal(base)[-1] == "site public modifié"
+
+
+def test_liens_de_telechargement_par_systeme(ecran):
+    """Chaque système (Windows, Mac, Linux, Android, iPhone) a son lien ; un lien vide ne sort pas (« Bientôt »)."""
+    ouvrir, _, _ = ecran
+    client = ouvrir(["management-admin"])
+    page = client.get("/management/site").text
+    for titre in ("Windows", "Mac", "Linux", "Android", "iPhone"):
+        assert f"Télécharger — {titre} (" in page
+    jeton = csrf(page)
+    mauvais = client.post("/management/site", data={"csrf": jeton, "linux_deb_url": "http://exemple.test/x.deb"})
+    assert mauvais.status_code == 400 and "https://" in mauvais.text
+
+    liens = {"windows_url": "/telechargements/Mbiling.exe", "mac_url": "/telechargements/Mbiling-arm64.dmg",
+             "mac_intel_url": "/telechargements/Mbiling-x64.dmg", "linux_url": "/telechargements/Mbiling.AppImage",
+             "linux_deb_url": "/telechargements/Mbiling.deb", "android_url": "https://exemple.test/Mbiling.apk",
+             "android_taille": "102 Mo", "iphone_url": ""}
+    assert client.post("/management/site", data={"csrf": jeton, **liens}).status_code == 200
+    site = publiques(client)["site"]
+    assert {k: site[k] for k in liens if k != "iphone_url"} == {k: v for k, v in liens.items() if k != "iphone_url"}
+    assert "iphone_url" not in site

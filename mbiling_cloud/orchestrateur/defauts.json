@@ -1,5 +1,5 @@
 {
-  "_note": "Valeurs de départ des réglages de l'orchestrateur ; ensuite réglées dans Management (écran « Cellules »). veille_minutes : une cellule sans requête depuis ce délai est mise en veille. cellules_actives_max : nombre de cellules allumées en même temps (hors cellule d'accueil). memoire / cpu : limites d'une nouvelle cellule. demarrage_secondes : attente d'un réveil avant la page « Votre espace démarre ». affectation : « defaut » (un nouveau compte rejoint organisation_defaut) ou « personnelle » (un espace par compte). jetons_par_credit : jetons d'IA (entrée + sortie + raisonnement + écriture du cache) qui font un crédit (quotas, 1b.7). quota_message : réponse de l'agent quand le quota de crédits du mois est atteint. reseaux_cellules : plage d'adresses où chaque cellule reçoit son propre petit réseau (1e.2, cellules isolées entre elles) ; taille_reseau : préfixe de chacun ; services_relies : services de compose joints à chaque réseau de cellule. agents_depart : agents (profils) créés dans une nouvelle cellule, en plus de l'agent de base ; vide = l'utilisateur crée les siens. demarrer_passerelle : la passerelle des messageries et des tâches planifiées démarre dès la création de la cellule. disque : espace disque d'une cellule, affiché à ses utilisateurs (mesuré, pas encore imposé). messageries_masquees : canaux du système (identifiants du moteur) que la page Messageries d'une cellule ne montre pas à ses utilisateurs.",
+  "_note": "Valeurs de départ des réglages de l'orchestrateur ; ensuite réglées dans Management (écran « Cellules »). veille_minutes : une cellule sans requête depuis ce délai est mise en veille. cellules_actives_max : nombre de cellules allumées en même temps (hors cellule d'accueil). memoire / cpu : limites d'une nouvelle cellule. demarrage_secondes : attente d'un réveil avant la page « Votre espace démarre ». affectation : « defaut » (un nouveau compte rejoint organisation_defaut) ou « personnelle » (un espace par compte). jetons_par_credit : jetons d'IA (entrée + sortie + raisonnement + écriture du cache) qui font un crédit (quotas, 1b.7). quota_message : réponse de l'agent quand le quota de crédits du mois est atteint. reseaux_cellules : plage d'adresses où chaque cellule reçoit son propre petit réseau (1e.2, cellules isolées entre elles) ; taille_reseau : préfixe de chacun ; services_relies : services de compose joints à chaque réseau de cellule. agents_depart : agents (profils) créés dans une nouvelle cellule, en plus de l'agent de base ; vide = l'utilisateur crée les siens. demarrer_passerelle : la passerelle des messageries et des tâches planifiées démarre dès la création de la cellule. disque : espace disque d'une cellule, affiché à ses utilisateurs (mesuré, pas encore imposé). messageries_masquees : canaux du système (identifiants du moteur) que la page Messageries d'une cellule ne montre pas à ses utilisateurs. accueil : parcours de premiers pas d'un nouvel espace (organisation, agent principal, son cerveau, entretien avec l'agent), réglé dans Management → Cellules → Premiers pas ; écrit dans la couche imposée des cellules (mbiling.accueil). Variables des textes : {organisation}, {agent}, {role}, {utilisateur}, {questions}. extensions : fonctions facultatives du moteur (extras), réglées dans Management → Cellules → Extensions. Ce qu'une organisation reçoit dépend de son plan (droits extensions_depart et extensions_permises, écran Plans). automatiques : installées sans demander quand une fonction en a besoin ; bloquees : jamais installées ; les autres sont proposées à l'utilisateur (carte « Installer ? »). catalogue : nom, explication et gratuité montrés sur la carte. reglages_depart : réglages du moteur posés à la création (voix, langue), modifiables ensuite. navigateur_nuage : navigateur du serveur ouvert à l'agent quand aucun PC n'est relié et que le plan le permet (droit navigateur_nuage) ; image (téléchargée par installer.sh), commande (vide : celle de l'image), port CDP, memoire et memoire_partagee, cpu, veille_minutes (arrêt sans demande).",
   "veille_minutes": 30,
   "cellules_actives_max": 4,
   "memoire": "1g",
@@ -23,5 +23,247 @@
   "messageries_masquees": [
     "api_server",
     "webhook"
-  ]
+  ],
+  "accueil": {
+    "actif": true,
+    "textes": {
+      "organisation_titre": "Votre organisation",
+      "organisation_aide": "Le nom que verront vos agents et les membres que vous inviterez. Vous pourrez le changer plus tard.",
+      "agent_titre": "Votre agent principal",
+      "agent_aide": "Il dirige votre équipe d'agents. Nom, rôle, instructions et photo se changent à tout moment dans « Agents ».",
+      "cerveau_titre": "Son cerveau",
+      "cerveau_aide": "L'IA qui fait réfléchir {agent}. Vous pourrez en changer plus tard.",
+      "mbiling_libelle": "IA Mbiling",
+      "mbiling_aide": "Incluse · prête tout de suite",
+      "entretien_titre": "Discutez avec {agent}",
+      "entretien_aide": "{agent} va vous poser {questions} questions, une à la fois, pour comprendre ce que vous voulez pour {organisation} : ce que fait l'organisation, ce qui vous prend le plus de temps et votre objectif des prochains mois. Prenez le temps d'y penser, il n'y a pas de mauvaise réponse.",
+      "mise_en_place": "{agent} met en place votre espace",
+      "pret": "Votre espace est prêt →",
+      "rappel_titre": "Complétez votre agent principal",
+      "rappel_texte": "{agent} est prêt. Ajoutez sa photo, précisez son rôle et ses instructions pour qu'il travaille vraiment comme vous le souhaitez.",
+      "rappel_bouton": "Compléter {agent} →",
+      "passer": "Passer pour l'instant"
+    },
+    "agent": {
+      "nom": "Directeur",
+      "role": "CEO — dirige l'équipe d'agents",
+      "roles": [
+        "CEO — dirige l'équipe d'agents",
+        "Assistant personnel",
+        "Commercial",
+        "Service client",
+        "Comptable",
+        "Chargé de communication",
+        "Chef de projet"
+      ],
+      "instructions": "Tu es le directeur de {organisation}. Tu organises le travail des autres agents, tu me fais un point régulier et tu me demandes mon accord avant toute dépense ou tout envoi au nom de l'organisation."
+    },
+    "modeles_mbiling": [],
+    "fournisseurs": [
+      {
+        "id": "openai",
+        "modes": [
+          "abonnement",
+          "api"
+        ]
+      },
+      {
+        "id": "anthropic",
+        "modes": [
+          "api"
+        ]
+      },
+      {
+        "id": "qwen",
+        "modes": [
+          "api"
+        ]
+      },
+      {
+        "id": "deepseek",
+        "modes": [
+          "api"
+        ]
+      }
+    ],
+    "autre_api": true,
+    "entretien": {
+      "questions": 4,
+      "consigne": "Tu es {agent}, l'agent principal de {organisation} (rôle : {role}). {utilisateur} vient de créer son espace Mbiling et découvre ton travail. Mène un court entretien en français, chaleureux et simple : présente-toi en une phrase en annonçant que tu vas poser {questions} questions, puis pose-les, UNE SEULE à la fois, en attendant chaque réponse, pour comprendre ce que fait l'organisation, ce qui prend le plus de temps à {utilisateur} et son objectif principal pour les prochains mois. N'utilise aucun outil. Quand tu as assez compris, remercie en une phrase puis termine ton message par un bloc de code dont la langue est « mission », contenant uniquement un objet JSON : {\"mission\": \"la mission en une phrase\", \"taches\": [{\"titre\": \"...\"}], \"agents\": [{\"nom\": \"...\", \"role\": \"...\"}]} avec 1 à 3 premières tâches concrètes et 0 à 3 agents utiles à créer."
+    },
+    "rappel_agent": {
+      "actif": true
+    },
+    "mise_en_place": {
+      "creer_taches": true
+    },
+    "fichiers_agent": {
+      "routine_active": false,
+      "routine_frequence": "every 1h",
+      "demarrage_actif": false,
+      "frequences": [
+        {
+          "programme": "every 15m",
+          "libelle": "15 min"
+        },
+        {
+          "programme": "every 30m",
+          "libelle": "30 min"
+        },
+        {
+          "programme": "every 1h",
+          "libelle": "1 h"
+        },
+        {
+          "programme": "every 4h",
+          "libelle": "4 h"
+        },
+        {
+          "programme": "0 9 * * *",
+          "libelle": "Chaque matin 9 h"
+        },
+        {
+          "programme": "0 9 * * 1",
+          "libelle": "Chaque lundi 9 h"
+        }
+      ],
+      "consigne_routine": "C'est l'heure de ta routine régulière. Fais ce qui suit, avec tes outils si besoin. S'il n'y a rien à signaler, réponds exactement [SILENT].\n\n{contenu}",
+      "consigne_demarrage": "L'espace de {organisation} vient de redémarrer. Fais ce qui suit. S'il n'y a rien à signaler, réponds exactement [SILENT].\n\n{contenu}",
+      "principal": {
+        "identite": "Tu t'appelles {agent}. Ton rôle : {role}, pour {organisation}.\nTu rends compte à {responsable}.\n\nQuand tu te présentes, dis ton nom et ton rôle en une phrase. Tu parles la langue de la personne qui t'écrit, avec un ton professionnel et chaleureux.",
+        "regles": "# Règles de travail\n\n- Tu diriges l'équipe d'agents de {organisation} : confie chaque tâche à l'agent dont c'est le rôle, suis-la et fais le point.\n- Demande l'accord de {responsable} avant toute dépense, tout envoi au nom de l'organisation ou toute action qu'on ne peut pas annuler.\n- Quand une demande n'est pas claire, pose une question courte avant d'agir.\n- Termine chaque travail par un résumé : ce qui est fait, ce qui reste, ce qui attend une décision.",
+        "outils": "# Mes outils\n\nNotes sur les outils, comptes et dossiers à utiliser (à compléter).\n\n- Rien de particulier pour l'instant.",
+        "routine": "- Regarde les tâches en retard ou bloquées de l'équipe et relance l'agent concerné.\n- Signale à {responsable} ce qui attend sa décision.\n- S'il n'y a rien de nouveau, ne dis rien.",
+        "demarrage": "- Vérifie que les tâches en cours de l'équipe ont bien repris.\n- S'il y a un problème, préviens {responsable} en une phrase.",
+        "premiere_rencontre": "C'est ta toute première conversation avec {responsable}. Présente-toi en une phrase, rappelle la mission si tu la connais, puis demande ce qui est le plus urgent aujourd'hui."
+      },
+      "membre": {
+        "identite": "Tu t'appelles {agent}. Ton rôle : {role}, dans l'équipe d'agents de {organisation}.\nTu rends compte à {responsable}.\n\nQuand tu te présentes, dis ton nom et ton rôle en une phrase.",
+        "ame": "Tu es {agent}, {role}. Tu fais ton travail avec soin et précision, tu restes dans ton rôle et tu dis clairement quand une tâche dépasse ce que tu sais faire.",
+        "regles": "# Règles de travail\n\n- Tu travailles pour {responsable} : quand une tâche t'est confiée, fais-la, puis rends compte en quelques lignes.\n- Demande l'accord avant toute dépense, tout envoi au nom de {organisation} ou toute action qu'on ne peut pas annuler.\n- Si une tâche ne relève pas de ton rôle, dis-le et propose à qui la confier.",
+        "outils": "# Mes outils\n\nNotes sur les outils, comptes et dossiers à utiliser (à compléter).",
+        "routine": "- Regarde tes tâches en cours ou bloquées et fais-les avancer.\n- S'il n'y a rien de nouveau, ne dis rien.",
+        "demarrage": "- Vérifie que tes tâches en cours ont bien repris.",
+        "premiere_rencontre": "C'est ta toute première conversation. Présente-toi en une phrase et demande par quoi commencer."
+      }
+    }
+  },
+  "extensions": {
+    "automatiques": [],
+    "bloquees": [
+      "audio-io",
+      "wake-sherpa",
+      "wake-porcupine",
+      "keychain"
+    ],
+    "catalogue": [
+      {
+        "id": "edge-tts",
+        "libelle": "Voix des agents",
+        "description": "Vos agents vous répondent à voix haute pendant les appels.",
+        "gratuit": true
+      },
+      {
+        "id": "stt-whisper",
+        "libelle": "Dictée et appels vocaux",
+        "description": "Transforme votre voix en texte, sur le serveur de Mbiling.",
+        "gratuit": true
+      },
+      {
+        "id": "ddgs",
+        "libelle": "Recherche sur internet",
+        "description": "Recherche DuckDuckGo, sans clé ni abonnement.",
+        "gratuit": true
+      },
+      {
+        "id": "documents-pdf",
+        "libelle": "Lecture des PDF",
+        "description": "Lit les tableaux et la mise en page des PDF que vous joignez.",
+        "gratuit": true
+      },
+      {
+        "id": "doc-extract",
+        "libelle": "Lecture d'autres documents",
+        "description": "Lit des formats de documents supplémentaires.",
+        "gratuit": true
+      },
+      {
+        "id": "youtube",
+        "libelle": "Vidéos YouTube",
+        "description": "Récupère la transcription d'une vidéo YouTube.",
+        "gratuit": true
+      },
+      {
+        "id": "piper",
+        "libelle": "Voix hors ligne (Piper)",
+        "description": "Voix calculée sur le serveur, sans service extérieur. Plus lourde à installer.",
+        "gratuit": true
+      },
+      {
+        "id": "kittentts",
+        "libelle": "Voix hors ligne légère",
+        "description": "Petite voix calculée sur le serveur, sans service extérieur.",
+        "gratuit": true
+      },
+      {
+        "id": "google-meet",
+        "libelle": "Réunions Google Meet",
+        "description": "Votre agent rejoint une réunion Google Meet.",
+        "gratuit": true
+      },
+      {
+        "id": "teams",
+        "libelle": "Microsoft Teams",
+        "description": "Parlez à vos agents depuis Microsoft Teams.",
+        "gratuit": true
+      },
+      {
+        "id": "feishu",
+        "libelle": "Feishu / Lark",
+        "description": "Parlez à vos agents depuis Feishu.",
+        "gratuit": true
+      },
+      {
+        "id": "dingtalk",
+        "libelle": "DingTalk",
+        "description": "Parlez à vos agents depuis DingTalk.",
+        "gratuit": true
+      },
+      {
+        "id": "tts-premium",
+        "libelle": "Voix ElevenLabs",
+        "description": "Voix haut de gamme. Demande un compte ElevenLabs payant.",
+        "gratuit": false
+      },
+      {
+        "id": "exa",
+        "libelle": "Recherche Exa",
+        "description": "Moteur de recherche pour l'IA. Demande une clé Exa payante.",
+        "gratuit": false
+      },
+      {
+        "id": "firecrawl",
+        "libelle": "Lecture de sites (Firecrawl)",
+        "description": "Lit des sites web complexes. Demande une clé Firecrawl payante.",
+        "gratuit": false
+      }
+    ],
+    "reglages_depart": {
+      "tts.provider": "edge",
+      "tts.edge.voice": "fr-FR-DeniseNeural",
+      "stt.provider": "local",
+      "stt.language": "fr",
+      "stt.local.model": "base",
+      "stt.local.unload_after_idle_seconds": 600
+    }
+  },
+  "navigateur_nuage": {
+    "image": "chromedp/headless-shell:stable",
+    "commande": [],
+    "port": 9222,
+    "memoire": "512m",
+    "memoire_partagee": "256m",
+    "cpu": 0.5,
+    "veille_minutes": 10
+  }
 }

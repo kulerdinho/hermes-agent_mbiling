@@ -2311,6 +2311,8 @@ export interface ProfileInfo {
   distribution_version: string | null;
   distribution_source: string | null;
   has_alias: boolean;
+  /** Une photo a été posée pour cet agent (servie par /api/profiles/{name}/photo). */
+  photo?: boolean;
 }
 
 export interface ModelsAnalyticsModelEntry {

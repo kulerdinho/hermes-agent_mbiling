@@ -8,18 +8,30 @@
 import { Archive, ArrowLeft, ArrowUp, AudioLines, Bot, Check, Clock, UsersRound, ChevronDown, Loader2, MessageCirclePlus, Reply, ShieldAlert, Sparkles, Square, Wrench, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { PhotoAgent } from "@/components/mbiling/PhotoAgent";
 
 import { Markdown } from "@/components/Markdown";
 import { ActionsMessage, avecCitation, citationDe, separerCitation } from "@/components/mbiling/ActionsMessage";
 import { AppelVocal, type Reponse } from "@/components/mbiling/AppelVocal";
 import { BoutonDictee } from "@/components/mbiling/BoutonDictee";
 import { MenuElement } from "@/components/mbiling/MenuElement";
+import { BoutonJoindre, PucePiece, fichiersDe } from "@/components/mbiling/PiecesJointes";
 import { RechercheListe, correspond } from "@/components/mbiling/RechercheListe";
 import { ModelPickerDialog } from "@/components/ModelPickerDialog";
 import { api } from "@/lib/api";
 import type { ProfileInfo, SessionInfo } from "@/lib/api";
 import { GatewayClient } from "@/lib/gatewayClient";
 import { ilYa } from "@/lib/mbiling-activite";
+import {
+  libererPieces,
+  lireBase64,
+  lireDataUrl,
+  preparerPieces,
+  separerPieces,
+  versAffichage,
+  type PieceAffichee,
+  type PieceLocale,
+} from "@/lib/mbiling-pieces-jointes";
 import { voixDisponible } from "@/lib/mbiling-voix";
 import { garderRelie } from "@/lib/reconnexion-chat";
 import { cn } from "@/lib/utils";
@@ -30,6 +42,8 @@ interface Bulle {
   cle: string;
   role: "user" | "assistant" | "tool" | "systeme";
   texte: string;
+  /** Files joined to a user message (photo, PDF, Excel, video…). */
+  pieces?: PieceAffichee[];
   enCours?: boolean;
   outil?: { nom: string; apercu?: string; resume?: string; fini: boolean; duree?: number | null };
 }
@@ -73,7 +87,11 @@ function versBulles(messages: Array<Record<string, unknown>>): Bulle[] {
     .map((m, i): Bulle | null => {
       const role = String(m.role ?? "");
       const texte = texteDe(m.text ?? m.content);
-      if (role === "user" && texte) return { cle: `h${i}`, role: "user", texte };
+      if (role === "user" && texte) {
+        // The history keeps joined files as `@image:` / `@file:` lines: they show as chips.
+        const { corps, pieces } = separerPieces(texte);
+        return { cle: `h${i}`, role: "user", texte: corps, ...(pieces.length ? { pieces } : {}) };
+      }
       if (role === "assistant" && texte) return { cle: `h${i}`, role: "assistant", texte };
       return null;
     })
@@ -95,6 +113,7 @@ function clore(bulles: Bulle[]): Bulle[] {
 interface EnAttente {
   cle: string;
   texte: string;
+  pieces?: PieceLocale[];
 }
 
 function CarteOutil({ bulle }: { bulle: Bulle }) {
@@ -168,12 +187,22 @@ function nomAgent(nom: string, agents: ProfileInfo[]): string {
   return a?.display_name || nom;
 }
 
+/** A conversation's name in the list, without the paths of the files joined to its first message. */
+function titreConversation(c: SessionInfo): string {
+  const brut = c.title || c.preview || "";
+  return brut.split(/\s@(?:file|image):/)[0].trim() || (brut ? "Fichiers joints" : "Conversation sans titre");
+}
+
 /** Affiché pendant que la discussion se reconnecte seule à l'agent. */
 const MESSAGE_COUPURE = "Liaison avec l'agent interrompue (mise à jour ou réseau). Reconnexion automatique en cours…";
 
 export default function ConversationPage() {
   // The agent this chat talks to: the main agent ("default") unless the user picks another.
-  const [agent, setAgent] = useState("default");
+  // `?agent=<nom>` (bouton « Discuter » de la page d'un agent) ouvre la discussion avec cet agent.
+  const [agent, setAgent] = useState(() => {
+    const demande = new URLSearchParams(window.location.search).get("agent") ?? "";
+    return /^[a-z0-9][a-z0-9_-]{0,63}$/.test(demande) ? demande : "default";
+  });
   const [agents, setAgents] = useState<ProfileInfo[]>([]);
   const [choixAgent, setChoixAgent] = useState(false);
   const profile = agent;
@@ -186,6 +215,9 @@ export default function ConversationPage() {
   const [bulles, setBulles] = useState<Bulle[]>([]);
   const [occupe, setOccupe] = useState(false);
   const [saisie, setSaisie] = useState("");
+  // Files joined to the message being written: they leave with it.
+  const [pieces, setPieces] = useState<PieceLocale[]>([]);
+  const [depot, setDepot] = useState(false);
   const [filtre, setFiltre] = useState("");
   const [modele, setModele] = useState<string>("");
   const [choixModele, setChoixModele] = useState(false);
@@ -366,9 +398,12 @@ export default function ConversationPage() {
 
   /** Messages that did not leave come back to the composer, so nothing typed is lost. */
   const rendreFile = useCallback(() => {
-    const textes = fileRef.current.map((m) => m.texte);
-    if (textes.length === 0) return;
+    const attente = fileRef.current;
+    if (attente.length === 0) return;
+    const textes = attente.map((m) => m.texte);
     setSaisie((s) => [...textes, s.trim()].filter(Boolean).join("\n\n"));
+    const joints = attente.flatMap((m) => m.pieces ?? []);
+    if (joints.length) setPieces((p) => [...joints, ...p]);
     setFile([]);
   }, []);
 
@@ -404,31 +439,78 @@ export default function ConversationPage() {
   );
   reprendreRef.current = reprendre;
 
-  /** Starts a turn with this text (the agent must be idle). */
+  /**
+   * Hands the joined files to the agent's session, right before the message: an image is attached
+   * so that the agent sees it, any other file (PDF, Excel, video, audio…) is copied next to the
+   * agent, which opens it with its tools. Returns the lines to add to the message.
+   */
+  const joindre = useCallback(
+    async (sid: string, joints: PieceLocale[]): Promise<string[]> => {
+      const gw = gwRef.current;
+      if (!gw) throw new Error("non connecté");
+      const lignes: string[] = [];
+      for (const p of joints) {
+        try {
+          if (p.nature === "image") {
+            const r = await gw.request<{ attached?: boolean; message?: string }>("image.attach_bytes", {
+              session_id: sid,
+              profile: profilRpc,
+              content_base64: await lireBase64(p.fichier),
+              filename: p.fichier.name,
+            });
+            if (r.attached === false) throw new Error(r.message || "refusé");
+          } else {
+            const r = await gw.request<{ attached?: boolean; message?: string; ref_text?: string }>("file.attach", {
+              session_id: sid,
+              profile: profilRpc,
+              name: p.fichier.name,
+              data_url: await lireDataUrl(p.fichier),
+            });
+            if (r.attached === false || !r.ref_text) throw new Error(r.message || "refusé");
+            lignes.push(r.ref_text);
+          }
+        } catch (e) {
+          throw new Error(`Le fichier « ${p.fichier.name} » n'a pas pu être joint : ${e instanceof Error ? e.message : String(e)}`);
+        }
+      }
+      return lignes;
+    },
+    [profilRpc],
+  );
+
+  /** Starts a turn with this text and these files (the agent must be idle). */
   const soumettre = useCallback(
-    async (texte: string, deLaFile = false) => {
+    async (texte: string, deLaFile = false, joints: PieceLocale[] = []) => {
       const gw = gwRef.current;
       if (!gw) return;
       setErreur(null);
-      setBulles((b) => [...clore(b), { cle: `u${Date.now()}`, role: "user", texte }]);
+      setBulles((b) => [
+        ...clore(b),
+        { cle: `u${Date.now()}`, role: "user", texte, ...(joints.length ? { pieces: joints.map(versAffichage) } : {}) },
+      ]);
       setOccupe(true);
       try {
         const sid = sessionRef.current ?? (await nouvelleSession());
+        const refs = joints.length ? await joindre(sid, joints) : [];
+        // Files alone: a short line names them, so that the message is never empty.
+        const corps = texte || (joints.length ? `Fichiers joints : ${joints.map((p) => p.fichier.name).join(", ")}` : "");
         // `queued`: should the server still be closing the previous turn, it holds this message
         // for after it instead of treating it as a correction of the running turn.
         await gw.request("prompt.submit", {
           session_id: sid,
           profile: profilRpc,
-          text: texte,
+          text: [corps, ...refs].join("\n"),
           surface: "dashboard",
           ...(deLaFile ? { queued: true } : {}),
         });
       } catch (e) {
         setOccupe(false);
         setErreur(e instanceof Error ? e.message : String(e));
+        // Nothing is lost: the files come back to the composer.
+        if (joints.length) setPieces((p) => [...joints, ...p]);
       }
     },
-    [nouvelleSession, profilRpc],
+    [nouvelleSession, profilRpc, joindre],
   );
 
   /**
@@ -438,21 +520,37 @@ export default function ConversationPage() {
   const envoyer = useCallback(
     async (texteForce?: string) => {
       const brut = (texteForce ?? saisie).trim();
-      if (!brut || !gwRef.current) return;
+      // The files joined in the composer leave with the composer's text (not with a forced text).
+      const joints = texteForce === undefined ? pieces : [];
+      if ((!brut && joints.length === 0) || !gwRef.current) return;
       let texte = brut;
       if (texteForce === undefined) {
-        if (reponse) texte = avecCitation(reponse.citation, brut);
+        if (reponse && brut) texte = avecCitation(reponse.citation, brut);
         setSaisie("");
         setReponse(null);
+        setPieces([]);
       }
       if (occupe) {
-        setFile((f) => [...f, { cle: `q${Date.now()}`, texte }]);
+        setFile((f) => [...f, { cle: `q${Date.now()}`, texte, ...(joints.length ? { pieces: joints } : {}) }]);
         return;
       }
-      await soumettre(texte);
+      await soumettre(texte, false, joints);
     },
-    [saisie, reponse, occupe, soumettre],
+    [saisie, reponse, occupe, soumettre, pieces],
   );
+
+  const ajouterPieces = useCallback((fichiers: File[]) => {
+    if (fichiers.length === 0) return;
+    const nouvelles = preparerPieces(fichiers);
+    setPieces((p) => [...p, ...nouvelles]);
+    window.setTimeout(() => saisieRef.current?.focus(), 0);
+  }, []);
+
+  const retirerPiece = (cle: string) =>
+    setPieces((p) => {
+      libererPieces(p.filter((x) => x.cle === cle));
+      return p.filter((x) => x.cle !== cle);
+    });
 
   /** The voice call speaks to the agent directly: never through the queue. */
   const envoyerVocal = useCallback(
@@ -467,7 +565,7 @@ export default function ConversationPage() {
     if (occupe || !connecte || approbation || file.length === 0) return;
     const [suivant, ...reste] = file;
     setFile(reste);
-    void soumettre(suivant.texte, true);
+    void soumettre(suivant.texte, true, suivant.pieces ?? []);
   }, [occupe, connecte, approbation, file, soumettre]);
 
   const arreter = () => {
@@ -567,12 +665,12 @@ export default function ConversationPage() {
               )}
             >
               <button type="button" onClick={() => void reprendre(c.id)} className="flex min-w-0 flex-1 flex-col px-2 py-2 text-left">
-                <span className="truncate text-[13px] text-foreground">{c.title || c.preview || "Conversation sans titre"}</span>
+                <span className="truncate text-[13px] text-foreground">{titreConversation(c)}</span>
                 <span className="text-[11.5px] text-muted-foreground">{ilYa(c.last_active)}</span>
               </button>
               <MenuElement
                 nature="conversation"
-                nom={c.title || c.preview || "Conversation sans titre"}
+                nom={titreConversation(c)}
                 archive={vueArchives}
                 className="opacity-0 group-hover/ligne:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100"
                 {...actionsConversation(c)}
@@ -615,7 +713,19 @@ export default function ConversationPage() {
             <div className="mx-auto flex max-w-[760px] flex-col gap-4 py-4">
               {bulles.map((b) =>
                 b.role === "user" ? (
-                  <div key={b.cle} className="group/message flex flex-col items-end">
+                  <div key={b.cle} className="group/message flex flex-col items-end gap-1.5">
+                    {b.pieces && b.pieces.length > 0 && (
+                      <div className="flex max-w-[80%] flex-wrap justify-end gap-1.5" aria-label="Fichiers joints">
+                        {b.pieces.map((p, i) =>
+                          p.apercu ? (
+                            <img key={i} src={p.apercu} alt={p.nom} title={p.nom} className="max-h-48 max-w-[240px] rounded-xl border border-border object-cover" />
+                          ) : (
+                            <PucePiece key={i} piece={p} />
+                          ),
+                        )}
+                      </div>
+                    )}
+                    {b.texte && (
                     <div className="max-w-[80%] rounded-2xl rounded-br-md bg-raised px-4 py-2.5 text-[14px] whitespace-pre-wrap text-foreground">
                       {(() => {
                         const { citation, corps } = separerCitation(b.texte);
@@ -632,7 +742,8 @@ export default function ConversationPage() {
                         );
                       })()}
                     </div>
-                    <ActionsMessage texte={separerCitation(b.texte).corps} />
+                    )}
+                    {b.texte && <ActionsMessage texte={separerCitation(b.texte).corps} />}
                   </div>
                 ) : b.role === "tool" ? (
                   <div key={b.cle} className="flex gap-3 pl-11">
@@ -644,9 +755,13 @@ export default function ConversationPage() {
                   </p>
                 ) : (
                   <div key={b.cle} className="group/message flex gap-3">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--mb-accent-soft)]">
-                      <Sparkles className="h-4 w-4" style={{ color: "var(--mb-accent-text)" }} />
-                    </span>
+                    {agents.find((x) => x.name === agent)?.photo ? (
+                      <PhotoAgent agent={agent} nom={nomAgent(agent, agents)} photo taille={32} />
+                    ) : (
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--mb-accent-soft)]">
+                        <Sparkles className="h-4 w-4" style={{ color: "var(--mb-accent-text)" }} />
+                      </span>
+                    )}
                     <div className="min-w-0 flex-1 pt-1 text-[14px]">
                       <Markdown content={b.texte} streaming={b.enCours} />
                       {!b.enCours && b.texte && <ActionsMessage texte={b.texte} repondre={() => repondreA(b)} />}
@@ -689,7 +804,28 @@ export default function ConversationPage() {
               raccrocher={() => setAppel(false)}
             />
           ) : (
-          <div className="rounded-2xl border border-border bg-card p-3 shadow-sm focus-within:border-[var(--mb-accent)]">
+          <div
+            className={cn(
+              "rounded-2xl border border-border bg-card p-3 shadow-sm focus-within:border-[var(--mb-accent)]",
+              depot && "border-[var(--mb-accent)] bg-[var(--mb-accent-soft)]",
+            )}
+            // Files dropped on the composer are joined to the message.
+            onDragOver={(e) => {
+              if (!connecte || !Array.from(e.dataTransfer.types).includes("Files")) return;
+              e.preventDefault();
+              setDepot(true);
+            }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDepot(false);
+            }}
+            onDrop={(e) => {
+              setDepot(false);
+              const fichiers = fichiersDe(e.dataTransfer);
+              if (!connecte || fichiers.length === 0) return;
+              e.preventDefault();
+              ajouterPieces(fichiers);
+            }}
+          >
             {/* Queue: what was typed while the agent works, sent in order when it finishes. */}
             {file.length > 0 && (
               <div className="mb-2 flex flex-col gap-1" aria-label="Messages en attente">
@@ -702,6 +838,11 @@ export default function ConversationPage() {
                     <p className="min-w-0 flex-1 truncate text-[13px] text-foreground" title={separerCitation(m.texte).corps}>
                       {separerCitation(m.texte).citation && <Reply className="mr-1 inline h-3 w-3 text-muted-foreground" />}
                       {separerCitation(m.texte).corps}
+                      {m.pieces?.length ? (
+                        <span className="ml-1.5 text-muted-foreground">
+                          · {m.pieces.length === 1 ? m.pieces[0].fichier.name : `${m.pieces.length} fichiers`}
+                        </span>
+                      ) : null}
                     </p>
                     <button
                       type="button"
@@ -734,10 +875,25 @@ export default function ConversationPage() {
                 </button>
               </div>
             )}
+            {/* Files joined to the message: thumbnail or icon, removable until it leaves. */}
+            {pieces.length > 0 && (
+              <div className="mb-2 flex flex-wrap gap-1.5" aria-label="Fichiers joints">
+                {pieces.map((p) => (
+                  <PucePiece key={p.cle} piece={versAffichage(p)} retirer={() => retirerPiece(p.cle)} />
+                ))}
+              </div>
+            )}
             <textarea
               ref={saisieRef}
               value={saisie}
               onChange={(e) => setSaisie(e.target.value)}
+              onPaste={(e) => {
+                // A copied screenshot or file is joined instead of pasted as text.
+                const fichiers = fichiersDe(e.clipboardData);
+                if (fichiers.length === 0) return;
+                e.preventDefault();
+                ajouterPieces(fichiers);
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
@@ -803,6 +959,7 @@ export default function ConversationPage() {
                 </Link>
               </div>
               <div className="flex items-center gap-1.5">
+              <BoutonJoindre ajouter={ajouterPieces} desactive={!connecte} />
               {voix && (
                 <>
                   <BoutonDictee profil={profile} desactive={!connecte} ajouter={ajouterDictee} signalerErreur={setErreur} />
@@ -833,11 +990,11 @@ export default function ConversationPage() {
                 </button>
               )}
               {/* While the agent works, sending puts the message in the queue (shown when there is text). */}
-              {(!occupe || saisie.trim()) && (
+              {(!occupe || saisie.trim() || pieces.length > 0) && (
                 <button
                   type="button"
                   onClick={() => void envoyer()}
-                  disabled={!saisie.trim() || !connecte}
+                  disabled={(!saisie.trim() && pieces.length === 0) || !connecte}
                   aria-label={occupe ? "Mettre en attente" : "Envoyer"}
                   title={occupe ? "Envoyer dès que l'agent a fini" : "Envoyer"}
                   className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--mb-accent)] text-[var(--mb-accent-fg)] transition-opacity disabled:opacity-40"

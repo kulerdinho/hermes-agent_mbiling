@@ -27,11 +27,17 @@ chaque WebSocket ``/devtools/...`` vers les Mains, qui le passent au navigateur 
   Relais -> PC : {"t": "cdp_http", "id", "methode", "chemin"}   PC -> Relais : {"t": "cdp_http_rep", "id", "statut", "corps"}
   Relais -> PC : {"t": "cdp_ouvrir", "canal", "chemin"}          PC -> Relais : {"t": "cdp_ouvert"|"cdp_erreur", "canal", ...}
   dans les deux sens : {"t": "cdp", "canal", "d"} puis {"t": "cdp_fermer", "canal"}
+
+Navigateur du nuage (mode hybride) : quand aucun PC n'est relié pour l'organisation et que la section
+``navigateur_nuage`` de la configuration nomme l'orchestrateur, le Relais lui demande le navigateur du
+serveur de l'organisation (refusé si son plan ne le permet pas) et relaie l'agent jusqu'à lui. Chaque
+réponse de découverte dit où l'agent travaille : en-tête ``X-Mbiling-Navigateur: pc|nuage``.
 """
 from __future__ import annotations
 
 import asyncio
 import hashlib
+import socket as sockets
 import hmac
 import json
 import os
@@ -181,6 +187,95 @@ class Revocation(BaseModel):
     identifiant: str = ""
 
 
+class NuageOrchestrateur:
+    """Le navigateur du nuage d'une organisation, demandé à l'orchestrateur (qui vérifie le plan).
+
+    L'adresse rendue est gardée ``delai_s`` secondes ; chaque nouvelle demande tient le navigateur
+    éveillé. Chrome n'accepte que les connexions adressées par IP ou « localhost » : on le joint par l'IP
+    de son conteneur."""
+
+    def __init__(self, url: str, jeton: str, delai_s: float) -> None:
+        self.url = url.rstrip("/")
+        self.jeton = jeton
+        self.delai_s = delai_s
+        self._connus: dict[str, tuple[str, float]] = {}
+
+    async def adresse(self, organisation: str) -> str:
+        if not self.url:
+            raise HTTPException(status_code=503, detail="aucun appareil connecté pour cette organisation")
+        connu = self._connus.get(organisation)
+        if connu and time.monotonic() - connu[1] < self.delai_s:
+            return connu[0]
+        import httpx
+        async with httpx.AsyncClient(timeout=90) as client:
+            rep = await client.post(f"{self.url}/interne/navigateur-nuage/{organisation}",
+                                    headers={"Authorization": f"Bearer {self.jeton}"})
+        if rep.status_code == 403:
+            raise HTTPException(status_code=503, detail="aucun appareil connecté pour cette organisation "
+                                                        "(navigateur du nuage non compris dans le plan)")
+        if rep.status_code != 200:
+            raise HTTPException(status_code=503, detail=f"navigateur du nuage indisponible ({rep.status_code})")
+        hote, _, port = rep.json()["adresse"].split("//", 1)[1].partition(":")
+        ip = (await asyncio.get_running_loop().getaddrinfo(hote, int(port or 9222), family=sockets.AF_INET, type=sockets.SOCK_STREAM))[0][4][0]
+        adresse = f"{ip}:{port or 9222}"
+        self._connus[organisation] = (adresse, time.monotonic())
+        return adresse
+
+    async def http(self, organisation: str, methode: str, chemin: str) -> tuple[int, str]:
+        """Découverte CDP ; le navigateur vient d'être allumé : on lui laisse le temps de répondre."""
+        import httpx
+        adresse = await self.adresse(organisation)
+        async with httpx.AsyncClient(timeout=10) as client:
+            for essai in range(20):
+                try:
+                    rep = await client.request(methode, f"http://{adresse}{chemin}")
+                    # Ses adresses (ws://<ip>:<port>/devtools/…) deviennent « localhost », que le Relais remplace.
+                    return rep.status_code, rep.text.replace(f"//{adresse}/", f"//localhost:{adresse.rsplit(':', 1)[1]}/")
+                except httpx.TransportError:
+                    if essai == 19:
+                        self._connus.pop(organisation, None)
+                        raise HTTPException(status_code=504, detail="le navigateur du nuage ne répond pas") from None
+                    await asyncio.sleep(0.5)
+        raise AssertionError("inaccessible")
+
+    async def websocket(self, socket: WebSocket, organisation: str, chemin: str) -> None:
+        """Une connexion CDP de l'agent, relayée jusqu'au navigateur du nuage."""
+        from websockets.asyncio.client import connect
+        try:
+            adresse = await self.adresse(organisation)
+            chrome = await connect(f"ws://{adresse}{chemin}", max_size=64 * 1024 * 1024, proxy=None)
+        except Exception:  # noqa: BLE001 — l'agent voit une fermeture, comme sans PC
+            await socket.close(code=4503)
+            return
+        await socket.accept()
+
+        async def vers_chrome() -> None:
+            try:
+                while True:
+                    await chrome.send(await socket.receive_text())
+            except (WebSocketDisconnect, RuntimeError):
+                return
+
+        async def vers_agent() -> None:
+            try:
+                async for message in chrome:
+                    await socket.send_text(message if isinstance(message, str) else message.decode())
+            except (WebSocketDisconnect, RuntimeError):
+                return
+
+        taches = [asyncio.create_task(vers_chrome()), asyncio.create_task(vers_agent())]
+        try:
+            await asyncio.wait(taches, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            for tache in taches:
+                tache.cancel()
+            await chrome.close()
+            try:
+                await socket.close()
+            except Exception:  # noqa: BLE001
+                pass
+
+
 def creer_app() -> FastAPI:
     config = charger_config()
     limites = config["limites"]
@@ -273,18 +368,28 @@ def creer_app() -> FastAPI:
 
     delai_cdp = float(limites.get("delai_navigateur_s", 30))
     adresse_locale = re.compile(r"(ws|http)://(127\.0\.0\.1|localhost|\[::1\]):\d+")
+    nuage = NuageOrchestrateur((config.get("navigateur_nuage") or {}).get("orchestrateur_url", ""), jeton_interne,
+                               float((config.get("navigateur_nuage") or {}).get("delai_s", 60)))
+
+    def reecrire(corps: str, request: Request, jeton: str, organisation: str) -> str:
+        """L'agent doit joindre le navigateur À TRAVERS le Relais : on remplace son adresse locale."""
+        schema_ws = "wss" if request.url.scheme == "https" else "ws"
+        base = f"{request.url.netloc}/cdp/{jeton}/{organisation}"
+        return adresse_locale.sub(lambda m: f"{schema_ws if m.group(1) == 'ws' else request.url.scheme}://{base}", corps)
 
     @app.api_route("/cdp/{jeton}/{organisation}/json{reste:path}", methods=["GET", "PUT"])
     async def cdp_http(jeton: str, organisation: str, reste: str, request: Request) -> Response:
         """Découverte CDP (/json/version, /json/list...) répondue par le navigateur du PC."""
         verifier_cdp(jeton)
         appareil = connectes.get(organisation)
+        chemin = "/json" + reste + (f"?{request.url.query}" if request.url.query else "")
         if not appareil:
-            raise HTTPException(status_code=503, detail="aucun appareil connecté pour cette organisation")
+            statut, corps = await nuage.http(organisation, request.method, chemin)
+            return Response(content=reecrire(corps, request, jeton, organisation), status_code=statut,
+                            media_type="application/json", headers={"X-Mbiling-Navigateur": "nuage"})
         identifiant = uuid.uuid4().hex
         attente = asyncio.get_running_loop().create_future()
         appareil.http_attente[identifiant] = attente
-        chemin = "/json" + reste + (f"?{request.url.query}" if request.url.query else "")
         await appareil.envoyer({"t": "cdp_http", "id": identifiant, "methode": request.method, "chemin": chemin})
         try:
             reponse = await asyncio.wait_for(attente, delai_cdp)
@@ -292,13 +397,9 @@ def creer_app() -> FastAPI:
             raise HTTPException(status_code=504, detail="le navigateur du PC ne répond pas") from exc
         finally:
             appareil.http_attente.pop(identifiant, None)
-        # L'agent doit joindre le navigateur À TRAVERS le Relais : on remplace son adresse locale.
-        schema_ws = "wss" if request.url.scheme == "https" else "ws"
-        base = f"{request.url.netloc}/cdp/{jeton}/{organisation}"
-        corps = adresse_locale.sub(
-            lambda m: f"{schema_ws if m.group(1) == 'ws' else request.url.scheme}://{base}",
-            str(reponse.get("corps", "")))
-        return Response(content=corps, status_code=int(reponse.get("statut", 502)), media_type="application/json")
+        corps = reecrire(str(reponse.get("corps", "")), request, jeton, organisation)
+        return Response(content=corps, status_code=int(reponse.get("statut", 502)), media_type="application/json",
+                        headers={"X-Mbiling-Navigateur": "pc"})
 
     @app.websocket("/cdp/{jeton}/{organisation}/devtools/{reste:path}")
     async def cdp_websocket(socket: WebSocket, jeton: str, organisation: str, reste: str) -> None:
@@ -308,7 +409,7 @@ def creer_app() -> FastAPI:
             return
         appareil = connectes.get(organisation)
         if not appareil:
-            await socket.close(code=4503)
+            await nuage.websocket(socket, organisation, f"/devtools/{reste}")
             return
         canal = uuid.uuid4().hex
         file: asyncio.Queue = asyncio.Queue(maxsize=limites["file_sortie_max"])

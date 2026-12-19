@@ -97,7 +97,10 @@ def _profile_to_dict(info) -> dict[str, Any]:
         "distribution_name": attr("distribution_name", None),
         "distribution_version": attr("distribution_version", None),
         "distribution_source": attr("distribution_source", None),
-        "has_alias": attr("alias_path", None) is not None}
+        "has_alias": attr("alias_path", None) is not None,
+        # Photo de l'agent (premiers pas, page Agents) : photo.png|jpg|webp dans son dossier.
+        "photo": any((Path(str(attr("path", "") or "")) / f"photo.{ext}").is_file()
+                     for ext in ("png", "jpg", "webp")) if attr("path", "") else False}
 
 
 def _profile_setup_command(name: str) -> str:
@@ -878,6 +881,11 @@ async def create_profile_endpoint(body: ProfileCreate):
             "Spawning hub-skill install %s for new profile %s failed", ident, body.name,
             fn=lambda: _spawn_install(ident))}
         for ident in ((i or "").strip() for i in body.hub_skills) if ident]
+
+    # Mbiling : fichiers du nouvel agent (IDENTITY.md, AGENTS.md, …) depuis les modèles de Management.
+    from mbiling_cli.web_routers.equipe import assurer_fichiers_du_nouvel_agent
+    _best_effort("Writing agent files for new profile %s failed", body.name, default=[],
+                 fn=lambda: assurer_fichiers_du_nouvel_agent(body.name))
 
     return {"ok": True, "name": body.name, "path": str(path), "model_set": model_set, "model_error": model_error,
             "mcp_written": mcp_written, "skills_disabled": skills_disabled,

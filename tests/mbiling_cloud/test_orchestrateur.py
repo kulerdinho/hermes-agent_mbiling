@@ -24,12 +24,15 @@ JETON = "jeton-management"
 class FauxComptes:
     def __init__(self) -> None:
         self.cle = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        self.panne = False  # serveur de comptes injoignable (délai dépassé)
 
     def jeton(self, sub: str, **plus) -> str:
         base = {"iss": EMETTEUR, "sub": sub, "iat": int(time.time()), "exp": int(time.time()) + 300, "name": sub.title()}
         return jwt.encode({**base, **plus}, self.cle, algorithm="RS256", headers={"kid": "k1"})
 
     def __call__(self, requete: httpx.Request) -> httpx.Response:
+        if self.panne:
+            raise httpx.ReadTimeout("délai dépassé", request=requete)
         if requete.url.path.endswith("/protocol/openid-connect/certs"):
             jwk = json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(self.cle.public_key()))
             return httpx.Response(200, json={"keys": [{**jwk, "kid": "k1", "use": "sig", "alg": "RS256"}]})
@@ -40,6 +43,7 @@ class FauxDocker:
     def __init__(self, cellules: Path) -> None:
         self.conteneurs: dict[str, dict] = {}
         self.commandes: list[list[str]] = []
+        self.echouer: set[str] = set()  # premiers mots des commandes qui sortent en erreur (ex. « pm »)
         self.arrets: list[str] = []
         self.cellules = cellules
         # Services de compose sur le réseau commun, et un réseau d'un autre projet déjà sur la plage.
@@ -120,7 +124,7 @@ class FauxDocker:
         if chemin == "/exec/e1/start":
             return httpx.Response(200, content=b"\x01\x00\x00\x00\x00\x00\x00\x02ok")
         if chemin == "/exec/e1/json":
-            return httpx.Response(200, json={"ExitCode": 0})
+            return httpx.Response(200, json={"ExitCode": 1 if self.commandes[-1][1] in self.echouer else 0})
         return httpx.Response(404)
 
 
@@ -264,6 +268,30 @@ def test_un_jeton_expire_aiguille_encore_mais_un_faux_jeton_non(orch):
     assert aiguiller(client, Authorization=f"Bearer {faux}").headers["X-Mbiling-Cellule"] == "cellule"
 
 
+def test_serveur_de_comptes_injoignable_on_patiente_sans_aller_a_la_cellule_d_accueil(orch):
+    """Un jeton valide qu'on ne peut pas vérifier (clés illisibles) n'est JAMAIS envoyé à la cellule
+    d'accueil : elle l'accepterait et montrerait l'espace d'une autre organisation."""
+    client, comptes, _, _, app = orch
+    mettre_en_personnel(client)
+    comptes.panne = True
+    rep = aiguiller(client, "/", Authorization=f"Bearer {comptes.jeton('u-lea')}", Accept="text/html")
+    assert rep.status_code == 503
+    assert "X-Mbiling-Cellule" not in rep.headers
+    assert app.state.stockage.organisation_de("u-lea") is None
+
+
+def test_la_page_d_attente_a_le_logo_qui_tourne_et_se_recharge_seule(orch):
+    client, comptes, docker, _, app = orch
+    mettre_en_personnel(client)
+    app.state.parc.assurer = lambda alias, attente: False
+    rep = aiguiller(client, "/", Authorization=f"Bearer {comptes.jeton('u-max')}", Accept="text/html")
+    assert rep.status_code == 503
+    assert "Votre espace démarre…" in rep.text
+    assert "Cela prend quelques secondes. La page se recharge toute seule." in rep.text
+    assert "/site/assets/mbiling-320.png" in rep.text and "@keyframes tourne" in rep.text
+    assert "#141317" in rep.text and "#f4f3f1" in rep.text  # identité du site, sombre et clair
+
+
 def test_le_cookie_et_le_ticket_websocket_aiguillent_aussi(orch):
     client, comptes, _, _, app = orch
     mettre_en_personnel(client)
@@ -365,7 +393,9 @@ def test_les_reglages_imposes_sont_ecrits_pour_chaque_cellule(orch, tmp_path):
         return yaml.safe_load((tmp_path / "cellules" / alias / "gere" / "config.yaml").read_text(encoding="utf-8"))
 
     # Valeurs de départ du catalogue, pour la cellule d'accueil comprise.
-    assert gere("org-test") == {"terminal": {"backend": "mbiling_mains"},
+    depart = gere("org-test")
+    assert depart.pop("mbiling")["accueil"]["actif"] is True  # premiers pas (lot 2), testés à part
+    assert depart == {"terminal": {"backend": "mbiling_mains"},
                                 "approvals": {"mode": "manual", "cron_mode": "deny"},
                                 "mains": {"approbation": "risque"},
                                 "platforms": {"webhook": {"extra": {"public_url": "https://exemple.test/entrant/org-test"}}},
@@ -573,3 +603,167 @@ def test_mon_compte_signale_un_role_de_management(orch):
     assert client.get("/mbiling/compte", headers={"Authorization": f"Bearer {lecteur}"}).json()["management"] is False
     moderateur = comptes.jeton("u-max", realm_access={"roles": ["management-support"]})
     assert client.get("/mbiling/compte", headers={"Authorization": f"Bearer {moderateur}"}).json()["management"] is True
+
+
+def _entete():
+    return {"Authorization": f"Bearer {JETON}"}
+
+
+def test_les_premiers_pas_partent_des_valeurs_de_depart_et_vont_dans_chaque_cellule(orch, tmp_path):
+    client, comptes, *_ = orch
+    import mbiling_yaml as yaml
+    accueil = client.get("/interne/reglages", headers=_entete()).json()["accueil"]
+    assert accueil["actif"] is True and accueil["agent"]["nom"] and accueil["modeles_mbiling"] == []
+    assert {f["id"] for f in accueil["fournisseurs"]} == {"openai", "anthropic", "qwen", "deepseek"}
+    # Un réglage partiel est complété par les valeurs de départ, puis écrit tout de suite dans les cellules.
+    rep = client.put("/interne/reglages", headers=_entete(), json={"accueil": {
+        "agent": {"nom": "Patron"}, "modeles_mbiling": [{"id": "gpt-test", "libelle": "Mbiling Rapide", "description": ""}],
+        "fournisseurs": [{"id": "deepseek", "modes": ["api"]}]}})
+    assert rep.status_code == 200, rep.text
+    apres = rep.json()["accueil"]
+    assert apres["agent"]["nom"] == "Patron" and apres["agent"]["role"] == accueil["agent"]["role"]
+    gere = yaml.safe_load((tmp_path / "cellules" / "org-test" / "gere" / "config.yaml").read_text(encoding="utf-8"))
+    assert gere["mbiling"]["accueil"]["agent"]["nom"] == "Patron"
+    assert gere["mbiling"]["accueil"]["fournisseurs"] == [{"id": "deepseek", "modes": ["api"]}]
+
+
+@pytest.mark.parametrize("accueil", [
+    {"fournisseurs": [{"id": "anthropic", "modes": ["abonnement"]}]},  # le moteur ne sait pas le faire
+    {"fournisseurs": [{"id": "mistral", "modes": ["api"]}]},
+    {"modeles_mbiling": [{"id": "a b", "libelle": "x"}]},
+    {"modeles_mbiling": [{"id": "m", "libelle": "x"}, {"id": "m", "libelle": "y"}]},
+    {"entretien": {"questions": 0}},
+    {"agent": {"nom": ""}},
+    {"actif": "oui"},
+])
+def test_des_premiers_pas_invalides_sont_refuses(orch, accueil):
+    client, *_ = orch
+    rep = client.put("/interne/reglages", headers=_entete(), json={"accueil": accueil})
+    assert rep.status_code == 400 and rep.json()["erreurs"]
+
+
+def test_le_membre_nomme_son_organisation(orch):
+    client, comptes, _, _, app = orch
+    mettre_en_personnel(client)
+    jeton = comptes.jeton("u-lea")
+    json_ = {"Authorization": f"Bearer {jeton}", "Content-Type": "application/json"}
+    assert client.post("/mbiling/organisation", json={"nom": "Cabinet Léa"}).status_code == 401
+    # Pas de JSON, ou une autre origine : refusé (formulaire d'un autre site).
+    assert client.post("/mbiling/organisation", headers={"Authorization": f"Bearer {jeton}"},
+                       data={"nom": "Cabinet Léa"}).status_code == 403
+    assert client.post("/mbiling/organisation", headers={**json_, "Origin": "https://mechant.example"},
+                       json={"nom": "Cabinet Léa"}).status_code == 403
+    assert client.post("/mbiling/organisation", headers=json_, json={"nom": "x"}).status_code == 400
+    rep = client.post("/mbiling/organisation", headers={**json_, "Origin": "http://testserver"},
+                      json={"nom": "  Cabinet   Léa "})
+    assert rep.status_code == 200 and rep.json() == {"nom": "Cabinet Léa"}
+    compte = client.get("/mbiling/compte", headers={"Authorization": f"Bearer {jeton}"}).json()
+    assert compte["organisation"]["nom"] == "Cabinet Léa"
+    # Un autre compte renomme la sienne, pas celle de Léa.
+    client.post("/mbiling/organisation", headers={"Authorization": f"Bearer {comptes.jeton('u-marc')}",
+                                                  "Content-Type": "application/json"}, json={"nom": "Atelier Marc"})
+    assert app.state.stockage.organisation(app.state.stockage.organisation_de("u-lea"))["nom"] == "Cabinet Léa"
+
+
+def test_l_accueil_annonce_le_nombre_de_questions_par_ses_textes_reglables():
+    """L'utilisateur sait d'avance combien de questions l'agent posera : le nombre vient du réglage."""
+    defauts = json.loads((Path(__file__).resolve().parents[2] / "mbiling_cloud/orchestrateur/defauts.json")
+                         .read_text(encoding="utf-8"))["accueil"]
+    assert "{questions}" in defauts["textes"]["entretien_aide"]
+    assert "annonçant que tu vas poser {questions} questions" in defauts["entretien"]["consigne"]
+
+
+# --- Extensions des cellules (voix, dictée, recherche…) ---------------------------------------------
+
+def test_une_nouvelle_cellule_recoit_ses_reglages_et_extensions_de_depart(orch):
+    client, comptes, docker, _, app = orch
+    mettre_en_personnel(client, agents_depart=["assistant"])
+    aiguiller(client, Authorization=f"Bearer {comptes.jeton('u-zoe')}")
+    alias = app.state.stockage.organisation_de("u-zoe")
+    app.state.parc.attendre_extensions(alias, 10)
+    assert ["mbiling", "config", "set", "tts.edge.voice", "fr-FR-DeniseNeural"] in docker.commandes
+    assert ["mbiling", "-p", "assistant", "config", "set", "stt.language", "fr"] in docker.commandes
+    assert ["mbiling", "config", "set", "stt.local.unload_after_idle_seconds", "600"] in docker.commandes
+    installe = [c for c in docker.commandes if c[1:3] == ["pm", "install"]]
+    assert installe == [["mbiling", "pm", "install", "--extra", "edge-tts", "--extra", "stt-whisper",
+                         "--extra", "ddgs", "--extra", "documents-pdf"]]
+    # Installées APRÈS l'ouverture de l'espace (en fond) : le nouveau compte n'attend pas l'installation.
+    assert docker.commandes.index(installe[0]) > docker.commandes.index(["mbiling", "gateway", "start"])
+    assert app.state.stockage.organisation(alias)["prete"] == 1
+
+
+def test_un_echec_d_installation_ne_bloque_pas_l_espace(orch):
+    client, comptes, docker, _, app = orch
+    docker.echouer.add("pm")
+    mettre_en_personnel(client)
+    aiguiller(client, Authorization=f"Bearer {comptes.jeton('u-ines')}")
+    alias = app.state.stockage.organisation_de("u-ines")
+    assert app.state.stockage.organisation(alias)["prete"] == 1
+    assert ["mbiling", "gateway", "start"] in docker.commandes
+
+
+def test_les_extensions_de_depart_viennent_du_plan_de_l_organisation(orch):
+    client, comptes, docker, _, app = orch
+    mettre_en_personnel(client)
+    assert client.put("/interne/droits/toutes", headers=_entete(), json={
+        "plan": "essai", "droits": {"extensions_depart": "edge-tts youtube"}}).status_code == 200
+    aiguiller(client, Authorization=f"Bearer {comptes.jeton('u-ines')}")
+    app.state.parc.attendre_extensions(app.state.stockage.organisation_de("u-ines"), 10)
+    assert [c for c in docker.commandes if c[1:3] == ["pm", "install"]] == [
+        ["mbiling", "pm", "install", "--extra", "edge-tts", "--extra", "youtube"]]
+
+
+def test_un_plan_sans_extension_de_depart_n_installe_rien(orch):
+    client, comptes, docker, _, app = orch
+    mettre_en_personnel(client)
+    client.put("/interne/droits/toutes", headers=_entete(), json={"plan": "essai", "droits": {"extensions_depart": "aucune"}})
+    aiguiller(client, Authorization=f"Bearer {comptes.jeton('u-ines')}")
+    assert not [c for c in docker.commandes if c[1:3] == ["pm", "install"]]
+    # Les réglages de départ (voix, langue) sont posés quand même.
+    assert ["mbiling", "config", "set", "tts.edge.voice", "fr-FR-DeniseNeural"] in docker.commandes
+
+
+def test_le_reglage_des_extensions_et_le_plan_vont_dans_chaque_cellule(orch, tmp_path):
+    client, *_ = orch
+    import mbiling_yaml as yaml
+
+    def ext():
+        gere = yaml.safe_load((tmp_path / "cellules" / "org-test" / "gere" / "config.yaml").read_text(encoding="utf-8"))
+        return gere["mbiling"]["extensions"]
+
+    depart = client.get("/interne/reglages", headers=_entete()).json()["extensions"]
+    assert "depart" not in depart and depart["reglages_depart"]["tts.provider"] == "edge"
+    # Plan par défaut jamais réglé : extensions de départ du catalogue des droits, toutes permises.
+    assert ext()["depart"] == ["edge-tts", "stt-whisper", "ddgs", "documents-pdf"] and ext()["permises"] is None
+    rep = client.put("/interne/reglages", headers=_entete(), json={"extensions": {
+        "automatiques": ["youtube", "piper"], "bloquees": ["exa"],
+        "catalogue": [{"id": "piper", "libelle": "Voix hors ligne", "description": "", "gratuit": True}]}})
+    assert rep.status_code == 200, rep.text
+    assert rep.json()["extensions"]["reglages_depart"] == depart["reglages_depart"]  # complété
+    assert ext()["automatiques"] == sorted({"edge-tts", "stt-whisper", "ddgs", "documents-pdf", "youtube", "piper"})
+    assert ext()["bloquees"] == ["exa"] and ext()["catalogue"][0]["id"] == "piper"
+    assert "reglages_depart" not in ext()
+    # Plan qui ne permet que Piper en plus de ses extensions de départ : YouTube n'est plus automatique.
+    client.put("/interne/droits/org-test", headers=_entete(), json={
+        "plan": "solo", "droits": {"extensions_depart": "edge-tts", "extensions_permises": "piper exa"}})
+    assert ext()["depart"] == ["edge-tts"] and ext()["permises"] == ["edge-tts", "piper"]  # exa : bloquée partout
+    assert ext()["automatiques"] == ["edge-tts", "piper"]
+
+
+@pytest.mark.parametrize("extensions", [
+    {"automatiques": "edge-tts"}, {"bloquees": ["Exa"]}, {"automatiques": ["edge-tts"], "bloquees": ["edge-tts"]},
+    {"catalogue": [{"id": "piper", "libelle": "", "gratuit": True}]},
+    {"catalogue": [{"id": "piper", "libelle": "x", "gratuit": "oui"}]},
+    {"reglages_depart": {"voix": "x"}}, {"reglages_depart": {"tts.edge.voice": ["x"]}},
+])
+def test_un_reglage_d_extensions_invalide_est_refuse(orch, extensions):
+    client, *_ = orch
+    rep = client.put("/interne/reglages", headers=_entete(), json={"extensions": extensions})
+    assert rep.status_code == 400 and rep.json()["erreurs"]
+
+
+@pytest.mark.parametrize("valeur", ["Edge-TTS", "a b/c", ["x y"]])
+def test_une_liste_d_extensions_invalide_dans_un_plan_est_refusee(orch, valeur):
+    client, *_ = orch
+    rep = client.put("/interne/droits/toutes", headers=_entete(), json={"plan": "essai", "droits": {"extensions_depart": valeur}})
+    assert rep.status_code == 400

@@ -807,6 +807,10 @@ from mbiling_cli.web_routers import (
     delegation as _delegation_routes,
     webapp_access as _webapp_access_routes,
     ui_preferences as _ui_preferences_routes,
+    accueil as _accueil_routes,
+    extensions as _extensions_routes,
+    equipe as _equipe_routes,
+    projets as _projets_routes,
 )
 
 import mbiling_cli.web_routers.desktop_plugins as _desktop_plugin_routes
@@ -821,6 +825,9 @@ app.include_router(_desktop_plugin_routes.router, dependencies=[_Depends(_route_
 app.include_router(_git_routes.router)
 app.include_router(_local_models_routes.router)
 app.include_router(_status_routes.router)
+app.include_router(_accueil_routes.router)  # premiers pas d'un espace Mbiling (lot 2)
+app.include_router(_extensions_routes.router)  # extensions proposées avant d'être installées
+app.include_router(_equipe_routes.router)  # organigramme et fichiers des agents Mbiling
 app.include_router(_actions_routes.router)
 app.include_router(_audio_routes.router)
 app.include_router(_display_routes.router)
@@ -853,6 +860,7 @@ app.include_router(_shared_metrics_routes.router)
 app.include_router(_delegation_routes.router)
 app.include_router(_webapp_access_routes.router, dependencies=[_Depends(_route_on("web_access"))])
 app.include_router(_ui_preferences_routes.router, dependencies=[_Depends(_route_on("ui_preferences"))])
+app.include_router(_projets_routes.router)
 
 # Plugin API routes and the dashboard auth routes (/login, /auth/*, /api/auth/*)
 # mount before the SPA catch-all so /{full_path:path} doesn't swallow them. Auth

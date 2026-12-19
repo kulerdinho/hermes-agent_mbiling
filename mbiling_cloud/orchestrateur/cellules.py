@@ -102,6 +102,7 @@ class Parc:
         self._verrous: dict[str, threading.Lock] = {}
         self._en_cours: dict[str, threading.Thread] = {}
         self._erreurs: dict[str, str] = {}
+        self._extensions_en_cours: dict[str, threading.Thread] = {}
         self._activite: dict[str, float] = {}
         self._garde = threading.Lock()
 
@@ -190,10 +191,12 @@ class Parc:
                 self.docker.demarrer(org["conteneur"])
             self._attendre(org["conteneur"])
             if not org["prete"]:
-                self._installer(alias, org["conteneur"])
+                extensions = self._installer(alias, org["conteneur"])
                 self.docker.redemarrer(org["conteneur"])  # relit ses .env
                 self._attendre(org["conteneur"])
                 self.stockage.marquer(alias, prete=1)
+                if extensions:
+                    self._extensions_en_fond(alias, org["conteneur"], extensions)
             self.noter_activite(alias)
         except Exception as erreur:  # noqa: BLE001 — l'erreur est montrée dans Management
             journal.exception("cellule %s : démarrage impossible", alias)
@@ -401,7 +404,7 @@ class Parc:
             lignes = [l for l in lignes if l.split("=", 1)[0] not in secrets_] + [f"{k}={v}" for k, v in secrets_.items()]
             self._ecrire(fichier, "\n".join(lignes) + "\n", 0o600)
 
-    def _installer(self, alias: str, conteneur: str) -> None:
+    def _installer(self, alias: str, conteneur: str) -> list[str]:
         """Premier démarrage, comme installer.sh : agents de départ (réglage « agents_depart » de
         Management, vide par défaut), secrets, thème et langue, puis la passerelle si
         « demarrer_passerelle » (sans elle, messageries et tâches planifiées restent en pause)."""
@@ -424,11 +427,47 @@ class Parc:
                 self._exiger(conteneur, ["mbiling", *option, "config", "set", reglage, valeur], **moteur)
         if self.config.env_communs.get("MBILING_DASHBOARD_OIDC_ISSUER"):
             self._exiger(conteneur, ["mbiling", "config", "set", "dashboard.oauth.idp_hint.param", "kc_idp_hint"], **moteur)
+        self._reglages_depart(conteneur, [""] + agents, (r.get("extensions") or {}).get("reglages_depart") or {}, moteur)
         if r.get("demarrer_passerelle", True):
             # L'état voulu (« running ») est gardé dans les données : la passerelle repart aux réveils.
             for profil in [""] + agents:
                 option = ["-p", profil] if profil else []
                 self._exiger(conteneur, ["mbiling", *option, "gateway", "start"], **moteur)
+        return [str(e) for e in (self.imposes(alias).get("mbiling.extensions") or {}).get("depart") or []]
+
+    def _reglages_depart(self, conteneur: str, profils: list[str], reglages: dict[str, Any],
+                         moteur: dict[str, Any]) -> None:
+        """Réglages de départ (voix, langue de la dictée… : Management → Cellules → Extensions)."""
+        for cle, valeur in reglages.items():
+            texte = ("true" if valeur else "false") if isinstance(valeur, bool) else str(valeur)
+            for profil in profils:
+                option = ["-p", profil] if profil else []
+                self._exiger(conteneur, ["mbiling", *option, "config", "set", str(cle), texte], **moteur)
+
+    def _extensions_en_fond(self, alias: str, conteneur: str, depart: list[str]) -> None:
+        """Extensions de départ du plan (écran Plans) : installées APRÈS l'ouverture de l'espace. Les
+        installer avant faisait attendre le nouveau compte plusieurs minutes devant « Votre espace
+        démarre… ». La cellule redémarre seule ses services quand l'installation est finie. Un échec
+        ne bloque rien : l'extension s'installera le jour où une fonction en aura besoin."""
+        fil = threading.Thread(target=self._installer_extensions, args=(conteneur, depart),
+                               name=f"extensions-{alias}", daemon=True)
+        self._extensions_en_cours[alias] = fil
+        fil.start()
+
+    def attendre_extensions(self, alias: str, limite: float | None = None) -> None:
+        fil = self._extensions_en_cours.get(alias)
+        if fil is not None:
+            fil.join(limite)
+
+    def _installer_extensions(self, conteneur: str, depart: list[str]) -> None:
+        commande = ["mbiling", "pm", "install"] + [morceau for e in depart for morceau in ("--extra", e)]
+        try:
+            code, sortie = self.docker.executer(conteneur, commande, utilisateur="mbiling", env=["HOME=/opt/data"])
+        except Exception:  # noqa: BLE001 — délai dépassé, Docker indisponible : l'espace reste utilisable
+            journal.exception("%s : extensions de départ non installées", conteneur)
+            return
+        if code != 0:
+            journal.warning("%s : extensions de départ non installées (%s) : %s", conteneur, code, sortie.strip()[-300:])
 
     def _exiger(self, conteneur: str, commande: list[str], *, utilisateur: str, env: list[str]) -> None:
         code, sortie = self.docker.executer(conteneur, commande, utilisateur=utilisateur, env=env)

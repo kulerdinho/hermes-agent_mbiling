@@ -70,7 +70,10 @@
   "site_defauts": {
     "lien_connexion": "/auth/login?provider=self-hosted",
     "lien_commencer": "",
-    "windows_systeme": "Windows 10 ou 11, 64 bits"
+    "windows_systeme": "Windows 10 ou 11, 64 bits",
+    "mac_systeme": "macOS 13 ou plus récent, puce Apple ou Intel",
+    "linux_systeme": "Ubuntu, Debian, Fedora… 64 bits",
+    "android_systeme": "Android 7 ou plus récent"
   },
   "taches_secondes": 60,
   "securite_defauts": {

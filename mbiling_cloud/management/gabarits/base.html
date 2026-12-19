@@ -21,7 +21,7 @@
       {% if session.peut("comptes.voir") %}{{ onglet("comptes", "Comptes", ["comptes", "compte"]) }}{% endif %}
       {% if session.peut("email.voir") %}{{ onglet("email", "Emails", ["email"]) }}{% endif %}
       {% if session.peut("email.voir") %}{{ onglet("textes", "Textes", ["textes"]) }}{% endif %}
-      {% if session.peut("cellules.voir") %}{{ onglet("cellules", "Cellules", ["cellules", "imposes"]) }}{% endif %}
+      {% if session.peut("cellules.voir") %}{{ onglet("cellules", "Cellules", ["cellules", "imposes", "premiers_pas"]) }}{% endif %}
       {% if session.peut("plans.voir") %}{{ onglet("plans", "Plans", ["plans"]) }}{% endif %}
       {% if session.peut("abonnements.voir") %}{{ onglet("abonnements", "Abonnements", ["abonnements"]) }}{% endif %}
       {% if session.peut("registre.voir") %}{{ onglet("registre", "Registre", ["registre"]) }}{% endif %}

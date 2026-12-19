@@ -344,6 +344,46 @@ def test_login_non_interactive_provider_returns_404_not_500(gated_app):
     assert "stub" in names
 
 
+def test_logout_does_not_wait_for_the_idp(gated_app, monkeypatch):
+    """Sign-out answers at once; the slow IDP session close runs in the background."""
+    import threading
+    import time as _time
+
+    from mbiling_cli.dashboard_auth import list_providers
+
+    _complete_stub_login(gated_app)
+    lache = threading.Event()
+    monkeypatch.setattr(list_providers()[0], "revoke_session", lambda *, refresh_token: lache.wait(5))
+    debut = _time.monotonic()
+    out = gated_app.post("/auth/logout", follow_redirects=False)
+    duree = _time.monotonic() - debut
+    lache.set()
+    assert out.status_code == 302
+    assert duree < 2, duree
+
+
+def test_callback_without_pkce_cookie_goes_on_gracefully(gated_app):
+    """Sign-in finished in another tab (e-mail verification link): the first tab comes back with
+    no PKCE cookie and ``authentication_expired``. No raw JSON error: the whole tab moves on."""
+    out = gated_app.get("/auth/callback?error=temporarily_unavailable&error_description=authentication_expired"
+                        "&state=x", follow_redirects=False)
+    assert out.status_code == 200
+    assert "Missing PKCE" not in out.text
+    assert "window.top.location.replace(\"/login\")" in out.text
+
+    _complete_stub_login(gated_app)
+    out = gated_app.get("/auth/callback?error=temporarily_unavailable&state=x", follow_redirects=False)
+    assert "window.top.location.replace(\"/\")" in out.text
+
+
+def test_callback_idp_error_goes_on_gracefully(gated_app):
+    r1 = gated_app.get("/auth/login?provider=stub", follow_redirects=False)
+    state = r1.headers["location"].split("state=")[1]
+    out = gated_app.get(f"/auth/callback?error=temporarily_unavailable&state={state}", follow_redirects=False)
+    assert out.status_code == 200
+    assert "OAuth error" not in out.text
+
+
 def test_callback_invalid_code_returns_400(gated_app):
     r1 = gated_app.get("/auth/login?provider=stub", follow_redirects=False)
     state = r1.headers["location"].split("state=")[1]
@@ -605,4 +645,8 @@ def test_logout_calls_the_idp_off_the_event_loop(gated_app, monkeypatch):
     out = gated_app.post("/auth/logout", follow_redirects=False)
 
     assert out.status_code == 302, out.text
+    import time as _time
+    fin = _time.monotonic() + 5
+    while not appels and _time.monotonic() < fin:  # runs in the background: the user does not wait
+        _time.sleep(0.02)
     assert appels and set(appels) == {"hors de la boucle"}, appels

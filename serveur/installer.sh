@@ -61,6 +61,14 @@ ghcr.io/*)
 	;;
 esac
 
+# Navigateur du nuage (mode hybride de l'écran) : le mandataire Docker de l'orchestrateur n'ouvre pas
+# les images, on télécharge donc ici celle des réglages de départ (Management → Cellules peut la changer :
+# relancer alors installer.sh pour la télécharger).
+image_navigateur="$(sed -n 's/.*"image": *"\([^"]*\)".*/\1/p' "$dossier/../mbiling_cloud/orchestrateur/defauts.json" | head -1)"
+if [ -n "$image_navigateur" ]; then
+	sudo docker pull -q "$image_navigateur" >/dev/null || echo "Image du navigateur du nuage non téléchargée : $image_navigateur" >&2
+fi
+
 # Empreinte du mot de passe, calculée par le moteur lui-même (scrypt), recalculée à chaque
 # installation pour suivre un changement de mot de passe. Entre apostrophes : elle contient des $.
 empreinte_mdp="$(printf '%s' "$MBILING_CONNEXION_MOT_DE_PASSE" | sudo docker run --rm -i -w /opt/mbiling \

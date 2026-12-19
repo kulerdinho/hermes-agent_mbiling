@@ -3,11 +3,14 @@ applique aux cellules). Le catalogue des droits est un fichier de données : ``c
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
 _OUI = {"oui", "true", "1", "on"}
 _NON = {"non", "false", "0", "off"}
+_ID_LISTE = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
+_AUCUNE = {"aucune", "aucun", "rien"}
 
 
 def charger_catalogue(chemin: Path | None = None) -> list[dict[str, Any]]:
@@ -22,6 +25,8 @@ def normaliser(entree: dict[str, Any], valeur: Any) -> Any:
         return entree["defaut"]
     if valeur is None or (isinstance(valeur, str) and not valeur.strip()):
         return False if entree["type"] == "interrupteur" else None
+    if entree["type"] == "liste":
+        return _liste(entree, valeur)
     if entree["type"] == "interrupteur":
         if isinstance(valeur, bool):
             return valeur
@@ -37,6 +42,18 @@ def normaliser(entree: dict[str, Any], valeur: Any) -> Any:
         raise ValueError(f"« {entree['libelle']} » doit être un nombre entre {entree.get('min')} et {entree.get('max')} "
                          "(vide : illimité).")
     return nombre
+
+
+def _liste(entree: dict[str, Any], valeur: Any) -> list[str]:
+    """Identifiants séparés par des espaces ou des virgules ; « aucune » : liste vide."""
+    morceaux = valeur if isinstance(valeur, list) else str(valeur).replace(",", " ").split()
+    if [m for m in morceaux if str(m).lower() in _AUCUNE] == list(morceaux):
+        return []
+    ids = list(dict.fromkeys(str(m).strip() for m in morceaux))
+    if len(ids) > 60 or not all(_ID_LISTE.fullmatch(i) for i in ids):
+        raise ValueError(f"« {entree['libelle']} » : identifiants (minuscules, chiffres, -) séparés par des espaces, "
+                         "60 au plus (« aucune » : liste vide).")
+    return ids
 
 
 def verifier(catalogue: list[dict[str, Any]], valeurs: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:

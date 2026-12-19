@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { useProfileScope } from "@/contexts/useProfileScope";
 import {
   AlignLeft,
@@ -46,6 +46,10 @@ import { useI18n } from "@/i18n";
 import { usePageHeader } from "@/contexts/usePageHeader";
 import { cn, themedBody } from "@/lib/utils";
 import { errorMessage } from "@/lib/api-error";
+import { PhotoAgent } from "@/components/mbiling/PhotoAgent";
+import { NouvelAgent } from "@/components/mbiling/NouvelAgent";
+import { Organigramme } from "@/components/mbiling/Organigramme";
+import { equipeApi, type Equipe } from "@/lib/equipe";
 
 // Mirrors mbiling_cli/profiles.py::_PROFILE_ID_RE so we can reject obviously
 // invalid names (uppercase, spaces, …) before round-tripping a doomed POST.
@@ -97,6 +101,7 @@ function ProfileActionsMenu({
   onCopyCommand,
   onDelete,
   onEditDescription,
+  onEditFiche,
   onEditModel,
   onEditSoul,
   onManageSkills,
@@ -160,6 +165,16 @@ function ProfileActionsMenu({
               {labels.setActive}
             </button>
           )}
+
+          <button
+            type="button"
+            role="menuitem"
+            className={itemClass}
+            onClick={run(onEditFiche)}
+          >
+            <Pencil className="h-4 w-4" />
+            Modifier l'agent (nom, rôle, instructions)
+          </button>
 
           <button
             type="button"
@@ -394,18 +409,93 @@ export default function ProfilesPage() {
       });
   }, [modelChoices]);
 
+  // A list that did not load is not an empty list: while the space restarts (update, memory
+  // limit reached…) the call fails for a few seconds. Retry on its own and say so, instead of
+  // showing « Aucun agent ».
+  const [echecChargement, setEchecChargement] = useState<string | null>(null);
+
+  // « Modifier l'agent » ouvre la page de l'agent. `?modifier=<agent>` (ancien lien du rappel) y mène aussi.
+  const [parametres, setParametres] = useSearchParams();
+  const ouvrirFiche = useCallback(
+    (nom: string) => navigate(`/profiles/${encodeURIComponent(nom)}?onglet=qui`),
+    [navigate],
+  );
+  useEffect(() => {
+    const demande = parametres.get("modifier");
+    if (!demande) return;
+    const suite = new URLSearchParams(parametres);
+    suite.delete("modifier");
+    setParametres(suite, { replace: true });
+    ouvrirFiche(demande);
+  }, [parametres, setParametres, ouvrirFiche]);
+
+  // Organigramme (par défaut, même avec un seul agent : on y voit les agents proposés et « + ») ou
+  // liste ; le choix est retenu dans ce navigateur.
+  const [equipe, setEquipe] = useState<Equipe | null>(null);
+  const [vueChoisie, setVueChoisie] = useState<"orga" | "liste" | null>(() => {
+    try {
+      const v = window.localStorage.getItem("mbiling.agents.vue");
+      return v === "orga" || v === "liste" ? v : null;
+    } catch {
+      return null;
+    }
+  });
+  const choisirVue = (v: "orga" | "liste") => {
+    setVueChoisie(v);
+    try {
+      window.localStorage.setItem("mbiling.agents.vue", v);
+    } catch {
+      /* stockage indisponible : le choix vaut pour cette visite */
+    }
+  };
+  const [ajout, setAjout] = useState<{ responsable: string; nom?: string; role?: string } | null>(null);
+  const chargerEquipe = useCallback(() => {
+    equipeApi
+      .equipe()
+      .then(setEquipe)
+      .catch(() => setEquipe(null));
+  }, []);
+  useEffect(() => chargerEquipe(), [chargerEquipe]);
+  // `?ajouter=<agent>` (bouton « Ajouter dans son équipe » de la page d'un agent).
+  useEffect(() => {
+    const responsable = parametres.get("ajouter");
+    if (!responsable) return;
+    const suite = new URLSearchParams(parametres);
+    suite.delete("ajouter");
+    setParametres(suite, { replace: true });
+    setAjout({ responsable });
+  }, [parametres, setParametres]);
+
+  const essaisRef = useRef(0);
+  const minuteurRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const load = useCallback(() => {
+    if (minuteurRef.current) clearTimeout(minuteurRef.current);
+    minuteurRef.current = null;
+    chargerEquipe();
     Promise.all([api.getProfiles(), api.getActiveProfile().catch(() => null)])
       .then(([res, active]) => {
+        essaisRef.current = 0;
+        setEchecChargement(null);
         setProfiles(res.profiles);
         setActiveInfo(active);
       })
-      .catch((e) => showToast(`${t.status.error} : ${errorMessage(e)}`, "error"))
+      .catch((e) => {
+        essaisRef.current += 1;
+        setEchecChargement(errorMessage(e));
+        if (essaisRef.current <= 6) {
+          minuteurRef.current = setTimeout(load, Math.min(2000 * essaisRef.current, 10000));
+        } else {
+          showToast(`${t.status.error} : ${errorMessage(e)}`, "error");
+        }
+      })
       .finally(() => setLoading(false));
-  }, [showToast, t.status.error]);
+  }, [showToast, t.status.error, chargerEquipe]);
 
   useEffect(() => {
     load();
+    return () => {
+      if (minuteurRef.current) clearTimeout(minuteurRef.current);
+    };
   }, [load]);
 
   // Lazily load the model picker the first time the create modal opens.
@@ -773,6 +863,8 @@ export default function ProfilesPage() {
 
   const cloning = cloneFrom !== null;
 
+  const vue = vueChoisie ?? "orga";
+
   if (loading) {
     return (
       <div
@@ -1005,6 +1097,20 @@ export default function ProfilesPage() {
         </Card>
       )}
 
+      {ajout && (
+        <NouvelAgent
+          responsable={ajout.responsable}
+          nomResponsable={equipe?.agents.find((x) => x.agent === ajout.responsable)?.nom ?? ajout.responsable}
+          nomPropose={ajout.nom}
+          rolePropose={ajout.role}
+          fermer={() => setAjout(null)}
+          cree={(nom) => {
+            setAjout(null);
+            navigate(`/profiles/${encodeURIComponent(nom)}?onglet=qui`);
+          }}
+        />
+      )}
+
       {/* List */}
       <div className="flex flex-col gap-3">
         <H2
@@ -1013,9 +1119,52 @@ export default function ProfilesPage() {
         >
           <Users className="h-4 w-4" />
           {t.profiles.allProfiles} ({profiles.length})
+          {equipe && (
+            <span className="eq ml-auto">
+              <span className="eq-bascule" role="group" aria-label="Affichage des agents">
+                <button type="button" aria-pressed={vue === "orga"} onClick={() => choisirVue("orga")}>
+                  Organigramme
+                </button>
+                <button type="button" aria-pressed={vue === "liste"} onClick={() => choisirVue("liste")}>
+                  Liste
+                </button>
+              </span>
+            </span>
+          )}
         </H2>
 
-        {profiles.length === 0 && (
+        {vue === "orga" && equipe && (
+          <Organigramme
+            equipe={equipe}
+            profils={profiles}
+            ouvrir={(nom) => navigate(`/profiles/${encodeURIComponent(nom)}`)}
+            ajouter={(responsable) => setAjout({ responsable })}
+            proposer={(nom, role) => setAjout({ responsable: equipe.principal, nom, role })}
+          />
+        )}
+
+        {profiles.length === 0 && echecChargement && (
+          <Card>
+            <CardContent className="flex flex-col items-center gap-3 py-10 text-center text-sm text-muted-foreground">
+              <Users className="h-6 w-6 text-[var(--mb-accent-text)]" />
+              <span>
+                Vos agents n'ont pas pu être chargés : votre espace redémarre peut-être.
+                {essaisRef.current <= 6 ? " Nouvel essai dans un instant…" : ""}
+              </span>
+              <Button
+                size="sm"
+                onClick={() => {
+                  essaisRef.current = 0;
+                  load();
+                }}
+              >
+                Réessayer
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+
+        {profiles.length === 0 && !echecChargement && (
           <Card>
             <CardContent className="flex flex-col items-center gap-3 py-10 text-center text-sm text-muted-foreground">
               <Users className="h-6 w-6 text-[var(--mb-accent-text)]" />
@@ -1030,7 +1179,7 @@ export default function ProfilesPage() {
           </Card>
         )}
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className={cn("grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3", vue === "orga" && equipe && "hidden")}>
           {profiles.map((p) => {
             const isRenaming = renamingFrom === p.name;
             const isEditingSoul = editingSoulFor === p.name;
@@ -1095,6 +1244,22 @@ export default function ProfilesPage() {
                     </div>
                   ) : (
                     <>
+                      <div className="flex items-center justify-between gap-2">
+                        <PhotoAgent
+                          agent={p.name}
+                          nom={p.display_name?.trim() || p.name}
+                          photo={!!p.photo}
+                          taille={40}
+                          modifiable
+                          change={(photo) =>
+                            setProfiles((prev) => prev.map((x) => (x.name === p.name ? { ...x, photo } : x)))
+                          }
+                        />
+                        <Button size="sm" ghost className="gap-1.5" onClick={() => ouvrirFiche(p.name)}>
+                          <Pencil className="h-3.5 w-3.5" />
+                          Modifier l'agent
+                        </Button>
+                      </div>
                       <div className="flex items-start gap-2">
                         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
                           <span className="font-medium text-sm truncate">
@@ -1155,6 +1320,7 @@ export default function ProfilesPage() {
                           onEditDescription={() => openDescEditor(p)}
                           onEditModel={() => openModelEditor(p)}
                           onEditSoul={() => openSoulEditor(p.name)}
+                          onEditFiche={() => ouvrirFiche(p.name)}
                           onManageSkills={() =>
                             navigate(
                               `/skills?profile=${encodeURIComponent(p.name)}`,
@@ -1422,6 +1588,7 @@ interface ProfileActionsMenuProps {
   onEditDescription: () => void;
   onEditModel: () => void;
   onEditSoul: () => void;
+  onEditFiche: () => void;
   onManageSkills: () => void;
   onRename: () => void;
   onSetActive: () => void;

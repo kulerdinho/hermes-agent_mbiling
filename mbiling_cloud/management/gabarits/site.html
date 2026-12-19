@@ -4,7 +4,8 @@
 <h1>Site public</h1>
 <p class="aide">Le site public (accueil, Tarifs, Télécharger) lit ici ses liens et son contact. Les offres affichées sont les
 plans marqués « Visible sur le site » dans l'écran <a href="{{ P }}/plans">Plans</a>, avec leur prix et leur présentation.
-Un champ vide fait disparaître ce qu'il alimente (le bouton de téléchargement devient « Bientôt disponible »).</p>
+Un champ vide fait disparaître ce qu'il alimente (le bouton de téléchargement devient « Bientôt disponible »).
+Un fichier mis sur le serveur dans le dossier <code>telechargements</code> se donne avec un lien <code>/telechargements/nom-du-fichier</code>.</p>
 
 <ul class="aide">
   <li>Offres visibles aujourd'hui : {% if plans_visibles %}{{ plans_visibles | join(", ") }}{% else %}<strong>aucune</strong> (le site annonce « Les offres arrivent très bientôt »){% endif %}.</li>
@@ -15,6 +16,7 @@ Un champ vide fait disparaître ce qu'il alimente (le bouton de téléchargement
 <form method="post" action="{{ P }}/site" class="formulaire">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
   {% for cle, (libelle, longueur, sorte) in champs.items() %}
+  {% if cle in titres_plateformes %}<h2>Télécharger — {{ titres_plateformes[cle] }}</h2>{% endif %}
   <label>{{ libelle }}
     {% if sorte == "reseaux" %}
     <textarea name="{{ cle }}" rows="4" maxlength="{{ longueur }}" placeholder="LinkedIn | https://www.linkedin.com/company/…" {% if not modifiable %}disabled{% endif %}>{{ valeurs[cle] }}</textarea>

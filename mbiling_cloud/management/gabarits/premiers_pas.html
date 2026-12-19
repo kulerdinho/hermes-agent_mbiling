@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block titre %}Premiers pas{% endblock %}
+{% block contenu %}
+<p><a href="{{ P }}/cellules">← Cellules</a></p>
+<h1>Premiers pas des nouveaux espaces</h1>
+<p class="aide">Ce que voit un utilisateur à la première connexion à un espace neuf, avant le tableau de bord : le nom de
+son organisation, son agent principal, le cerveau de cet agent, puis un court entretien avec lui. Un espace déjà utilisé
+ne le voit pas. Les changements s'appliquent tout de suite à tous les espaces. Dans les textes : <code>{organisation}</code>,
+<code>{agent}</code>, <code>{role}</code>, <code>{utilisateur}</code>, <code>{questions}</code>.</p>
+{% set modifiable = session.peut("cellules.modifier") %}
+{% set libelles_textes = {
+  "organisation_titre": "Étape 1 — titre", "organisation_aide": "Étape 1 — explication",
+  "agent_titre": "Étape 2 — titre", "agent_aide": "Étape 2 — explication",
+  "cerveau_titre": "Étape 3 — titre", "cerveau_aide": "Étape 3 — explication",
+  "mbiling_libelle": "Étape 3 — nom de l'IA Mbiling", "mbiling_aide": "Étape 3 — ligne sous l'IA Mbiling",
+  "entretien_titre": "Étape 4 — titre", "entretien_aide": "Étape 4 — explication",
+  "mise_en_place": "Mise en place — phrase sous la tête qui réfléchit", "pret": "Mise en place — bouton final",
+  "passer": "Lien pour passer",
+  "rappel_titre": "Rappel après l'accueil — titre", "rappel_texte": "Rappel après l'accueil — message",
+  "rappel_bouton": "Rappel après l'accueil — bouton"} %}
+{% set noms_fournisseurs = {"openai": "OpenAI GPT", "anthropic": "Claude (Anthropic)", "qwen": "Qwen (Alibaba Cloud)", "deepseek": "DeepSeek"} %}
+{% set noms_modes = {"abonnement": "abonnement", "api": "clé API"} %}
+<form method="post" action="{{ P }}/premiers-pas" class="formulaire">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <label class="case">
+    <input type="checkbox" name="actif" value="oui" {% if accueil.actif %}checked{% endif %} {% if not modifiable %}disabled{% endif %}>
+    Proposer les premiers pas aux nouveaux espaces
+  </label>
+
+  <h2 class="section">Textes</h2>
+  {% for cle, valeur in accueil.textes.items() %}
+  <label>{{ libelles_textes.get(cle, cle) }}
+    <input name="t:{{ cle }}" value="{{ valeur }}" required maxlength="300" {% if not modifiable %}disabled{% endif %}>
+  </label>
+  {% endfor %}
+
+  <h2 class="section">Agent principal proposé</h2>
+  <label>Nom
+    <input name="agent_nom" value="{{ accueil.agent.nom }}" required maxlength="64" {% if not modifiable %}disabled{% endif %}>
+  </label>
+  <label>Rôle de départ
+    <input name="agent_role" value="{{ accueil.agent.role }}" required maxlength="120" {% if not modifiable %}disabled{% endif %}>
+  </label>
+  <label>Rôles proposés (un par ligne)
+    <textarea name="agent_roles" rows="6" {% if not modifiable %}disabled{% endif %}>{{ accueil.agent.roles | join("\n") }}</textarea>
+    <span class="aide">L'utilisateur peut aussi écrire un autre rôle.</span>
+  </label>
+  <label>Instructions de départ
+    <textarea name="agent_instructions" rows="4" maxlength="4000" {% if not modifiable %}disabled{% endif %}>{{ accueil.agent.instructions }}</textarea>
+  </label>
+
+  <h2 class="section">Cerveau</h2>
+  <label>Modèles de l'IA Mbiling (un par ligne : identifiant | libellé | description)
+    <textarea name="modeles_mbiling" rows="4" placeholder="vide : un seul choix, le modèle actuel de l'espace" {% if not modifiable %}disabled{% endif %}>{% for m in accueil.modeles_mbiling %}{{ m.id }} | {{ m.libelle }}{% if m.description %} | {{ m.description }}{% endif %}
+{% endfor %}</textarea>
+    <span class="aide">Identifiants des modèles servis par l'IA de Mbiling (même adresse et même clé que l'IA d'essai des cellules).</span>
+  </label>
+  <fieldset>
+    <legend>Fournisseurs proposés et façons de se connecter</legend>
+    {% for ident, modes in possibles.items() %}
+    <p>{{ noms_fournisseurs.get(ident, ident) }} :
+      {% for m in modes %}
+      <label class="case" style="display:inline-flex;margin-right:14px">
+        <input type="checkbox" name="f:{{ ident }}:{{ m }}" value="oui" {% if m in actifs.get(ident, []) %}checked{% endif %} {% if not modifiable %}disabled{% endif %}>
+        {{ noms_modes.get(m, m) }}
+      </label>
+      {% endfor %}
+    </p>
+    {% endfor %}
+    <span class="aide">Seuls les modes que le moteur sait connecter depuis le navigateur sont proposés (les abonnements Claude et Qwen se connectent depuis un terminal).</span>
+  </fieldset>
+  <label class="case">
+    <input type="checkbox" name="autre_api" value="oui" {% if accueil.autre_api %}checked{% endif %} {% if not modifiable %}disabled{% endif %}>
+    Proposer « Autre API » (tout service compatible avec l'API d'OpenAI)
+  </label>
+
+  <h2 class="section">Entretien avec l'agent</h2>
+  <label>Nombre de questions, au plus
+    <input name="questions" inputmode="numeric" required value="{{ accueil.entretien.questions }}" {% if not modifiable %}disabled{% endif %}>
+  </label>
+  <label>Consigne donnée à l'agent (invisible pour l'utilisateur)
+    <textarea name="consigne" rows="10" required maxlength="6000" {% if not modifiable %}disabled{% endif %}>{{ accueil.entretien.consigne }}</textarea>
+    <span class="aide">Elle doit demander à l'agent de finir par un bloc <code>```mission</code> contenant l'objet JSON
+      <code>{"mission", "taches": [{"titre"}], "agents": [{"nom", "role"}]}</code> : c'est ce qui déclenche la mise en place.</span>
+  </label>
+  <label class="case">
+    <input type="checkbox" name="creer_taches" value="oui" {% if accueil.mise_en_place.creer_taches %}checked{% endif %} {% if not modifiable %}disabled{% endif %}>
+    Créer les premières tâches proposées par l'agent (en attente, rien ne se lance sans l'utilisateur)
+  </label>
+
+  <h2 class="section">Après l'accueil</h2>
+  <label class="case">
+    <input type="checkbox" name="rappel_agent" value="oui" {% if accueil.rappel_agent.actif %}checked{% endif %} {% if not modifiable %}disabled{% endif %}>
+    Sur le tableau de bord, faire clignoter un rappel invitant à compléter l'agent principal, jusqu'à ce que
+    l'utilisateur ouvre sa fiche (textes « Rappel après l'accueil » ci-dessus)
+  </label>
+
+  {% set fa = accueil.fichiers_agent or {} %}
+  <h2 class="section">Fichiers des agents</h2>
+  <p class="aide">Chaque agent reçoit ces fichiers, pré-remplis, à sa création (et au démarrage de l'espace pour
+    les agents qui ne les ont pas encore). Un fichier déjà écrit n'est jamais remplacé. Variables :
+    <code>{agent}</code>, <code>{role}</code>, <code>{organisation}</code>, <code>{responsable}</code>,
+    <code>{mission}</code>. Un modèle vide ne crée pas le fichier.</p>
+  {% for groupe, titre in [("principal", "Agent principal"), ("membre", "Membre de l'équipe")] %}
+  <fieldset>
+    <legend>{{ titre }}</legend>
+    {% for cle, libelle in fichiers[groupe] %}
+    <label>{{ libelle }}
+      <textarea name="fa:{{ groupe }}:{{ cle }}" rows="5" maxlength="8000" {% if not modifiable %}disabled{% endif %}>{{ (fa.get(groupe) or {}).get(cle, "") }}</textarea>
+    </label>
+    {% endfor %}
+  </fieldset>
+  {% endfor %}
+  <fieldset>
+    <legend>Routines</legend>
+    <label class="case">
+      <input type="checkbox" name="fa:routine_active" value="oui" {% if fa.routine_active %}checked{% endif %} {% if not modifiable %}disabled{% endif %}>
+      Routine régulière (HEARTBEAT.md) activée par défaut pour un nouvel agent
+    </label>
+    <label>Fréquence par défaut
+      <input name="fa:routine_frequence" required value="{{ fa.routine_frequence }}" {% if not modifiable %}disabled{% endif %}>
+      <span class="aide">« every 30m », « every 1h » ou une expression cron (« 0 9 * * * » = chaque jour à 9 h).</span>
+    </label>
+    <label>Fréquences proposées à l'utilisateur, une par ligne : « programme | libellé »
+      <textarea name="fa:frequences" rows="6" {% if not modifiable %}disabled{% endif %}>{% for f in fa.frequences or [] %}{{ f.programme }} | {{ f.libelle }}
+{% endfor %}</textarea>
+    </label>
+    <label class="case">
+      <input type="checkbox" name="fa:demarrage_actif" value="oui" {% if fa.demarrage_actif %}checked{% endif %} {% if not modifiable %}disabled{% endif %}>
+      « Au démarrage de l'espace » (BOOT.md) activé par défaut
+    </label>
+    <label>Consigne de la routine régulière (avec <code>{contenu}</code> = le fichier de l'agent)
+      <textarea name="fa:consigne_routine" rows="4" maxlength="2000" {% if not modifiable %}disabled{% endif %}>{{ fa.consigne_routine }}</textarea>
+      <span class="aide">Si l'agent répond <code>[SILENT]</code>, rien n'est envoyé.</span>
+    </label>
+    <label>Consigne « au démarrage » (avec <code>{contenu}</code>)
+      <textarea name="fa:consigne_demarrage" rows="4" maxlength="2000" {% if not modifiable %}disabled{% endif %}>{{ fa.consigne_demarrage }}</textarea>
+    </label>
+  </fieldset>
+  {% if modifiable %}<button type="submit">Enregistrer</button>{% endif %}
+</form>
+{% endblock %}

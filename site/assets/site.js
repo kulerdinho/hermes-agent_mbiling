@@ -209,6 +209,58 @@
     }
   }
 
+  /* ---------- Page Télécharger (liens réglés dans Management → Site public) ---------- */
+  // Système de l'appareil qui visite la page : une des cartes [data-plateforme].
+  function systemeVisiteur() {
+    const ua = navigator.userAgent || "";
+    const plateforme = navigator.userAgentData?.platform || navigator.platform || "";
+    if (/Android/i.test(ua)) return "android";
+    if (/iPhone|iPad|iPod/i.test(ua) || (/Mac/i.test(plateforme) && navigator.maxTouchPoints > 1)) return "iphone";
+    if (/Mac/i.test(plateforme) || /Macintosh/i.test(ua)) return "mac";
+    if (/Linux|X11|CrOS/i.test(plateforme + ua)) return "linux";
+    return "windows";
+  }
+
+  // La grande carte reprend la carte du système du visiteur (titre, texte, boutons, détails).
+  function preparerRecommande() {
+    const carte = document.querySelector("[data-recommande]");
+    const cle = systemeVisiteur();
+    const source = document.querySelector(`[data-plateforme="${cle}"]`);
+    if (!carte || !source) return;
+    const { nom, titre, texte, icone } = source.dataset;
+    carte.querySelector("[data-r-titre]").textContent = titre;
+    carte.querySelector("[data-r-texte]").textContent = texte;
+    carte.querySelector("[data-r-icone]")?.setAttribute("href", `/site/assets/icones.svg#${icone}`);
+    carte.querySelector("[data-r-detecte]").hidden = false;
+    carte.querySelectorAll("[data-r-info]").forEach((el) => { el.dataset.info = `${cle}_${el.dataset.rInfo}`; el.textContent = el.dataset.rInfo === "note" ? "" : "—"; });
+    const boutons = carte.querySelector("[data-r-boutons]");
+    const liens = [...source.querySelectorAll("[data-telecharger]")];
+    boutons.replaceChildren(...liens.map((a, rang) => {
+      const copie = a.cloneNode(true);
+      copie.className = `bouton ${rang === 0 ? "bouton-or" : "bouton-ligne"} bouton-grand`;
+      const libelle = copie.querySelector("span");
+      // Un seul fichier : « Télécharger pour Mac » ; plusieurs : « Télécharger pour Mac — Puce Apple (.dmg) ».
+      if (rang === 0) libelle.textContent = liens.length > 1 ? `Télécharger pour ${nom} — ${libelle.textContent}` : `Télécharger pour ${nom}`;
+      return copie;
+    }));
+  }
+
+  function remplirTelechargements(site) {
+    // Un lien vide : « Bientôt disponible » (ou bouton caché s'il est facultatif, ex. le .deb).
+    document.querySelectorAll("[data-telecharger]").forEach((a) => {
+      const lien = site[a.dataset.telecharger];
+      if (lien) { a.href = lien; a.removeAttribute("aria-disabled"); a.hidden = false; return; }
+      if (a.hasAttribute("data-facultatif")) { a.hidden = true; return; }
+      a.setAttribute("aria-disabled", "true");
+      a.querySelector("span")?.replaceChildren(a.dataset.bientotTexte || "Bientôt disponible");
+    });
+    document.querySelectorAll("[data-info]").forEach((el) => { const v = site[el.dataset.info]; if (v) el.textContent = v; });
+    document.querySelectorAll("[data-plateforme]").forEach((carte) => {
+      const bientot = carte.querySelector("[data-bientot]");
+      if (bientot) bientot.hidden = Boolean(site[`${carte.dataset.plateforme}_url`]);
+    });
+  }
+
   function remplirSite(site) {
     if (!site) return;
     // Bouton principal : « Créer un compte » quand l'inscription est ouverte, sinon « Se connecter ».
@@ -220,13 +272,7 @@
     document.querySelectorAll("[data-contact]").forEach((a) => {
       if (site.contact_email) { a.href = `mailto:${site.contact_email}`; a.hidden = false; if (a.dataset.contact === "texte") a.textContent = site.contact_email; }
     });
-    // Téléchargement de Mbiling Desktop pour Windows.
-    document.querySelectorAll("[data-telecharger-windows]").forEach((a) => {
-      if (site.windows_url) { a.href = site.windows_url; a.removeAttribute("aria-disabled"); }
-      else { a.setAttribute("aria-disabled", "true"); a.querySelector("span")?.replaceChildren("Bientôt disponible"); }
-    });
-    const champs = { "windows-version": site.windows_version, "windows-taille": site.windows_taille, "windows-systeme": site.windows_systeme };
-    for (const [id, v] of Object.entries(champs)) { const el = document.getElementById(id); if (el && v) el.textContent = v; }
+    remplirTelechargements(site);
     const cli = document.getElementById("commande-cli");
     if (cli) {
       const bloc = cli.closest("[data-bloc-cli]");
@@ -238,6 +284,7 @@
     }
   }
 
+  preparerRecommande();
   const donneesSite = fetch("/site/donnees.json", { headers: { Accept: "application/json" }, cache: "no-cache" })
     .then((r) => (r.ok ? r.json() : null))
     .catch(() => null);
