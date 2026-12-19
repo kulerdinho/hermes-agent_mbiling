@@ -32,7 +32,7 @@ function celluleQuiTravaille(gestes: Record<string, unknown>[]) {
     appels.push(chemin)
 
     if (chemin === '/ecran/onglets') {
-      return { onglets: [{ adresse: 'https://fr.wikipedia.org/', id: 'o1', titre: 'Wikipédia' }] }
+      return { lieu: 'nuage', onglets: [{ adresse: 'https://fr.wikipedia.org/', id: 'o1', titre: 'Wikipédia' }] }
     }
 
     if (chemin === '/ecran/activite') {
@@ -93,6 +93,7 @@ describe("l'écran de l'agent sur le Desktop : un collègue au travail", () => {
     expect(hote.querySelector('.mb-ecran-etiquette')?.textContent).toContain('Ada') // curseur à son nom
     expect(hote.querySelector('.mb-ecran-avatar img')?.getAttribute('src')).toBe(`data:image/png;base64,${IMAGE}`)
     expect(appels).toContain('/ecran/o1/scene')
+    expect(hote.querySelector('.mb-ecran-lieu')?.textContent).toContain('dansNuage') // aucun PC relié : le nuage
   })
 
   it('prendre la main : il laisse la main et regarde', async () => {

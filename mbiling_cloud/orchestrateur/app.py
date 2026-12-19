@@ -51,6 +51,7 @@ from .. import abonnements, plans_droits
 from . import accueil as premiers_pas, extensions as extensions_cellules, quotas
 from .imposes import TOUTES, charger_catalogue, effectifs, initialiser, verifier
 from .docker_client import Docker
+from .navigateurs import NavigateursNuage
 from .stockage import Stockage
 
 journal = logging.getLogger("mbiling.orchestrateur")
@@ -216,6 +217,7 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
         r = {**defauts, **stockage.reglages()}
         r["accueil"] = premiers_pas.complet(defauts["accueil"], r.get("accueil"))
         r["extensions"] = extensions_cellules.complet(defauts["extensions"], r.get("extensions"))
+        r["navigateur_nuage"] = {**defauts["navigateur_nuage"], **(r.get("navigateur_nuage") or {})}
         return r
 
     vers_cellules = httpx.Client(timeout=5, transport=transport_cellules)
@@ -290,6 +292,8 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
 
     app = FastAPI(title="Mbiling Orchestrateur", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.parc = parc
+    navigateurs = NavigateursNuage(parc.docker, reglages, Parc.reseau_de)
+    app.state.navigateurs = navigateurs
     app.state.stockage = stockage
 
     def identite_stricte(jeton: str) -> tuple[str, str] | None:
@@ -535,6 +539,27 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
     def refus() -> Response:
         return JSONResponse({"erreur": "non autorisé"}, status_code=401)
 
+    # --- Navigateur du nuage (mode hybride de l'écran de l'agent) ------------------------------------
+
+    @app.post("/interne/navigateur-nuage/{alias}")
+    def navigateur_nuage(alias: str, request: Request) -> Response:
+        """Le Relais n'a aucun PC relié pour cette organisation : allume son navigateur du nuage si son
+        plan le permet (droit « navigateur_nuage ») et rend son adresse. Jeton : celui du Relais."""
+        attendu = f"Bearer {config.cellules.relais_jeton}"
+        if not config.cellules.relais_jeton or not secrets.compare_digest(request.headers.get("authorization", ""), attendu):
+            return refus()
+        if stockage.organisation(alias) is None:
+            return JSONResponse({"erreur": "organisation inconnue"}, status_code=404)
+        if not droit("navigateur_nuage", alias):
+            return JSONResponse({"permis": False}, status_code=403)
+        if not navigateurs.reglages().get("image"):
+            return JSONResponse({"erreur": "navigateur du nuage non configuré (Management → Cellules)"}, status_code=503)
+        try:
+            return JSONResponse({"permis": True, "adresse": navigateurs.assurer(alias)})
+        except Exception as erreur:  # noqa: BLE001 — rendu au Relais, qui répond 503 à l'agent
+            journal.exception("navigateur du nuage de %s", alias)
+            return JSONResponse({"erreur": str(erreur)[:300]}, status_code=502)
+
     @app.get("/interne/cellules")
     def lister(request: Request) -> Response:
         if not autorise(request):
@@ -567,6 +592,7 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
                 parc.endormir(alias)
             elif action == "supprimer":
                 archive = parc.supprimer(alias)
+                navigateurs.supprimer(alias)
                 return JSONResponse({"archive": str(archive) if archive else None})
             elif action == "toujours":
                 corps = await request.json()
@@ -745,6 +771,12 @@ def creer_app(config: Config | None = None, *, transport_comptes: httpx.BaseTran
                 except Exception:  # noqa: BLE001 — la veille ne doit jamais arrêter le service
                     journal.exception("veille des cellules en échec")
                 try:
+                    arretes = navigateurs.veiller()
+                    if arretes:
+                        journal.info("navigateurs du nuage arrêtés : %s", ", ".join(arretes))
+                except Exception:  # noqa: BLE001
+                    journal.exception("veille des navigateurs du nuage en échec")
+                try:
                     mesurer()
                 except Exception:  # noqa: BLE001 — idem pour la mesure des quotas
                     journal.exception("mesure des quotas en échec")
@@ -757,6 +789,39 @@ _ID_MESSAGERIE = re.compile(r"[a-z0-9_]{1,40}")
 _NOM_AGENT = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")
 _BORNES = {"veille_minutes": (5, 1440), "cellules_actives_max": (1, 50), "demarrage_secondes": (5, 120),
            "intervalle_secondes": (15, 600), "jetons_par_credit": (1, 10_000_000)}
+
+
+def verifier_navigateur_nuage(n: Any) -> list[str]:
+    """Réglages du navigateur du nuage (Management → Cellules)."""
+    if not isinstance(n, dict):
+        return ["« navigateur du nuage » : réglages attendus (image, port, mémoire, cpu, veille)."]
+    erreurs = []
+    if "image" in n and (not isinstance(n["image"], str) or not re.fullmatch(r"[\w./:@-]{1,200}", n["image"])):
+        erreurs.append("« navigateur du nuage » : nom d'image Docker invalide.")
+    if "commande" in n and (not isinstance(n["commande"], list) or not all(isinstance(c, str) for c in n["commande"])):
+        erreurs.append("« navigateur du nuage » : la commande est une liste de mots.")
+    bornes = {"port": (1, 65535), "veille_minutes": (1, 1440)}
+    for cle, (bas, haut) in bornes.items():
+        if cle in n:
+            try:
+                if not bas <= int(n[cle]) <= haut:
+                    raise ValueError
+            except (TypeError, ValueError):
+                erreurs.append(f"« navigateur du nuage » : « {cle.replace('_', ' ')} » entre {bas} et {haut}.")
+    for cle in ("memoire", "memoire_partagee"):
+        if cle in n:
+            try:
+                if not 64 * 1024 ** 2 <= memoire_octets(str(n[cle])) <= 4 * 1024 ** 3:
+                    raise ValueError
+            except ValueError:
+                erreurs.append(f"« navigateur du nuage » : « {cle.replace('_', ' ')} » entre 64m et 4g.")
+    if "cpu" in n:
+        try:
+            if not 0.1 <= float(n["cpu"]) <= 4:
+                raise ValueError
+        except (TypeError, ValueError):
+            erreurs.append("« navigateur du nuage » : « cpu » entre 0.1 et 4.")
+    return erreurs
 
 
 def verifier_reglages(corps: dict[str, Any], stockage: Stockage) -> list[str]:
@@ -780,6 +845,8 @@ def verifier_reglages(corps: dict[str, Any], stockage: Stockage) -> list[str]:
                 raise ValueError
         except (TypeError, ValueError):
             erreurs.append("« CPU » doit être entre 0.25 et 4.")
+    if "navigateur_nuage" in corps:
+        erreurs += verifier_navigateur_nuage(corps["navigateur_nuage"])
     if "affectation" in corps and corps["affectation"] not in AFFECTATIONS:
         erreurs.append("« affectation » doit valoir « defaut » ou « personnelle ».")
     if "organisation_defaut" in corps and stockage.organisation(str(corps["organisation_defaut"])) is None:

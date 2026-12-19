@@ -130,7 +130,8 @@ async def ecran_onglets(request: Request) -> dict[str, Any]:
         liste = await asyncio.to_thread(ecran.onglets)
     except MainsIndisponibles as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
-    return {"onglets": [{k: o[k] for k in ("id", "titre", "adresse")} for o in liste]}
+    # « lieu » : pc ou nuage (vide : navigateur local, sans Relais).
+    return {"onglets": [{k: o[k] for k in ("id", "titre", "adresse")} for o in liste], "lieu": ecran.lieu()}
 
 
 @router.get("/ecran/{onglet}/capture")

@@ -18,7 +18,7 @@ import {
   type Scene,
   valeurVisible
 } from '@mbiling/shared'
-import { Check, Globe, Keyboard, Loader2, Lock, MousePointerClick, MoveVertical, ScanEye, TriangleAlert } from 'lucide-react'
+import { Check, Cloud, Globe, Keyboard, Loader2, Lock, Monitor, MousePointerClick, MoveVertical, ScanEye, TriangleAlert } from 'lucide-react'
 import { type KeyboardEvent, type MouseEvent, useEffect, useState, type WheelEvent } from 'react'
 
 import type { MainsText } from './i18n'
@@ -291,6 +291,7 @@ export function SceneNavigateur({
   adresse,
   courant,
   enDirect,
+  lieu = '',
   m,
   main,
   nom,
@@ -303,6 +304,7 @@ export function SceneNavigateur({
   adresse: string
   courant: Geste | null
   enDirect: boolean
+  lieu?: '' | 'nuage' | 'pc'
   m: MainsText
   main: boolean
   nom: string
@@ -333,6 +335,12 @@ export function SceneNavigateur({
             {ouvre ? <TexteTape key={`adr-${courant.n}`} texte={courant.adresse ?? ''} vitesseMs={22} /> : adresse || titre}
           </span>
         </span>
+        {lieu && (
+          <span className="mb-ecran-lieu" title={lieu === 'nuage' ? m.aideNuage : m.aidePc}>
+            {lieu === 'nuage' ? <Cloud className="h-3 w-3" /> : <Monitor className="h-3 w-3" />}
+            {lieu === 'nuage' ? m.dansNuage : m.surPc}
+          </span>
+        )}
         <span className={cn('mb-ecran-direct', !enDirect && 'opacity-50')}>
           <span className="mb-ecran-point" /> {enDirect ? m.enDirect : m.fige}
         </span>

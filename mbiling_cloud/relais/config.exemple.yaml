@@ -25,3 +25,11 @@ limites:
   taille_script_max: 2000000 # octets ; les écritures de fichiers passent dans le script
   file_sortie_max: 2000      # messages de sortie en attente par commande (et par canal du navigateur)
   delai_navigateur_s: 30     # temps laissé au PC pour lancer son navigateur et répondre (tunnel CDP)
+
+# Navigateur du nuage (mode hybride de l'écran de l'agent) : quand aucun PC n'est relié, le Relais
+# demande à l'orchestrateur le navigateur du serveur de l'organisation. L'orchestrateur vérifie le plan
+# (droit « navigateur_nuage », écran Plans de Management) ; image, mémoire et veille se règlent dans
+# Management → Cellules. Retirer cette section : sans PC, l'agent n'a pas de navigateur.
+navigateur_nuage:
+  orchestrateur_url: http://orchestrateur:8120
+  delai_s: 60                # adresse du navigateur gardée en mémoire (chaque demande le tient éveillé)

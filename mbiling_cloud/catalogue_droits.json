@@ -91,6 +91,14 @@
       "vide": "toutes",
       "site": false,
       "applique": "Proposées par la carte « Installer ? ». Une extension hors de cette liste n'est pas incluse dans le plan (« aucune » : seulement celles installées à la création)"
+    },
+    {
+      "cle": "navigateur_nuage",
+      "libelle_site": "Navigateur dans le nuage",
+      "libelle": "Navigateur dans le nuage quand aucun PC n'est relié",
+      "type": "interrupteur",
+      "defaut": false,
+      "applique": "au Relais : l'agent navigue dans un navigateur du serveur, à l'écart de tout compte de l'utilisateur, quand Mbiling Desktop n'est pas ouvert sur un PC"
     }
   ]
 }

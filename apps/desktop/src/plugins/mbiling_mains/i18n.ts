@@ -35,6 +35,10 @@ export type MainsMessages = {
   echec: string
   auTravail: string
   fige: string
+  dansNuage: string
+  surPc: string
+  aideNuage: string
+  aidePc: string
 }
 
 const fr: MainsMessages = {
@@ -65,7 +69,11 @@ const fr: MainsMessages = {
   journalVide: 'Le récit apparaîtra ici, geste par geste.',
   echec: 'Ça n’a pas marché, je m’adapte.',
   auTravail: 'au travail',
-  fige: 'Figé'
+  fige: 'Figé',
+  dansNuage: 'Dans le nuage',
+  surPc: 'Sur votre PC',
+  aideNuage: 'Aucun PC relié : l’agent travaille dans un navigateur du serveur, sans vos comptes ni vos fichiers.',
+  aidePc: 'L’agent travaille dans le navigateur de votre PC.'
 }
 
 const en: MainsMessages = {
@@ -96,7 +104,11 @@ const en: MainsMessages = {
   journalVide: 'The story will appear here, step by step.',
   echec: 'That didn’t work, adjusting.',
   auTravail: 'working',
-  fige: 'Frozen'
+  fige: 'Frozen',
+  dansNuage: 'In the cloud',
+  surPc: 'On your PC',
+  aideNuage: 'No PC connected: the agent works in a server browser, without your accounts or files.',
+  aidePc: "The agent works in your PC's browser."
 }
 
 const es: MainsMessages = {
@@ -127,7 +139,11 @@ const es: MainsMessages = {
   journalVide: 'El relato aparecerá aquí, paso a paso.',
   echec: 'No funcionó, me adapto.',
   auTravail: 'trabajando',
-  fige: 'Congelado'
+  fige: 'Congelado',
+  dansNuage: 'En la nube',
+  surPc: 'En su PC',
+  aideNuage: 'Ningún PC conectado: el agente trabaja en un navegador del servidor, sin sus cuentas ni sus archivos.',
+  aidePc: 'El agente trabaja en el navegador de su PC.'
 }
 
 const de: MainsMessages = {
@@ -158,7 +174,11 @@ const de: MainsMessages = {
   journalVide: 'Hier erscheint der Verlauf, Schritt für Schritt.',
   echec: 'Das hat nicht geklappt, ich passe mich an.',
   auTravail: 'bei der Arbeit',
-  fige: 'Angehalten'
+  fige: 'Angehalten',
+  dansNuage: 'In der Cloud',
+  surPc: 'Auf Ihrem PC',
+  aideNuage: 'Kein PC verbunden: Der Agent arbeitet in einem Server-Browser, ohne Ihre Konten und Dateien.',
+  aidePc: 'Der Agent arbeitet im Browser Ihres PCs.'
 }
 
 export const MAINS_LOCALES: PluginLocaleBundles = { fr, en, es, de }

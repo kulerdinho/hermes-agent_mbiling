@@ -3,7 +3,7 @@
  * qui se tape quand il ouvre une page, images en fondu, curseur doré à son nom qui glisse jusqu'à son
  * clic, onde au clic, bulle de ce qu'il écrit, balayage quand il lit.
  */
-import { Loader2, Lock } from "lucide-react";
+import { Cloud, Loader2, Lock, Monitor } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { type Geste, positionCurseur, type Scene, valeurVisible } from "@mbiling/shared";
@@ -81,6 +81,7 @@ export function SceneNavigateur({
   courant,
   main,
   enDirect,
+  lieu = "",
   surClic,
   surDefiler,
   surTouche,
@@ -92,6 +93,7 @@ export function SceneNavigateur({
   courant: Geste | null;
   main: boolean;
   enDirect: boolean;
+  lieu?: "pc" | "nuage" | "";
   surClic: (x: number, y: number) => void;
   surDefiler: (x: number, y: number, dy: number) => void;
   surTouche: (e: React.KeyboardEvent<HTMLDivElement>) => void;
@@ -115,6 +117,17 @@ export function SceneNavigateur({
             {ouvre ? <TexteTape key={`adr-${courant.n}`} texte={courant.adresse ?? ""} vitesseMs={22} /> : adresse || titre}
           </span>
         </span>
+        {lieu && (
+          <span
+            className="mb-ecran-lieu"
+            title={lieu === "nuage"
+              ? "Aucun PC relié : l'agent travaille dans un navigateur du serveur, sans vos comptes ni vos fichiers."
+              : "L'agent travaille dans le navigateur de votre PC."}
+          >
+            {lieu === "nuage" ? <Cloud className="h-3 w-3" /> : <Monitor className="h-3 w-3" />}
+            {lieu === "nuage" ? "Dans le nuage" : "Sur votre PC"}
+          </span>
+        )}
         <span className={cn("mb-ecran-direct", !enDirect && "opacity-50")}>
           <span className="mb-ecran-point" /> {enDirect ? "En direct" : "Figé"}
         </span>

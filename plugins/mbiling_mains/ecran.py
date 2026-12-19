@@ -40,11 +40,21 @@ def base_cdp() -> str:
     return f"{c.url}/cdp/{c.jeton}/{c.organisation}"
 
 
+# Où travaille l'agent : « pc » (navigateur du PC de l'utilisateur) ou « nuage » (navigateur du serveur,
+# quand aucun PC n'est relié et que le plan le permet). Dit par le Relais à chaque découverte.
+_LIEU = {"valeur": ""}
+
+
+def lieu() -> str:
+    return _LIEU["valeur"]
+
+
 def onglets(delai: float = 15) -> list[dict[str, Any]]:
-    """Onglets ouverts dans le navigateur piloté du PC (pages seulement)."""
+    """Onglets ouverts dans le navigateur piloté (celui du PC, ou celui du nuage ; pages seulement)."""
     try:
         with urllib.request.urlopen(f"{base_cdp()}/json/list", timeout=delai) as r:
             liste = json.loads(r.read() or b"[]")
+            _LIEU["valeur"] = {"pc": "pc", "nuage": "nuage"}.get(r.headers.get("X-Mbiling-Navigateur") or "", "")
     except MainsIndisponibles:
         raise
     except Exception as exc:  # Relais ou PC injoignable, navigateur fermé

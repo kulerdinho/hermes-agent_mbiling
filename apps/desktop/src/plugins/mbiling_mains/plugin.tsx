@@ -146,6 +146,7 @@ function useScene(rest: Rest, onglet: string, enDirect: boolean): null | Scene {
 export function NavigateurPC({ compact = false, rest }: { compact?: boolean; rest: Rest }) {
   const m = useMains()
   const [onglets, setOnglets] = useState<null | Onglet[]>(null)
+  const [lieu, setLieu] = useState<'' | 'nuage' | 'pc'>('')
   const [choisi, setChoisi] = useState('')
   const [erreur, setErreur] = useState('')
   const [enDirect, setEnDirect] = useState(true)
@@ -160,8 +161,9 @@ export function NavigateurPC({ compact = false, rest }: { compact?: boolean; res
 
   const chargerOnglets = useCallback(async () => {
     try {
-      const r = await rest<{ onglets: Onglet[] }>('/ecran/onglets')
+      const r = await rest<{ lieu?: string; onglets: Onglet[] }>('/ecran/onglets')
       setOnglets(r.onglets)
+      setLieu(r.lieu === 'pc' || r.lieu === 'nuage' ? r.lieu : '')
       setErreur('')
       setChoisi(c => (c && r.onglets.some(o => o.id === c) ? c : (r.onglets[0]?.id ?? '')))
     } catch (e) {
@@ -269,6 +271,7 @@ export function NavigateurPC({ compact = false, rest }: { compact?: boolean; res
             adresse={onglet?.adresse ?? ''}
             courant={auTravail ? courant : null}
             enDirect={enDirect}
+            lieu={lieu}
             m={m}
             main={main}
             nom={prenom}

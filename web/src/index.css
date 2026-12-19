@@ -645,6 +645,19 @@ kbd {
   background: var(--background-base);
   font-size: 12px;
 }
+.mb-ecran-lieu {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--mb-line);
+  padding: 1px 8px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--mb-accent-text);
+  background: var(--mb-accent-soft);
+}
 .mb-ecran-direct {
   display: inline-flex;
   flex-shrink: 0;

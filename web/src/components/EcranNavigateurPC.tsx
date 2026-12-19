@@ -122,6 +122,8 @@ export function EcranNavigateurPC({
   action,
 }: { compact?: boolean; titre?: string; action?: React.ReactNode } = {}) {
   const [onglets, setOnglets] = useState<Onglet[] | null>(null);
+  // Où travaille l'agent : navigateur du PC, ou navigateur du nuage quand aucun PC n'est relié.
+  const [lieu, setLieu] = useState<"pc" | "nuage" | "">("");
   const [choisi, setChoisi] = useState<string>("");
   const [erreur, setErreur] = useState<string>("");
   const [enDirect, setEnDirect] = useState(true);
@@ -135,8 +137,9 @@ export function EcranNavigateurPC({
 
   const chargerOnglets = useCallback(async () => {
     try {
-      const r = await fetchJSON<{ onglets: Onglet[] }>(`${BASE}/onglets`);
+      const r = await fetchJSON<{ onglets: Onglet[]; lieu?: string }>(`${BASE}/onglets`);
       setOnglets(r.onglets);
+      setLieu(r.lieu === "pc" || r.lieu === "nuage" ? r.lieu : "");
       setErreur("");
       setChoisi((c) => (c && r.onglets.some((o) => o.id === c) ? c : r.onglets[0]?.id ?? ""));
     } catch (e) {
@@ -254,6 +257,7 @@ export function EcranNavigateurPC({
             courant={auTravail ? courant : null}
             main={main}
             enDirect={enDirect}
+            lieu={lieu}
             surClic={(x, y) => void geste({ type: "clic", x, y })}
             surDefiler={(x, y, dy) => void geste({ type: "defiler", x, y, dy })}
             surTouche={(e) => {
