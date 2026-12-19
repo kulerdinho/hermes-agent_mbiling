@@ -70,6 +70,7 @@ export function SectionNotifications() {
         <View key={cle} style={styles.ligne}>
           <Text style={[styles.libelle, { color: c.texte }]}>{t(libelle)}</Text>
           <Switch
+            {...({ activeThumbColor: '#FFFFFF' } as object)}
             accessibilityLabel={t(libelle)}
             value={reglages.types[cle]}
             onValueChange={(v) => {
@@ -87,6 +88,7 @@ export function SectionNotifications() {
           <Text style={[styles.aide, { color: c.texteDiscret }]}>{t('reglages.heuresCalmesAide')}</Text>
         </View>
         <Switch
+          {...({ activeThumbColor: '#FFFFFF' } as object)}
           accessibilityLabel={t('reglages.heuresCalmes')}
           value={reglages.calme.actif}
           onValueChange={(v) => {
