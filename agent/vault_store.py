@@ -668,8 +668,11 @@ class VaultStore:
 
 
 def get_vault_store() -> VaultStore:
-    """Default profile-scoped vault store."""
-    return VaultStore()
+    """Default profile-scoped vault store — or, in Mbiling's per-user mode, the bound user's own
+    vault (``agent/vault_utilisateurs.py``); refused when no user is bound, never a shared one."""
+    from agent.vault_utilisateurs import store_courant
+
+    return store_courant()
 
 
 def scrub_secret_from_text(text: str, secret: dict[str, Any]) -> str:

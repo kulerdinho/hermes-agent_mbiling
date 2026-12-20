@@ -132,6 +132,12 @@ def enabled_backends() -> list[LoginBackend]:
     """Local first (always on), then every detected external manager the user has not turned off."""
     from agent.vault_backends.local import LocalLoginBackend
 
+    from agent.vault_utilisateurs import mode_par_utilisateur
+
+    if mode_par_utilisateur():
+        # Mbiling : 1Password, Bitwarden et les extensions appartiennent à la machine, donc à tout
+        # le monde ; chaque personne n'a que son propre Vault.
+        return [LocalLoginBackend()]
     cfg = _cfg()
     out: list[LoginBackend] = [LocalLoginBackend()]
     for cls in external_backend_classes():

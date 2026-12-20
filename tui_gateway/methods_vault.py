@@ -47,11 +47,14 @@ def _(rid, params: dict) -> dict:
     try:
         from agent.vault_backends import enabled_backends
 
+        from agent.vault_utilisateurs import connexion
+
         items = []
-        for backend in enabled_backends():
-            if backend.needs_unlock and not backend.is_unlocked():
-                continue
-            items.extend({**meta.to_dict(), "backend": backend.name} for meta in backend.list_items())
+        with connexion():
+            for backend in enabled_backends():
+                if backend.needs_unlock and not backend.is_unlocked():
+                    continue
+                items.extend({**meta.to_dict(), "backend": backend.name} for meta in backend.list_items())
         return _ok(rid, {"items": items})
     except Exception as e:
         return _err(rid, 5095, str(e))
@@ -64,9 +67,14 @@ def _(rid, params: dict) -> dict:
     from agent.vault_backends import enabled_backends
     from agent.vault_backends.base import external_backend_classes, is_installed
 
-    enabled = {b.name: b for b in enabled_backends()}
+    from agent.vault_utilisateurs import mode_par_utilisateur
+
     rows = [{"name": "local", "display_name": "Mbiling vault", "enabled": True, "needs_unlock": False,
              "unlocked": True, "installed": True}]
+    if mode_par_utilisateur():
+        # Un Vault par personne : les gestionnaires de la machine ne sont pas proposés.
+        return _ok(rid, {"sources": rows, "par_utilisateur": True})
+    enabled = {b.name: b for b in enabled_backends()}
     for cls in external_backend_classes():
         live = enabled.get(cls.name)
         rows.append({"name": cls.name, "display_name": cls.display_name, "enabled": live is not None,
@@ -83,6 +91,10 @@ def _(rid, params: dict) -> dict:
     from agent.vault_backends.unlock import lock
     from mbiling_cli.config import _ensure_dict, load_config, save_config
 
+    from agent.vault_utilisateurs import mode_par_utilisateur
+
+    if mode_par_utilisateur():
+        return _err(rid, 5095, "Les gestionnaires externes sont désactivés : chaque Vault est personnel.")
     name = str(params.get("name") or "")
     if name not in {cls.name for cls in external_backend_classes()}:
         return _err(rid, 5095, f"unknown vault source: {name}")
@@ -150,13 +162,16 @@ def _(rid, params: dict) -> dict:
     secret = params.get("secret")
     if not isinstance(secret, dict) or not secret:
         return _err(rid, 5095, "secret payload is required")
+    from agent.vault_utilisateurs import connexion
+
     try:
-        meta = get_vault_store().add_item(
-            kind=str(params.get("kind") or ""),
-            label=str(params.get("label") or ""),
-            origin=(str(params.get("origin")) if params.get("origin") else None),
-            secret=secret,
-        )
+        with connexion():
+            meta = get_vault_store().add_item(
+                kind=str(params.get("kind") or ""),
+                label=str(params.get("label") or ""),
+                origin=(str(params.get("origin")) if params.get("origin") else None),
+                secret=secret,
+            )
         return _ok(rid, {"id": meta.id})
     except VaultError as e:
         # VaultError messages are metadata-safe by contract, but scrub anyway.
@@ -171,11 +186,13 @@ def _(rid, params: dict) -> dict:
     """Remove a vault item by id. Result: ``{removed: bool}``."""
     try:
         from agent.vault_store import get_vault_store
+        from agent.vault_utilisateurs import connexion
 
         item_id = str(params.get("id") or "")
         if not item_id:
             return _err(rid, 5095, "id is required")
-        return _ok(rid, {"removed": get_vault_store().remove_item(item_id)})
+        with connexion():
+            return _ok(rid, {"removed": get_vault_store().remove_item(item_id)})
     except Exception as e:
         return _err(rid, 5095, str(e))
 
