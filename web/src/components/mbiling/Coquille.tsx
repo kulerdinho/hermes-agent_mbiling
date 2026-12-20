@@ -32,6 +32,7 @@ import {
   SquareKanban,
   Sun,
   UsersRound,
+  Vault,
   Webhook,
   Wrench,
   X,
@@ -117,6 +118,7 @@ function productivite(kanban: boolean): EntreeMenu {
 
 export const MENU_BAS: EntreeMenu[] = [
   { chemin: "/env", libelle: "Clés et secrets", icone: KeyRound },
+  { chemin: "/vault", libelle: "Vault", icone: Vault },
   { chemin: "/system", libelle: "Système", icone: Wrench },
   { chemin: "/config", libelle: "Paramètres", icone: Settings },
 ];

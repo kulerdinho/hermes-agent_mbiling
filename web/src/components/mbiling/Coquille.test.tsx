@@ -10,7 +10,7 @@ vi.mock("@/themes", () => ({ useTheme: () => ({ themeName: "mbiling", setTheme: 
 vi.mock("./ParametresCompte", () => ({ BoutonCompte: () => null, FenetreParametres: () => null, PiedCompte: () => null }));
 vi.mock("./Recherche", () => ({ Recherche: () => null }));
 
-import { Rail, entreesAplaties, groupesMenu } from "./Coquille";
+import { MENU_BAS, Rail, entreesAplaties, groupesMenu } from "./Coquille";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -76,5 +76,12 @@ describe("menu Productivité", () => {
     act(() => chevron.click());
     expect(liens()).not.toContain("Tâches planifiées");
     expect(page.querySelector('button[aria-label="Déplier Productivité"]')).not.toBeNull();
+  });
+});
+
+describe("menu du bas", () => {
+  it("place Vault juste après Clés et secrets", () => {
+    expect(MENU_BAS.map((e) => e.chemin)).toEqual(["/env", "/vault", "/system", "/config"]);
+    expect(MENU_BAS[1].libelle).toBe("Vault");
   });
 });

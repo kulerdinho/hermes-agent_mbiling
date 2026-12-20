@@ -32,6 +32,7 @@ import { MultiplexStandaloneBanner } from "@/components/MultiplexStandaloneBanne
 const ConfigPage = lazy(() => import("@/pages/ConfigPage"));
 const DocsPage = lazy(() => import("@/pages/DocsPage"));
 const EnvPage = lazy(() => import("@/pages/EnvPage"));
+const VaultPage = lazy(() => import("@/pages/VaultPage"));
 const FilesPage = lazy(() => import("@/pages/FilesPage"));
 const SessionsPage = lazy(() => import("@/pages/SessionsPage"));
 const LogsPage = lazy(() => import("@/pages/LogsPage"));
@@ -126,6 +127,7 @@ const BUILTIN_ROUTES_CORE: Record<string, ComponentType> = {
   "/profiles/:nom": AgentPage,
   "/config": ConfigPage,
   "/env": EnvPage,
+  "/vault": VaultPage,
   "/docs": DocsPage,
 };
 

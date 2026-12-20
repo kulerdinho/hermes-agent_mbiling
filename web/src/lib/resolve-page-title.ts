@@ -51,6 +51,7 @@ const MBILING_TITRES: Record<string, string> = {
   "/logs": "Journaux",
   "/config": "Paramètres",
   "/env": "Clés et secrets",
+  "/vault": "Vault",
   "/system": "Système",
   "/docs": "Documentation",
 };

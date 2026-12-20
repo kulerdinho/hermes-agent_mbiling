@@ -27,6 +27,7 @@ const FONCTIONNALITES: Omit<Resultat, "cle">[] = [
   { titre: "Brancher Slack ou Discord", detail: "Messageries", chemin: "/channels", motsCles: "slack discord matrix mattermost equipe" },
   { titre: "Ajouter une clé d'API", detail: "Clés et secrets", chemin: "/env", motsCles: "api key cle secret token openai anthropic gemini fournisseur" },
   { titre: "Se connecter à un fournisseur", detail: "Clés et secrets", chemin: "/env", motsCles: "oauth connexion chatgpt claude abonnement fournisseur" },
+  { titre: "Enregistrer un mot de passe", detail: "Vault", chemin: "/vault", motsCles: "vault coffre mot de passe identifiant connexion carte adresse 2fa" },
   { titre: "Changer de modèle", detail: "Modèles", chemin: "/models", motsCles: "model llm gpt claude gemini ia intelligence" },
   { titre: "Nouvelle discussion", detail: "Discussion", chemin: "/chat", motsCles: "chat parler agent message demander" },
   { titre: "Reprendre une conversation", detail: "Conversations", chemin: "/sessions", motsCles: "historique session ancienne reprendre" },
